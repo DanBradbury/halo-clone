@@ -1,0 +1,511 @@
+extends Node
+
+const Player = preload("res://player.gd")
+const Matches = preload("res://match_options.gd")
+const Objectives = preload("res://shrines/objectives.gd")
+const OddballHUD = preload("res://shrines/oddball_hud.gd")
+const Temple = preload("res://four_shrines.gd")
+const Arena = preload("res://arena.gd")
+const Menu = preload("res://menu.gd")
+const Discovery = preload("res://discovery.gd")
+const BotBrain = preload("res://bots.gd")
+const UI = preload("res://look/ui.gd")
+const GunFx = preload("res://player/gun_fx.gd")
+const PORT := 27660
+var menu = Menu.new()
+var discovery = Discovery.new()
+var arena
+var objectives: Objectives
+var objective_label := Label.new()
+var oddball_hud := OddballHUD.new()
+var announcer := AudioStreamPlayer.new()
+var round_announced := false
+var actors := Node3D.new()
+var teams := {}
+var scores := {}
+var team_scores := [0, 0]
+var respawns := {}
+var cooldowns := {}
+var slot := 0
+var map_name := Matches.ORIGINAL
+var mode := ""
+var capacity := 0
+var next_bot_id := -1
+var bot_difficulty := "Normal"
+var connected := false
+var round_end := 0
+var prompt_in := 0.0
+const Scoreboard = preload("res://look/scoreboard.gd")
+var board := Scoreboard.new()
+var stats := {}
+var joining := 0
+
+func _ready() -> void:
+	actors.name = "Players"
+	add_child(actors)
+	add_child(discovery)
+	menu.host_requested.connect(_host)
+	menu.add_bot_requested.connect(_add_bot)
+	menu.remove_bot_requested.connect(_remove_bot)
+	menu.bot_difficulty_changed.connect(_set_bot_difficulty)
+	menu.join_requested.connect(_join)
+	menu.refresh_requested.connect(discovery.refresh)
+	menu.leave_requested.connect(_leave)
+	discovery.servers_changed.connect(menu.set_servers)
+	add_child(menu)
+	var overlay := CanvasLayer.new()
+	overlay.layer = 3
+	add_child(overlay)
+	overlay.add_child(oddball_hud)
+	announcer.volume_db = -3.0
+	add_child(announcer)
+	overlay.add_child(board)
+	board.game = self
+	board.hide()
+	overlay.add_child(objective_label)
+	objective_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	objective_label.offset_top = 20
+	objective_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	objective_label.add_theme_font_override("font", UI.font(true))
+	objective_label.add_theme_font_size_override("font_size", 18)
+	objective_label.add_theme_color_override("font_color",UI.GLOW)
+	objective_label.add_theme_color_override("font_outline_color",Color(.02,.06,.08,.85))
+	objective_label.add_theme_constant_override("outline_size",5)
+	objective_label.hide()
+	multiplayer.connected_to_server.connect(_client_connected)
+	multiplayer.connection_failed.connect(_failed)
+	multiplayer.server_disconnected.connect(_failed)
+	multiplayer.peer_disconnected.connect(_peer_left)
+	var args := OS.get_cmdline_user_args()
+	if "--host" in args:
+		var level := Matches.ORIGINAL
+		var rules := ""
+		var skill := "Normal"
+		for argument in args:
+			if argument.begins_with("--bot-difficulty="): skill = argument.trim_prefix("--bot-difficulty=")
+			if argument.begins_with("--map="): level = argument.trim_prefix("--map=")
+			if argument.begins_with("--mode="): rules = argument.trim_prefix("--mode=")
+		if rules.is_empty():
+			rules = "Team Death Match" if level == Matches.ORIGINAL and "--teams" in args else Matches.modes(level)[0]
+		_host("Test lobby",4,level,rules,3 if "--bots" in args else 0,skill)
+	elif "--loopback" in args:
+		_join("127.0.0.1", PORT)
+
+func _world() -> void:
+	arena = Temple.new() if map_name == Matches.TEMPLE else Arena.new()
+	arena.name = "Arena"
+	add_child(arena)
+	if mode in ["Capture the Flag","Oddball"]:
+		objectives = Objectives.new()
+		objectives.name = "Objectives"
+		arena.add_child(objectives)
+		objectives.configure(mode,actors)
+		objectives.point_scored.connect(_objective_point)
+		if mode == "Oddball":
+			objectives.objective_event.connect(_oddball_event)
+
+func _host(title: String, size: int, map: String, rules: String, bot_count: int = 0, difficulty: String = "Normal") -> void:
+	if connected or joining:
+		return
+	if not Matches.valid(map,rules,size):
+		menu.set_status("Choose a supported map, mode and lobby size.")
+		return
+	var peer := ENetMultiplayerPeer.new()
+	if peer.create_server(PORT, size - 1) != OK:
+		menu.set_status("Could not open UDP port %d." % PORT)
+		return
+	multiplayer.multiplayer_peer = peer
+	connected = true
+	mode = rules
+	map_name = map
+	capacity = size
+	bot_difficulty = difficulty if difficulty in BotBrain.DIFFICULTIES else "Normal"
+	menu.host_difficulty = bot_difficulty
+	_world()
+	discovery.advertise({"name": title, "map": map, "mode": rules, "players": 1, "capacity": size, "port": PORT})
+	_add_peer(1)
+	for i in clampi(bot_count, 0, capacity - 1):
+		_add_bot()
+	menu.enter_match()
+	print("Hosted ", mode)
+
+func _join(address: String, port: int) -> void:
+	if connected or joining:
+		return
+	var peer := ENetMultiplayerPeer.new()
+	if peer.create_client(address, port) != OK:
+		menu.set_status("Check the server address and port.")
+		return
+	multiplayer.multiplayer_peer = peer
+	joining = Time.get_ticks_msec() + 9000
+	menu.set_status("Connecting to %s…" % address)
+
+func _client_connected() -> void:
+	_request_entry.rpc_id(1)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_entry() -> void:
+	if not multiplayer.is_server():
+		return
+	var id := multiplayer.get_remote_sender_id()
+	if teams.has(id):
+		return
+	if teams.size() >= capacity:
+		_remove_bot()
+	if teams.size() >= capacity:
+		multiplayer.multiplayer_peer.disconnect_peer(id)
+		return
+	_match_info.rpc_id(id, mode, map_name)
+	for existing in teams:
+		var p = actors.get_node(str(existing))
+		_spawn.rpc_id(id,existing,teams[existing],p.transform)
+	for key in cooldowns:
+		_pickup_visible.rpc_id(id,key,false)
+	_add_peer(id)
+	if objectives: objectives.sync_peer(id)
+	_score_update.rpc_id(id,scores,team_scores,round_end > 0,stats)
+
+@rpc("authority", "call_remote", "reliable")
+func _match_info(rules: String, level_name: String) -> void:
+	mode = rules
+	map_name = level_name
+	_world()
+	print("Loaded ",map_name," / ",mode)
+	connected = true
+	joining = 0
+	menu.enter_match()
+
+func _add_peer(id: int) -> void:
+	var team := -1
+	if mode in ["Team Death Match","Capture the Flag"]:
+		team = 0 if teams.values().count(0) <= teams.values().count(1) else 1
+	var start: Transform3D = arena.spawn_transform(team,slot)
+	slot += 1
+	_spawn.rpc(id,team,start)
+	scores[id] = 0
+	stats[id] = Vector2i.ZERO
+	_roster_changed()
+	_score_update.rpc(scores,team_scores,round_end > 0,stats)
+
+func _roster_changed() -> void:
+	var bots := 0
+	for id in teams:
+		if id < 0:
+			bots += 1
+	discovery.info.players = teams.size()
+	discovery.info.bots = bots
+	menu.set_bot_slots(bots, capacity - teams.size())
+
+# Applies to every bot already in the match and to any added later.
+func _set_bot_difficulty(level: String) -> void:
+	bot_difficulty = level
+	for actor in actors.get_children():
+		for brain in actor.get_children():
+			if brain is BotBrain:
+				brain.set_difficulty(level)
+
+func _add_bot() -> void:
+	if not connected or not multiplayer.is_server() or teams.size() >= capacity:
+		return
+	_add_peer(next_bot_id)
+	next_bot_id -= 1
+
+func _remove_bot() -> void:
+	if not connected or not multiplayer.is_server():
+		return
+	for id in teams.keys():
+		if id < 0:
+			_remove.rpc(id)
+			_roster_changed()
+			_score_update.rpc(scores,team_scores,round_end > 0,stats)
+			return
+
+@rpc("authority", "call_local", "reliable")
+func _spawn(id: int, team: int, start: Transform3D) -> void:
+	if teams.has(id):
+		return
+	teams[id] = team
+	var p = Player.new()
+	p.name = str(id)
+	p.peer_id = id
+	p.team = team
+	p.transform = start
+	actors.add_child(p)
+	if multiplayer.is_server():
+		if id < 0:
+			var brain := BotBrain.new()
+			brain.arena = arena
+			brain.difficulty = bot_difficulty
+			p.add_child(brain)
+		p.died.connect(_died)
+		p.respawn_at(start.origin,start.basis.get_euler().y)
+	print("Joined peer ",id)
+
+func _peer_left(id: int) -> void:
+	if connected and multiplayer.is_server() and teams.has(id):
+		_remove.rpc(id)
+		_roster_changed()
+		_score_update.rpc(scores,team_scores,round_end > 0,stats)
+
+@rpc("authority","call_local","reliable")
+func _remove(id: int) -> void:
+	if connected and multiplayer.is_server() and objectives: objectives.release(id)
+	if arena is Temple: arena.transit_locks.erase(id)
+	var p = actors.get_node_or_null(str(id))
+	if p:
+		actors.remove_child(p)
+		p.queue_free()
+	teams.erase(id)
+	respawns.erase(id)
+	scores.erase(id)
+	stats.erase(id)
+
+func _died(id: int,killer: int) -> void:
+	if not teams.has(id):
+		return
+	if objectives: objectives.release(id)
+	respawns[id] = Time.get_ticks_msec() + 2500
+	if round_end:
+		return
+	# Kills and deaths for the scoreboard. Self-inflicted and environmental deaths count only as deaths.
+	stats[id] = stats.get(id,Vector2i.ZERO) + Vector2i(0,1)
+	if killer != id and stats.has(killer):
+		stats[killer] += Vector2i(1,0)
+	if not scores.has(killer) or objectives:
+		if scores.has(killer):
+			_show_kill.rpc(killer,id,actors.get_node(str(id)).death_cause)
+		_score_update.rpc(scores,team_scores,false,stats)
+		return
+	_show_kill.rpc(killer,id,actors.get_node(str(id)).death_cause)
+	var point := -1 if id == killer else 1
+	scores[killer] += point
+	if teams[killer] >= 0:
+		team_scores[teams[killer]] += point
+	if (mode in ["Death Match","Slayer"] and scores[killer] >= 25) or team_scores.max() >= 50:
+		round_end = Time.get_ticks_msec() + 6000
+	_score_update.rpc(scores,team_scores,round_end > 0,stats)
+
+func _objective_point(id: int) -> void:
+	if round_end or not scores.has(id): return
+	scores[id] += 1
+	if mode == "Oddball" and scores[id] == 50:
+		_oddball_final_ten.rpc(id)
+	if mode == "Capture the Flag":
+		team_scores[teams[id]] += 1
+	if (mode == "Oddball" and scores[id] >= 60) or (mode == "Capture the Flag" and team_scores[teams[id]] >= 3):
+		round_end = Time.get_ticks_msec()+6000
+	_score_update.rpc(scores,team_scores,round_end > 0,stats)
+
+func _player_name(id: int) -> String:
+	if id == multiplayer.get_unique_id():
+		return "YOU"
+	if id < 0:
+		return "Bot %d" % absi(id)
+	return "Pilot %d" % id
+
+@rpc("authority","call_local","reliable")
+func _show_kill(killer: int, victim: int, cause: String) -> void:
+	var local = actors.get_node_or_null(str(multiplayer.get_unique_id()))
+	if not local or not local.hud:
+		return
+	local.hud.add_kill(_player_name(killer), _player_name(victim), cause,
+			teams.get(killer,-1), teams.get(victim,-1))
+
+func _oddball_event(kind: String, actor_id: int, _team: int) -> void:
+	var local := actor_id == multiplayer.get_unique_id()
+	var who := _player_name(actor_id) if actor_id != 0 else ""
+	match kind:
+		"ball_taken":
+			var message := "You are scoring" if local else "%s is scoring" % who
+			oddball_hud.show_event("SKULL TAKEN",message,OddballHUD.HUD.MINT if local else OddballHUD.OPPONENT)
+		"ball_dropped":
+			var message := "You lost possession" if local else "%s lost possession" % who
+			oddball_hud.show_event("SKULL DROPPED",message,OddballHUD.BONE)
+		"ball_returned":
+			oddball_hud.show_event("SKULL RETURNED","Back beneath the center deck",OddballHUD.BONE)
+
+@rpc("authority","call_local","reliable")
+func _oddball_final_ten(id: int) -> void:
+	var local := id == multiplayer.get_unique_id()
+	var message := "You have 50 seconds" if local else "%s has 50 seconds" % _player_name(id)
+	oddball_hud.show_event("10 SECONDS TO WIN",message,OddballHUD.HUD.MINT if local else OddballHUD.OPPONENT)
+
+func _announce_round() -> void:
+	round_announced = true
+	var filename := mode.to_lower().replace(" ","_")
+	announcer.stream = load("res://player/audio/announcer/%s.wav" % filename)
+	announcer.play()
+
+var summary := ""
+
+@rpc("authority","call_local","reliable")
+func _score_update(values: Dictionary, totals: Array, finished: bool, tallies := {}) -> void:
+	if finished:
+		round_announced = false
+	elif not round_announced and teams.has(multiplayer.get_unique_id()):
+		oddball_hud.clear_events()
+		_announce_round()
+	if round_end and not finished:
+		var local = actors.get_node_or_null(str(multiplayer.get_unique_id()))
+		if local and local.hud:
+			local.hud.clear_kills()
+	scores = values.duplicate()
+	team_scores = totals.duplicate()
+	stats = tallies.duplicate()
+	summary = ("ROUND COMPLETE" if finished else mode.to_upper()) + "\n"
+	if mode in ["Team Death Match","Capture the Flag"]:
+		summary += "RED   %d     /     BLUE   %d\n" % totals
+	var ranking := values.keys()
+	ranking.sort_custom(func(a, b): return values[a] > values[b])
+	if finished and mode == "Oddball" and not ranking.is_empty() and values[ranking[0]] >= 60:
+		summary = "%s WON ODDBALL\n" % _player_name(ranking[0]).to_upper()
+	for id in ranking:
+		var who := _player_name(id)
+		if teams.get(id,-1) >= 0:
+			who = ("RED   " if teams[id] == 0 else "BLUE   ") + who
+		summary += "\n%s     %d" % [who,values[id]]
+	if not multiplayer.is_server():
+		round_end = 1 if finished else 0
+
+func _physics_process(_delta: float) -> void:
+	var now := Time.get_ticks_msec()
+	if joining and now > joining:
+		_failed()
+	if not connected or not arena:
+		return
+	var local = actors.get_node_or_null(str(multiplayer.get_unique_id()))
+	var active := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	if local:
+		local.controls_enabled = active and round_end == 0
+	if local and arena is Temple and local.hud:
+		prompt_in -= _delta
+		if prompt_in <= 0:
+			prompt_in = .12
+			var verb: String = arena.station_prompt(local)
+			if verb.is_empty():
+				var key := _nearby_item(local)
+				if not key.is_empty():
+					var kind: String = arena.pickup_nodes[key].get_meta("weapon")
+					verb = "TAKE " + str(local.hud.NAMES.get(kind,kind.to_upper()))
+			var bindings := InputMap.action_get_events("interact")
+			local.hud.interaction = ("%s   %s" % [bindings[0].as_text(),verb]) if not verb.is_empty() and not bindings.is_empty() else ""
+	board.visible = active and (round_end > 0 or Input.is_action_pressed("scoreboard"))
+	oddball_hud.visible = active and objectives != null and mode == "Oddball" and not board.visible
+	if local and local.hud:
+		local.hud.feed_top = 160.0 if oddball_hud.visible else 70.0
+		local.hud.board_open = board.visible
+	if oddball_hud.visible: oddball_hud.update_status(self)
+	objective_label.visible = active and objectives != null and mode != "Oddball" and not board.visible
+	if objective_label.visible: objective_label.text = objectives.hud_text(self)
+	if active and Input.is_action_just_pressed("interact"):
+		if multiplayer.is_server():
+			_take(1)
+		else:
+			_request_pickup.rpc_id(1)
+	if not multiplayer.is_server():
+		return
+	for id in teams:
+		if id < 0:
+			actors.get_node(str(id)).controls_enabled = round_end == 0
+	if not round_end:
+		if arena is Temple: arena.transit_tick(get_tree().get_nodes_in_group("arena_players"),now)
+		if objectives: objectives.tick(_delta)
+	if round_end and now >= round_end:
+		if objectives:
+			objectives.reset_state()
+			objectives.broadcast()
+		if arena is Temple: arena.transit_locks.clear()
+		team_scores = [0,0]
+		for key in cooldowns:
+			_pickup_visible.rpc(key,true)
+		cooldowns.clear()
+		for id in teams:
+			scores[id] = 0
+			stats[id] = Vector2i.ZERO
+			respawns[id] = now
+		_score_update.rpc(scores,team_scores,false,stats)
+		round_end = 0
+	for id in respawns.keys():
+		if now >= respawns[id] and not round_end:
+			var start: Transform3D = arena.spawn_transform(teams[id],slot)
+			slot += 1
+			actors.get_node(str(id)).respawn_at(start.origin,start.basis.get_euler().y)
+			respawns.erase(id)
+	for key in cooldowns.keys():
+		if now >= cooldowns[key]:
+			cooldowns.erase(key)
+			_pickup_visible.rpc(key,true)
+
+@rpc("any_peer","call_remote","reliable")
+func _request_pickup() -> void:
+	if multiplayer.is_server():
+		_take(multiplayer.get_remote_sender_id())
+
+func _take(id: int, use_station := true) -> void:
+	if round_end or not teams.has(id) or respawns.has(id):
+		return
+	var p = actors.get_node(str(id))
+	if not p.alive: return
+	if use_station and arena is Temple and arena.interact_station(p): return
+	var nearest := _nearby_item(p)
+	if nearest.is_empty(): return
+	var item: Node3D = arena.pickup_nodes[nearest]
+	if p.take_item(item.get_meta("weapon")):
+		cooldowns[nearest] = Time.get_ticks_msec()+int(item.get_meta("respawn",18))*1000
+		_pickup_visible.rpc(nearest,false)
+
+func _nearby_item(p) -> String:
+	var nearest := ""
+	var best := 2.6
+	var center: Vector3 = p.position + Vector3.UP*p.body_shape.position.y
+	for key in arena.pickup_nodes:
+		var item: Node3D = arena.pickup_nodes[key]
+		var distance := center.distance_to(item.position)
+		if not item.visible or distance >= best: continue
+		var ray := PhysicsRayQueryParameters3D.create(center,item.position,1)
+		if not arena.get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): continue
+		if item.get_meta("weapon") == "frags" and p.grenades >= 2: continue
+		nearest = key
+		best = distance
+	return nearest
+
+@rpc("authority","call_local","reliable")
+func _pickup_visible(key: String, available: bool) -> void:
+	if arena:
+		arena.set_pickup_available(key,available)
+
+func _failed() -> void:
+	_leave()
+	menu.show_browser()
+	menu.set_status("Connection lost or server unavailable.")
+
+func _leave() -> void:
+	connected = false
+	joining = 0
+	discovery.stop()
+	if multiplayer.multiplayer_peer:
+		multiplayer.multiplayer_peer.close()
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	for id in teams.keys():
+		_remove(id)
+	GunFx.clear(actors)
+	if arena:
+		remove_child(arena)
+		arena.queue_free()
+		arena = null
+	objectives = null
+	oddball_hud.clear_events()
+	oddball_hud.hide()
+	announcer.stop()
+	round_announced = false
+	objective_label.hide()
+	scores.clear()
+	stats.clear()
+	cooldowns.clear()
+	respawns.clear()
+	team_scores = [0,0]
+	round_end = 0
+	slot = 0
+	next_bot_id = -1
+	board.hide()
+	menu.show_home()

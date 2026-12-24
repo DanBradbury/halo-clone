@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="56" viewBox="0 0 960 28">
+  <g fill="white" fill-rule="evenodd">
+    <!-- Battle rifle: bullpup stock, raised optic and short barrel. -->
+    <path d="M3 9h14l4-4h11l3 4h11l3 2h11v4H48l-3 3H32l-3 6h-5l2-7h-6l-2 5h-6v-5l-9 3ZM22 9h9l-2-2h-5Z"/>
+    <!-- Sidearm -->
+    <path transform="translate(64)" d="M18 5h4v2h19V5h3v2h4v7l-4 2H34l-4 4h-5l-2 5h-8l4-13h-3V8ZM27 15l-1 3h3l3-3Z"/>
+    <!-- Shotgun: twin tubes and ribbed pump. -->
+    <path transform="translate(128)" d="M2 17l14-7h37V8h3v2h5v4H47v3H29l-2 2h-7l-3-3-13 8-2-1ZM30 14v2h2v-2Zm5 0v2h2v-2Zm5 0v2h2v-2Z"/>
+    <!-- Sniper rifle: long barrel, scope and muzzle brake. -->
+    <path transform="translate(192)" d="M2 11h11l4-2h4V7h-6V3h4v1h10V3h5v5h-5V7h-3v2h8l3 2h18V9h7v7h-7v-2H38l-4 2h-6l-1 5h-5v-5h-3l-3 7h-5l2-7-11 5Z"/>
+    <!-- Rocket launcher: banded tube, sight and grips. -->
+    <path transform="translate(256)" d="M3 7h5V6h4v2h7l2-4h11l2 4h6V6h4v2h9V6h7v14h-7v-2h-9v2h-4v-2h-5l-1 6h-5l1-6h-8l-3 5h-4l1-5h-4v2H8v-1H3ZM23 8h8l-1-2h-6Z"/>
+    <!-- Super sword: two swept blades meeting at the hilt. -->
+    <path transform="translate(320)" d="M5 23l12-8-2-3 5-3 3 2 16-7 21-3-15 9-17 5-2 2 16-2 17-4-10 8-21 4-8-3-12 7Z"/>
+    <!-- Frag grenade with pin and lever. -->
+    <path transform="translate(384)" d="M25 7V3h10l3 4 5 6-2 2-6-7h-2l1 2c5 2 7 6 6 10-1 5-5 7-10 7s-10-3-10-9c0-4 2-7 7-9V7Z"/>
+    <circle cx="409" cy="6" r="3.5" fill="none" stroke="white" stroke-width="2"/>
+    <!-- Melee: closed fist and cuff. -->
+    <path transform="translate(448)" d="M19 9l3-3 3 1 2-3h4l2 2 2-2 4 1 1 3h4l2 4-2 7-5 4H26l-4-3-4-6ZM25 24h15v3H25Z"/>
+    <!-- Fall: tumbling figure over ground. -->
+    <g transform="translate(512)">
+      <circle cx="42" cy="12" r="3.4"/>
+      <path d="M18 6l3-3 7 5 4-3 3 3-5 5 3 3 5-2 2 3-7 4-8-8-5 3-5-6 3-2 3 3 4-2ZM18 24h29v2H18Z"/>
+    </g>
+    <!-- Unknown damage source -->
+    <path transform="translate(576)" d="M33 1l2 8 8-5-4 8 9 1-8 4 3 7-9-4-3 7-2-8-8 4 4-8-8-1 8-4-3-6 8 4Z"/>
+    <!-- Four Shrines weapons, emplacement and gate. -->
+    <path transform="translate(640)" d="M10 9h30l3 2h11v4H39l-1 3h-7l-2 7h-5l2-9h-6l-3 7h-6l3-9h-4Z"/>
+    <path transform="translate(704)" d="M8 10l8-5h17l5 3h19v3H36l-5 2h25v3H36l-4 4H21l-5 5h-6l4-12Z"/>
+    <path transform="translate(768)" d="M7 14l7-4-2-8 8 7-1-8 8 9 2-8 5 10 5-7 2 8 13 2-5 4H31l-5 6h-6l1-7-11 1Z"/>
+    <path transform="translate(832)" d="M4 9l7-5h22v2h24v4H34v2h23v3H31l-5 4h-6v3h11v4H7v-4h7v-4L6 16Z"/>
+    <path transform="translate(896)" d="M15 25V6l5-4h24l5 4v19h-6V8H21v17Zm13-6 12-6-12-7v5h-5v4h5Z"/>
+  </g>
+</svg>

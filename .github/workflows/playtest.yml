@@ -1,0 +1,54 @@
+name: Build Vector Fall playtest
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot and matching desktop templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          base=https://github.com/godotengine/godot-builds/releases/download/4.5-stable
+          curl -fLS --retry 3 "$base/Godot_v4.5-stable_linux.x86_64.zip" -o editor.zip
+          curl -fLS --retry 3 "$base/Godot_v4.5-stable_export_templates.tpz" -o templates.zip
+          unzip -q editor.zip
+          unzip -q templates.zip
+          mkdir -p ~/.local/share/godot/export_templates
+          mv templates ~/.local/share/godot/export_templates/4.5.stable
+      - name: Export desktop depots
+        run: python3 packaging/build.py export --godot "$RUNNER_TEMP/Godot_v4.5-stable_linux.x86_64"
+      - name: Archive depots with executable permissions
+        run: tar -czf "$RUNNER_TEMP/vector-fall-depots.tar.gz" -C build content
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vector-fall-depots
+          path: ${{ runner.temp }}/vector-fall-depots.tar.gz
+          if-no-files-found: error
+
+  launch:
+    needs: export
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows
+          - os: ubuntu-24.04
+            platform: linux
+          - os: macos-latest
+            platform: macos
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: vector-fall-depots
+      - run: tar -xzf vector-fall-depots.tar.gz
+      - name: Boot packaged game
+        run: python packaging/smoke.py ${{ matrix.platform }}

@@ -1,0 +1,1120 @@
+extends CharacterBody3D
+
+signal died(victim_id: int, killer_id: int)
+
+const Soldier = preload("res://player/soldier.gd")
+const Ragdoll = preload("res://player/ragdoll.gd")
+const Models = preload("res://player/models.gd")
+const Hud = preload("res://player/hud.gd")
+const Sound = preload("res://player/sound.gd")
+const Frag = preload("res://player/grenade.gd")
+const Repeater = preload("res://player/repeater_tether.gd")
+const HitFeedback = preload("res://player/hit_feedback.gd")
+const GunFx = preload("res://player/gun_fx.gd")
+const GunFeel = preload("res://player/gun_feel.gd")
+const MuzzleFlash = preload("res://player/muzzle_flash.gd")
+const RocketShell = preload("res://player/rocket_shell.gd")
+const FRAG_RADIUS := 6.0
+const CAPACITY := {"br":36,"pistol":12,"shotgun":8,"rocket":2,"sniper":4,"sword":0,"smg":32,"repeater":26,"crystal":18}
+const BR_SHOT_INTERVAL := 1.0 / 15.0
+const BR_RECOVERY := 0.35
+const BR_BURST_INTERVAL := 2.0 * BR_SHOT_INTERVAL + BR_RECOVERY
+const INTERVAL := {"br":BR_BURST_INTERVAL,"pistol":.23,"shotgun":.88,"rocket":1.0,"sniper":.9,"sword":.8,"smg":.088,"repeater":.14,"crystal":.19}
+const HEIGHT := 1.90
+const CROUCH_HEIGHT := 1.14
+const RUN := 5.6
+const GRAVITY := 8.0
+const JUMP_SPEED := 6.0
+const LIFT_GRAVITY := 16.0
+const LIFT_SPEED := 10.72
+const LIFT_DURATION := 1.10
+const WALK := 3.0
+const CROUCH_SPEED := 1.9
+const S_WALK := 1
+const S_CROUCH := 2
+const S_AIM := 4
+const S_SHOOT := 8
+
+const Shard = preload("res://shrines/crystal.gd")
+const CloakShader = preload("res://shrines/cloak.gdshader")
+var cloak_left := 0.0
+var cloak_material: ShaderMaterial
+var station := -1
+var travel_revision := 0
+var station_yaw := 0.0
+var station_pivot := Vector3.ZERO
+var jet_time := 0.0
+var jet_heading := Vector3.ZERO
+var peer_id := 1
+var team := -1
+var controls_enabled := true
+var alive := true
+var death_cause := ""
+var ragdoll: Ragdoll
+var ragdoll_clock := 0.0
+var snapshot_peers := {}
+var shield := 80.0
+var health := 40.0
+var grenades := 2
+var grenade_cooldown := 0.0
+var grenade_serial := 0
+var last_detonated := 0
+var active_grenades := {}
+var tether := Repeater.new()
+var hit_feedback := HitFeedback.new()
+var weapon := "br"
+var inventory := ["br","pistol"]
+var ammo := {}
+var reserve := {}
+var reload_left := 0.0
+var kick := 0.0
+var targeted := false
+var aiming := false
+var kills := 0
+# The true line of sight and fire. The view is drawn through feel.lens, which recoil shakes.
+var camera := Camera3D.new()
+var feel := GunFeel.new()
+var rocket_shells: Array[Node3D] = []
+var turret_barrel := 0
+var view_mount := Node3D.new()
+var ammo_counter: Label3D
+var support_hand: Node3D
+var support_pose := Vector3.ZERO
+var avatar := Soldier.new()
+var body_shape := CollisionShape3D.new()
+var capsule := CapsuleShape3D.new()
+var world_mount: Node3D
+var hud
+var pitch := 0.0
+var wish := Vector2.ZERO
+var flags := 0
+var crouched := false
+var air_tucked := false
+var jump_queued := false
+var cooldown := 0.0
+var br_fire_queued := false
+var burst_left := 0
+var burst_clock := 0.0
+var recovery := 0.0
+var motion_push := Vector3.ZERO
+var dash_target
+var dash_left := 0.0
+var net_clock := 0.0
+var has_snapshot := false
+var net_pos := Vector3.ZERO
+var net_vel := Vector3.ZERO
+var net_yaw := 0.0
+var net_pitch := 0.0
+var snapshot_age := 0.0
+var rocket_list: Array[Dictionary] = []
+var input_age := 0.0
+var net_grounded := true
+var net_aiming := false
+var suit_color: Color
+
+func local_player() -> bool:
+	return multiplayer.get_unique_id() == peer_id
+
+func _ready() -> void:
+	add_to_group("arena_players")
+	collision_layer = 2
+	collision_mask = 3
+	floor_snap_length = .12
+	capsule.radius = .34
+	capsule.height = HEIGHT
+	body_shape.shape = capsule
+	body_shape.position.y = HEIGHT*.5
+	add_child(body_shape)
+	var tint := Color.from_hsv(fposmod(float(peer_id)*.618,1.0),.55,.66)
+	if team>=0:
+		tint = Color("#a24a32") if team==0 else Color("#56769a")
+	suit_color = tint
+	avatar.build(tint, local_player())
+	add_child(avatar)
+	world_mount = avatar.weapon_mount
+	avatar.visible = true
+	add_child(camera)
+	camera.position = Vector3(0, 1.69, -.20)
+	camera.keep_aspect = Camera3D.KEEP_WIDTH
+	camera.near = .025
+	feel.name = "Feel"
+	add_child(feel)
+	if local_player():
+		feel.setup(self)
+		feel.mount.add_child(view_mount)
+	else:
+		camera.add_child(view_mount)
+	view_mount.visible = local_player()
+	add_child(tether)
+	reset_loadout()
+	if local_player():
+		feel.lens.make_current()
+		# Build the effects layer now, so its shaders are ready before the first shot.
+		if DisplayServer.get_name() != "headless": GunFx.of(get_parent())
+		var canvas := CanvasLayer.new()
+		canvas.layer = 2
+		add_child(canvas)
+		hud = Hud.new()
+		hud.actor = self
+		canvas.add_child(hud)
+	hit_feedback.name = "HitFeedback"
+	add_child(hit_feedback)
+	if multiplayer.is_server():
+		multiplayer.peer_disconnected.connect(_forget_peer)
+	else:
+		_acknowledge_spawn.call_deferred()
+
+func _acknowledge_spawn() -> void:
+	if is_inside_tree() and multiplayer.has_multiplayer_peer():
+		_ready_for_snapshots.rpc_id(1)
+
+# Event RPCs may reference this actor or one of its visual children.
+# A joining client can receive these only after it has created the actor.
+func actor_event(event: Callable, arguments: Array) -> void:
+	event.callv(arguments)
+	for id in snapshot_peers:
+		event.rpc_id.callv([id]+arguments)
+
+func _forget_peer(id: int) -> void:
+	snapshot_peers.erase(id)
+
+@rpc("any_peer","call_remote","reliable")
+func _ready_for_snapshots() -> void:
+	if not multiplayer.is_server(): return
+	var id := multiplayer.get_remote_sender_id()
+	snapshot_peers[id] = true
+	if ragdoll: _show_death.rpc_id(id,travel_revision,ragdoll.pose())
+
+func reset_loadout() -> void:
+	grenades = 2
+	grenade_cooldown = 0.0
+	inventory = ["br","pistol"]
+	for id in CAPACITY:
+		ammo[id] = CAPACITY[id]
+		reserve[id] = CAPACITY[id]*3
+	equip("br")
+
+func equip(id: String) -> void:
+	tether.stop()
+	weapon = id
+	reload_left = 0
+	br_fire_queued = false
+	burst_left = 0
+	for child in world_mount.get_children():
+		child.queue_free()
+	var world_model := Models.gun(id, false)
+	world_mount.add_child(world_model)
+	if local_player():
+		Models.set_cast_mode(world_model, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
+	if local_player():
+		for child in view_mount.get_children():
+			child.queue_free()
+		var model := Models.gun(id, true, suit_color)
+		Models.set_cast_mode(model, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+		view_mount.add_child(model)
+		ammo_counter = model.find_child("Rounds",true,false)
+		support_hand = model.get_node("SupportHand")
+		feel.adopt(model)
+	if cloak_left > 0: _cloak_meshes(true)
+
+func give_weapon(id: String) -> void:
+	if not multiplayer.is_server() or not alive or not CAPACITY.has(id):
+		return
+	if not inventory.has(id):
+		inventory[1] = id
+	ammo[id] = CAPACITY[id]
+	reserve[id] = CAPACITY[id]*3
+	equip(id)
+
+func respawn_at(pos: Vector3, yaw: float) -> void:
+	if not multiplayer.is_server():
+		return
+	_spawn.rpc(pos,yaw,travel_revision+1)
+
+@rpc("authority","call_local","reliable")
+func _spawn(pos: Vector3, yaw: float, revision := -1) -> void:
+	if revision >= 0:
+		if revision < travel_revision: return
+		travel_revision = revision
+	set_cloak(0)
+	station = -1
+	world_mount.visible = true
+	jet_time = 0
+	global_position = pos
+	rotation.y = yaw
+	pitch = 0
+	hit_feedback.reset()
+	feel.reset()
+	avatar.reset_pose()
+	velocity = Vector3.ZERO
+	motion_push = Vector3.ZERO
+	shield = 80
+	health = 40
+	flags = 0
+	wish = Vector2.ZERO
+	cooldown = .4
+	dash_left = 0
+	jump_queued = false
+	air_tucked = false
+	set_stance(false)
+	alive = true
+	death_cause = ""
+	update_visibility()
+	has_snapshot = false
+	reset_loadout()
+
+func update_visibility() -> void:
+	if not alive: tether.stop()
+	avatar.visible = alive
+	view_mount.visible = alive and local_player()
+	body_shape.set_deferred("disabled",not alive)
+	if alive and ragdoll:
+		ragdoll.hide()
+		ragdoll.queue_free()
+		ragdoll = null
+		if local_player(): feel.lens.make_current()
+
+func accepting_controls() -> bool:
+	return alive and controls_enabled and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not local_player() or not accepting_controls():
+		return
+	if event is InputEventMouseMotion:
+		var zoom_scale := .52 if aiming else 1.0
+		rotation.y -= event.relative.x * float(ProjectSettings.get_setting("arena/sensitivity_x",5.0))*.00038*zoom_scale
+		pitch = clampf(pitch-event.relative.y*float(ProjectSettings.get_setting("arena/sensitivity_y",5.0))*.00038*zoom_scale,-1.54,1.54)
+
+func collect_input() -> void:
+	wish = Vector2.ZERO
+	flags = 0
+	if accepting_controls():
+		wish = Input.get_vector("move_left","move_right","move_forward","move_backward")
+		if Input.is_action_pressed("walk"): flags |= S_WALK
+		if Input.is_action_pressed("crouch"): flags |= S_CROUCH
+		if Input.is_action_pressed("zoom"): flags |= S_AIM
+		if Input.is_action_pressed("fire"): flags |= S_SHOOT
+		for action in ["jump","reload","swap_weapon","melee","fire","grenade"]:
+			if Input.is_action_just_pressed(action):
+				if multiplayer.is_server():
+					perform_action(action)
+				else:
+					action_request.rpc_id(1,action)
+					if action=="jump": jump_queued = true
+
+@rpc("any_peer","call_remote","unreliable_ordered",1)
+func input_state(movement: Vector2, buttons: int, yaw: float, tilt: float, revision := 0) -> void:
+	if revision != travel_revision: return
+	if not multiplayer.is_server() or multiplayer.get_remote_sender_id()!=peer_id or not alive:
+		return
+	if movement.is_finite() and is_finite(yaw) and is_finite(tilt):
+		wish = movement.limit_length()
+		flags = buttons & 15
+		rotation.y = wrapf(yaw,-PI,PI)
+		pitch = clampf(tilt,-1.54,1.54)
+		input_age = 0
+
+@rpc("any_peer","call_remote","reliable")
+func action_request(action: String) -> void:
+	if multiplayer.is_server() and multiplayer.get_remote_sender_id()==peer_id and alive:
+		perform_action(action)
+
+func perform_action(action: String) -> void:
+	if station >= 0 and action != "fire": return
+	match action:
+		"jump": jump_queued = true
+		"grenade": throw_frag()
+		"fire":
+			if cooldown<=0.000001 and reload_left<=0:
+				if station<0 and weapon=="br":
+					br_fire_queued = true
+				elif station>=0 or weapon!="repeater":
+					trigger()
+		"reload": start_reload()
+		"swap_weapon":
+			if cooldown<=0:
+				equip(inventory[1] if weapon==inventory[0] else inventory[0])
+				cooldown = .25
+		"melee":
+			if cooldown<=0:
+				cooldown = .62
+				tether.stop()
+				set_cloak(0)
+				reload_left = 0
+				burst_left = 0
+				var target = aimed_enemy(2.4,.75)
+				if target != null:
+					var toward: Vector3 = (global_position-target.global_position).normalized()
+					var behind: bool = (-target.global_basis.z).dot(toward)<-.52
+					target.hurt(120 if behind else 40,peer_id,"melee",global_position)
+					feedback(not target.alive)
+				actor_event(effect,["melee",eye(),eye()-camera.global_basis.z*.9])
+
+func start_reload() -> void:
+	if weapon!="sword" and reload_left<=0 and burst_left==0 and ammo[weapon]<CAPACITY[weapon] and reserve[weapon]>0:
+		tether.stop()
+		reload_left = 1.45 if weapon not in ["shotgun","rocket"] else 2.1
+		actor_event(reload_sound,[false,weapon])
+
+@rpc("authority","call_local","reliable")
+func reload_sound(finished: bool, gun := "") -> void:
+	# Magazine guns play one recording of the whole reload, timed to its length.
+	if Sound.TAKES.has("reload_"+gun):
+		Sound.play(self,eye(),"reload_"+gun,local_player())
+	elif not Sound.TAKES.has("reload_"+weapon) or not finished:
+		Sound.play(self,eye(),"reload_close" if finished else "reload_open",local_player())
+
+func set_stance(low: bool) -> void:
+	crouched = low
+	var h := CROUCH_HEIGHT if low else HEIGHT
+	capsule.height = h
+	body_shape.position.y = h*.5
+	camera.position.y = h-.21
+
+func try_stance(low: bool) -> void:
+	if low == crouched:
+		return
+	if low:
+		set_stance(true)
+		if not is_on_floor() and not air_tucked:
+			move_and_collide(Vector3.UP*(HEIGHT-CROUCH_HEIGHT))
+			air_tucked = true
+	else:
+		var extra := HEIGHT-CROUCH_HEIGHT
+		# Until landing keep the feet tucked. Standing in midair could repeatedly
+		# introduce artificial height, and dropping the feet could clip a ledge.
+		if air_tucked and not is_on_floor(): return
+		if test_move(global_transform,Vector3.UP*extra): return
+		set_stance(false)
+
+func simulate(delta: float) -> void:
+	if station >= 0:
+		rotation.y = station_yaw + clampf(angle_difference(station_yaw,rotation.y),-PI/3,PI/3)
+		pitch = clampf(pitch,-.85,.35)
+		camera.rotation.x = pitch
+		velocity = Vector3.ZERO
+		return
+	if jet_time > 0:
+		jet_time = maxf(0,jet_time-delta)
+		var drift := jet_heading * (4.0 if jet_time < .73 else 0.0)
+		velocity = Vector3(drift.x,velocity.y-LIFT_GRAVITY*delta,drift.z)
+		move_and_slide()
+		if is_on_floor(): jet_time = 0
+		return
+	if is_on_floor():
+		air_tucked = false
+	try_stance((flags & S_CROUCH)!=0)
+	var speed := RUN
+	if crouched and is_on_floor(): speed = CROUCH_SPEED
+	elif flags & S_WALK: speed = WALK
+	var desired := global_basis*Vector3(wish.x,0,wish.y)*speed
+	var accel := 28.0 if is_on_floor() else 7.0
+	if wish.is_zero_approx():
+		accel = 40.0 if is_on_floor() else 0.0
+	var planar := Vector2(velocity.x-motion_push.x,velocity.z-motion_push.z).move_toward(Vector2(desired.x,desired.z),accel*delta)
+	motion_push = motion_push.move_toward(Vector3.ZERO,delta*13.0)
+	velocity.x = planar.x+motion_push.x
+	velocity.z = planar.y+motion_push.z
+	if jump_queued and is_on_floor():
+		velocity.y = JUMP_SPEED
+	elif not is_on_floor():
+		velocity.y -= GRAVITY*delta
+	jump_queued = false
+	if dash_left>0 and is_instance_valid(dash_target) and dash_target.alive:
+		var toward: Vector3 = dash_target.global_position-global_position
+		velocity = toward.normalized()*29
+		dash_left -= delta
+		if toward.length()<1.7:
+			dash_left = 0
+			dash_target.hurt(120,peer_id,"sword",global_position)
+			feedback(not dash_target.alive)
+	move_and_slide()
+
+func _physics_process(delta: float) -> void:
+	var server := multiplayer.is_server()
+	if cloak_left > 0:
+		set_cloak(maxf(0,cloak_left-delta))
+	grenade_cooldown = maxf(0,grenade_cooldown-delta)
+	for serial in active_grenades.keys():
+		var frag: Frag = active_grenades[serial]
+		frag.advance(delta)
+		if server and frag.fuse <= 0:
+			var point := frag.global_position
+			actor_event(_finish_frag,[serial,point])
+			detonate_frag(point)
+	if local_player():
+		collect_input()
+	aiming = (flags & S_AIM)!=0 and weapon!="sword" and station < 0 and alive
+	camera.rotation.x = pitch
+	if server:
+		input_age += delta
+		if peer_id > 0 and not local_player() and input_age>.4:
+			wish = Vector2.ZERO
+			flags = 0
+		if alive:
+			simulate(delta)
+			weapons_tick(delta)
+			if global_position.y < -15: hurt(500,peer_id,"fall")
+		rockets_tick(delta)
+	elif alive and local_player():
+		simulate(delta)
+		if has_snapshot:
+			snapshot_age += delta
+			var error := net_pos+net_vel*minf(snapshot_age+.025,.1)-global_position
+			if error.length()>4:
+				global_position = net_pos
+			else:
+				var correction := error*minf(1,delta*8)
+				move_and_collide(correction)
+	elif alive and has_snapshot:
+		snapshot_age += delta
+		global_position = global_position.lerp(net_pos+net_vel*minf(snapshot_age,.07),minf(1,delta*22))
+		rotation.y = lerp_angle(rotation.y,net_yaw,minf(1,delta*24))
+		pitch = net_pitch
+	if not server and tether.active:
+		if snapshot_age > .25 or (local_player() and (not controls_enabled or (flags & S_SHOOT)==0)):
+			tether.stop()
+		elif local_player():
+			# Follow the local crosshair between authoritative snapshots.
+			tether.aim(tether.contact())
+	net_clock += delta
+	if net_clock>=.05:
+		net_clock = fmod(net_clock,.05)
+		if server:
+			var frags := frag_states()
+			for id in snapshot_peers:
+				snapshot.rpc_id(id,global_position,velocity,rotation.y,pitch,crouched,alive,shield,health,weapon,ammo[weapon],reserve[weapon],reload_left,grenades,frags,is_on_floor(),aiming,cloak_left,station,travel_revision,tether.target_id,tether.hit_offset,tether.active)
+		elif local_player():
+			input_state.rpc_id(1,wish,flags,rotation.y,pitch,travel_revision)
+	if alive:
+		var replica := not server and not local_player()
+		var motion := net_vel if replica else velocity
+		avatar.pose(delta,global_basis.inverse()*motion,net_grounded if replica else is_on_floor(),
+			crouched,net_aiming if replica else aiming,pitch,weapon,reload_left)
+	elif server and ragdoll and not snapshot_peers.is_empty():
+		ragdoll_clock += delta
+		if ragdoll_clock >= .085:
+			ragdoll_clock = 0.0
+			var pose := ragdoll.pose()
+			for id in snapshot_peers:
+				_ragdoll_pose.rpc_id(id,travel_revision,pose)
+	if local_player() and alive:
+		var sight_hit := ray(station_pivot,turret_endpoint(),[get_rid()]) if station >= 0 else ray(eye(),eye()-camera.global_basis.z*camera.far,[get_rid()])
+		targeted = not sight_hit.is_empty() and enemy(sight_hit.collider) and sight_hit.collider.cloak_left <= 0
+		view_tick(delta)
+
+@rpc("authority","call_remote","unreliable_ordered",2)
+func snapshot(p: Vector3, v: Vector3, yaw: float, tilt: float, low: bool, live: bool, s: float, h: float, gun_id: String, rounds: int, stock: int, loading: float, frags: int, projectiles: Dictionary, grounded := true, ads := false, cloak := 0.0, mounted := -1, revision := 0, linked_id := 0, contact_offset := Vector3.ZERO, beam_active := false) -> void:
+	if revision < travel_revision: return
+	if revision > travel_revision:
+		has_snapshot = false
+		motion_push = Vector3.ZERO
+		dash_left = 0
+		jet_time = 0
+		travel_revision = revision
+	if not has_snapshot or alive!=live:
+		global_position = p
+		velocity = v
+		if not has_snapshot: rotation.y = yaw
+	net_pos = p
+	net_vel = v
+	net_yaw = yaw
+	net_pitch = tilt
+	set_cloak(cloak)
+	station = mounted
+	world_mount.visible = mounted < 0
+	net_grounded = grounded
+	net_aiming = ads
+	snapshot_age = 0
+	has_snapshot = true
+	if alive!=live:
+		alive = live
+		update_visibility()
+	shield = s
+	health = h
+	if not local_player(): set_stance(low)
+	if weapon!=gun_id: equip(gun_id)
+	ammo[weapon] = rounds
+	reserve[weapon] = stock
+	reload_left = loading
+	if beam_active and weapon=="repeater" and alive and station<0 and reload_left<=0 and (not local_player() or (flags & S_SHOOT)!=0):
+		tether.set_link(linked_id,contact_offset)
+	else:
+		tether.stop()
+	grenades = frags
+	for serial in projectiles:
+		if serial <= last_detonated:
+			continue
+		var state: Array = projectiles[serial]
+		var frag := get_or_create_frag(serial)
+		frag.synchronize(state[0],state[1],state[2],state[3])
+
+func view_tick(delta: float) -> void:
+	var base := clampf(float(ProjectSettings.get_setting("arena/fov",100.0)),60,140)
+	var magnification := 1.0
+	if aiming:
+		magnification = 4.0 if weapon=="sniper" else (2.0 if weapon=="br" else 1.35)
+	var fov := rad_to_deg(2.0*atan(tan(deg_to_rad(base)*.5)/magnification))
+	camera.fov = lerpf(camera.fov,fov,minf(1,delta*16))
+	view_mount.visible = station < 0 and not (aiming and weapon in ["br","sniper"])
+	if ammo_counter:
+		ammo_counter.text = "%02d" % ammo[weapon]
+	# Wider blooms close faster, so every reticle settles in step with its gun.
+	kick = move_toward(kick*exp(-delta*7.0),0,delta*.08)
+	var moving := Vector2(velocity.x,velocity.z).length() if is_on_floor() else 0.0
+	var offset := Vector3(.185,-.165,-.54)
+	if aiming:
+		offset = Vector3(0,-.123,-.32) if weapon in ["sniper","br"] else Vector3(0,-.155,-.35)
+	elif weapon=="sword":
+		offset = Vector3(.28,-.20,-.33)
+	offset += Vector3(-.075,-.085,-.18)*avatar.strike_weight
+	offset.y -= .10*avatar.reload_weight + .045*avatar.throw_weight
+	if support_hand:
+		support_hand.visible = weapon not in ["pistol","sword"] or avatar.throw_weight > 0
+		var reach := sin(PI*pow(1.0-avatar.throw_weight,.65)) if avatar.throw_weight > 0 else 0.0
+		support_hand.position = Vector3(.028,-.11,.19)*avatar.reload_weight
+		support_hand.position += Vector3(-.065,.12,.23)*avatar.throw_weight + Vector3(-.04,.075,-.13)*reach
+		support_hand.rotation.x = -.38*avatar.reload_weight + .24*reach
+		support_pose = support_hand.position
+	if not aiming:
+		offset.x += cos(avatar.phase)*.00085*moving
+		offset.y += sin(avatar.phase*2)*.0007*moving
+		# Keep the weapon framed near the lower corner across player FOVs.
+		offset.x *= tan(deg_to_rad(base)*.5)
+		offset.y *= tan(deg_to_rad(base)*.5)
+	view_mount.position = view_mount.position.lerp(offset,minf(1,delta*18)) if view_mount.position != Vector3.ZERO else offset
+	view_mount.rotation.x = -.40*avatar.reload_weight + .20*avatar.strike_weight
+	view_mount.rotation.y = (0.0 if aiming else .075) - .50*avatar.strike_weight
+	view_mount.rotation.z = -.25*avatar.reload_weight + .28*avatar.strike_weight
+
+func eye() -> Vector3:
+	return camera.global_position
+
+func ray(start: Vector3, end: Vector3, ignored: Array[RID]) -> Dictionary:
+	var query := PhysicsRayQueryParameters3D.create(start,end,3,ignored)
+	return get_world_3d().direct_space_state.intersect_ray(query)
+
+func enemy(actor) -> bool:
+	return actor != self and actor.is_in_group("arena_players") and actor.alive and (team<0 or team!=actor.team)
+
+func aimed_enemy(distance: float, min_dot: float):
+	var best
+	var best_dot := min_dot
+	for actor in get_tree().get_nodes_in_group("arena_players"):
+		if not enemy(actor) or actor.cloak_left > 0: continue
+		var center: Vector3 = actor.global_position+Vector3.UP*actor.body_shape.position.y
+		var direction := center-eye()
+		var length := direction.length()
+		if length>distance or length<.01: continue
+		var dot := (-camera.global_basis.z).dot(direction/length)
+		if dot<=best_dot: continue
+		var hit := ray(eye(),center,[get_rid()])
+		if hit.get("collider") == actor:
+			best = actor
+			best_dot = dot
+	return best
+
+func weapons_tick(delta: float) -> void:
+	recovery = maxf(0,recovery-delta)
+	if recovery<=0:
+		shield = minf(80,shield+delta*20)
+	cooldown = maxf(0,cooldown-delta)
+	if reload_left>0:
+		reload_left -= delta
+		if reload_left<=0:
+			var count := mini(CAPACITY[weapon]-ammo[weapon],reserve[weapon])
+			reserve[weapon] -= count
+			ammo[weapon] += count
+			actor_event(reload_sound,[true,""])
+	if burst_left>0:
+		burst_clock -= delta
+		if burst_clock<=0.000001:
+			burst_left -= 1
+			burst_clock += BR_SHOT_INTERVAL
+			fire_round()
+			if burst_left == 0: cooldown = BR_RECOVERY
+	if weapon=="repeater" and station<0:
+		if (flags & S_SHOOT)!=0 and controls_enabled and reload_left<=0:
+			trigger()
+		else:
+			tether.stop()
+	elif ((flags & S_SHOOT)!=0 or br_fire_queued) and cooldown<=0.000001 and reload_left<=0:
+		trigger()
+	br_fire_queued = false
+
+func turret_endpoint() -> Vector3:
+	# Converge the barrel on the crosshair, within the cradle's travel limits.
+	var yaw := station_yaw+clampf(angle_difference(station_yaw,rotation.y),-PI/3,PI/3)
+	var sight := -Basis.from_euler(Vector3(clampf(pitch,-.85,.35),yaw,0)).z
+	var far_point := eye()+sight*48
+	var aim_point: Vector3 = ray(eye(),far_point,[get_rid()]).get("position",far_point)
+	var bore := station_pivot.direction_to(aim_point)
+	if bore.dot(sight) > 0:
+		yaw = station_yaw+clampf(angle_difference(station_yaw,atan2(-bore.x,-bore.z)),-PI/3,PI/3)
+		sight = -Basis.from_euler(Vector3(clampf(asin(bore.y),-.85,.35),yaw,0)).z
+	return station_pivot+sight*48
+
+func trigger() -> void:
+	if station >= 0:
+		cooldown = .19
+		set_cloak(0)
+		var end := turret_endpoint()
+		var hit := ray(station_pivot,end,[get_rid()])
+		var surface := surface_of(hit)
+		if not hit.is_empty():
+			end = hit.position
+			if enemy(hit.collider):
+				hit.collider.hurt(22,peer_id,"turret",station_pivot)
+				feedback(not hit.collider.alive)
+		actor_event(shot,["turret",station_pivot,PackedVector3Array([end]),PackedVector3Array([hit.get("normal",Vector3.ZERO)]),PackedByteArray([surface])])
+		return
+	if weapon=="repeater":
+		_repeater_tick()
+		return
+	cooldown = INTERVAL[weapon]
+	if weapon=="sword":
+		set_cloak(0)
+		dash_target = aimed_enemy(10,.94)
+		if dash_target!=null:
+			dash_left = .43
+		actor_event(effect,["sword",eye(),eye()-camera.global_basis.z])
+		return
+	if ammo[weapon]<=0:
+		start_reload()
+		return
+	if weapon=="br":
+		burst_left = mini(ammo[weapon],3)-1
+		burst_clock = BR_SHOT_INTERVAL
+		if burst_left == 0: cooldown = BR_RECOVERY
+	fire_round()
+
+func _repeater_tick() -> void:
+	if ammo[weapon]<=0:
+		tether.stop()
+		start_reload()
+		return
+	if cooldown>0 and not tether.active: return
+	var target = tether.aim(tether.contact())
+	if cooldown>0: return
+	set_cloak(0)
+	ammo[weapon] -= 1
+	cooldown = INTERVAL[weapon]
+	if target:
+		target.hurt(17 if target.shield>0 else 11,peer_id,"repeater",eye())
+		feedback(not target.alive)
+	if ammo[weapon]<=0: tether.stop()
+
+func fire_round() -> void:
+	set_cloak(0)
+	ammo[weapon] -= 1
+	var start := eye()
+	var forward := -camera.global_basis.z
+	if weapon == "crystal":
+		var target = aimed_enemy(28,.94)
+		actor_event(_crystal,[start,forward,target.peer_id if target else 0])
+		return
+	if weapon=="rocket":
+		rocket_list.append({"p":start,"v":forward*26,"life":3.5})
+		actor_event(effect,["rocket",start,forward])
+		return
+	var hit_any := false
+	var killed := false
+	# Every projectile's real end point is sent, so the spread players see is the spread that hit.
+	var ends := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var kinds := PackedByteArray()
+	var pellets := 10 if weapon=="shotgun" else 1
+	for i in pellets:
+		var direction := forward
+		if i>0:
+			var angle := i*2.399963
+			var radius := sqrt(float(i)/9.0)*.085
+			direction = (forward+camera.global_basis.x*cos(angle)*radius+camera.global_basis.y*sin(angle)*radius).normalized()
+		var reach := 28.0 if weapon=="shotgun" else 128.0
+		var impact := ray(start,start+direction*reach,[get_rid()])
+		ends.append(impact.get("position",start+direction*reach))
+		normals.append(impact.get("normal",Vector3.ZERO))
+		kinds.append(surface_of(impact))
+		if impact.is_empty(): continue
+		var victim = impact.collider
+		if not enemy(victim): continue
+		var head: bool = impact.position.y-victim.global_position.y>victim.capsule.height*.80
+		var damage: float
+		match weapon:
+			"smg": damage = 10 if head else 7
+			"br": damage = 9 if head else 7
+			"pistol": damage = 35 if head else 23
+			"sniper": damage = 125 if head else 70
+			_: damage = 12.5
+		victim.hurt(damage,peer_id,weapon,start)
+		hit_any = true
+		if not victim.alive: killed = true
+	actor_event(shot,[weapon,start,ends,normals,kinds])
+	if hit_any: feedback(killed)
+
+## What a ray struck, for choosing the impact effect. Call it before applying damage.
+func surface_of(hit: Dictionary) -> int:
+	if hit.is_empty(): return GunFx.MISS
+	if not hit.collider.is_in_group("arena_players"): return GunFx.WORLD
+	return GunFx.SHIELD if hit.collider.shield > 0 else GunFx.ARMOR
+
+func throw_frag() -> void:
+	if not multiplayer.is_server() or not alive or not controls_enabled or grenades <= 0 or grenade_cooldown > 0:
+		return
+	set_cloak(0)
+	grenades -= 1
+	grenade_cooldown = .65
+	grenade_serial += 1
+	var origin := global_position + Vector3.UP*(camera.position.y-.12)
+	var direction := -(global_basis * Basis(Vector3.RIGHT,pitch)).z
+	var speed := direction*17.5 + Vector3.UP*3.7 + velocity*.3
+	actor_event(_launch_frag,[grenade_serial,origin,speed])
+
+func get_or_create_frag(serial: int) -> Frag:
+	if not active_grenades.has(serial):
+		var frag := Frag.new()
+		add_child(frag)
+		active_grenades[serial] = frag
+	return active_grenades[serial]
+
+@rpc("authority","call_local","reliable")
+func _launch_frag(serial: int, pos: Vector3, speed: Vector3) -> void:
+	if serial <= last_detonated:
+		return
+	avatar.play_action("frag")
+	if not active_grenades.has(serial):
+		get_or_create_frag(serial).synchronize(pos,speed,Frag.FUSE,false)
+	Sound.play(get_parent(),pos,"frag_throw",local_player())
+
+func frag_states() -> Dictionary:
+	var states := {}
+	for serial in active_grenades:
+		var frag: Frag = active_grenades[serial]
+		states[serial] = [frag.global_position,frag.velocity,frag.fuse,frag.resting]
+	return states
+
+@rpc("authority","call_local","reliable")
+func _finish_frag(serial: int, point: Vector3) -> void:
+	last_detonated = maxi(last_detonated,serial)
+	if active_grenades.has(serial):
+		active_grenades[serial].queue_free()
+		active_grenades.erase(serial)
+	effect("blast",point,point)
+
+func detonate_frag(point: Vector3) -> void:
+	if not multiplayer.is_server():
+		return
+	var hit_any := false
+	var killed := false
+	for actor in get_tree().get_nodes_in_group("arena_players"):
+		if not actor.alive or (actor != self and not enemy(actor)):
+			continue
+		var center: Vector3 = actor.global_position + Vector3.UP*actor.body_shape.position.y
+		var distance := point.distance_to(center)
+		if distance >= FRAG_RADIUS:
+			continue
+		var cover := PhysicsRayQueryParameters3D.create(point,center,1)
+		if not get_world_3d().direct_space_state.intersect_ray(cover).is_empty():
+			continue
+		var damage: float = actor.shield
+		if damage <= 0.0:
+			damage = 75.0*(1.0-distance/FRAG_RADIUS)
+		actor.hurt(damage,peer_id,"frag_grenade",point)
+		if actor != self:
+			hit_any = true
+			if not actor.alive: killed = true
+	if hit_any:
+		feedback(killed)
+
+func rockets_tick(delta: float) -> void:
+	for i in range(rocket_list.size()-1,-1,-1):
+		var item := rocket_list[i]
+		var p: Vector3 = item.p
+		var next: Vector3 = p+item.v*delta
+		var hit := ray(p,next,[get_rid()])
+		item.life -= delta
+		if not hit.is_empty() or item.life<=0:
+			var point: Vector3 = hit.get("position",next)
+			var normal: Vector3 = hit.get("normal",Vector3.ZERO)
+			point += normal*.08
+			explode(point,Vector3.ZERO if hit.is_empty() or hit.collider.is_in_group("arena_players") else normal)
+			rocket_list.remove_at(i)
+		else:
+			item.p = next
+
+func explode(point: Vector3, normal := Vector3.ZERO) -> void:
+	actor_event(effect,["rocket_blast",point,normal])
+	var hit_any := false
+	var killed := false
+	for actor in get_tree().get_nodes_in_group("arena_players"):
+		if not actor.alive: continue
+		var center: Vector3 = actor.global_position+Vector3.UP*actor.body_shape.position.y
+		var delta_pos := center-point
+		var dist := delta_pos.length()
+		if dist>6.0: continue
+		var check := ray(point,center,[])
+		if not check.is_empty() and check.collider!=actor: continue
+		var fraction := maxf(.12,1-dist/6)
+		var push := (delta_pos.normalized()+Vector3.UP*.52).normalized()*(16*fraction+2)
+		actor.apply_impulse(push)
+		if actor!=self and not enemy(actor): continue
+		var amount := 168*fraction
+		if actor==self: amount *= .28
+		actor.hurt(amount,peer_id,"rocket",point)
+		if actor!=self:
+			hit_any = true
+			if not actor.alive: killed = true
+	if hit_any: feedback(killed)
+
+func apply_impulse(push: Vector3) -> void:
+	actor_event(replicate_impulse,[push])
+
+@rpc("authority","call_local","reliable")
+func replicate_impulse(push: Vector3) -> void:
+	motion_push += Vector3(push.x,0,push.z)
+	velocity += push
+
+func hurt(amount: float, attacker: int, cause: String = "damage", source := Vector3.INF) -> void:
+	if not multiplayer.is_server() or not alive: return
+	recovery = 4.5
+	var absorbed := minf(amount,shield)
+	shield -= absorbed
+	var before_health := health
+	health = maxf(0,health-(amount-absorbed))
+	hit_feedback.record(absorbed > 0, absorbed > 0 and shield <= 0, health < before_health, source)
+	if health<=0:
+		death_cause = cause
+		travel_revision += 1
+		var away := -global_basis.z
+		if source.is_finite():
+			var direction := global_position-source
+			direction.y = 0
+			if direction.length_squared() > .001: away = direction.normalized()
+		var speed := velocity.limit_length(8.0) + away*.8
+		if cause == "frag_grenade":
+			# Only the fallen body receives the blast lift. Shielded targets keep their footing.
+			var force := 1.0-clampf(global_position.distance_to(source)/FRAG_RADIUS,0,1)
+			speed = velocity.limit_length(6.0) + away*(2.3+force*2.1) + Vector3.UP*(1.8+force*1.4)
+		_make_ragdoll(speed,away,[])
+		var pose := ragdoll.pose()
+		for id in snapshot_peers:
+			_show_death.rpc_id(id,travel_revision,pose)
+		dash_left = 0
+		died.emit(peer_id,attacker)
+
+func _make_ragdoll(speed: Vector3, away: Vector3, poses: Array) -> void:
+	set_cloak(0)
+	alive = false
+	update_visibility()
+	ragdoll = Ragdoll.new()
+	add_child(ragdoll)
+	ragdoll.build(avatar,speed,away,poses)
+	ragdoll_clock = 0.0
+	if local_player(): ragdoll.watch(global_basis)
+
+@rpc("authority","call_remote","reliable")
+func _show_death(revision: int, poses: Array) -> void:
+	if revision < travel_revision or ragdoll: return
+	travel_revision = revision
+	_make_ragdoll(Vector3.ZERO,Vector3.ZERO,poses)
+
+@rpc("authority","call_remote","unreliable_ordered",3)
+func _ragdoll_pose(revision: int, poses: Array) -> void:
+	if revision == travel_revision and ragdoll:
+		ragdoll.targets = poses
+
+func feedback(killed := false) -> void:
+	if local_player(): hit_confirm(killed)
+	elif peer_id > 0: hit_confirm.rpc_id(peer_id,killed)
+
+@rpc("authority","call_remote","unreliable")
+func hit_confirm(killed := false) -> void:
+	if hud: hud.confirm_hit(killed)
+	Sound.play(self,eye(),"kill" if killed else "hit",true)
+
+## Presentation shared by everything that fires: sound, third-person pose, flash and first-person recoil.
+## Returns where the projectile should appear to start.
+func report(id: String, from: Vector3, forward: Vector3) -> Vector3:
+	Sound.play(get_parent(),from,id,local_player())
+	if local_player(): feel.kick(id)
+	var fx := GunFx.of(get_parent())
+	if id == "turret":
+		var cradle := turret_cradle()
+		if not cradle: return from+forward*.9
+		turret_barrel = 1-turret_barrel
+		cradle.set_meta("kick",1.0)
+		var bore := cradle.find_child("Muzzle%d" % turret_barrel,true,false) as Node3D
+		if not bore: return from+forward*.9
+		MuzzleFlash.pop(bore,id)
+		return bore.global_position
+	var gun: Node3D = view_mount if local_player() else world_mount
+	var muzzle := gun.find_child("Muzzle",true,false) as Node3D
+	if not muzzle or not gun.is_visible_in_tree():
+		# Looking through a scope: the shot leaves from just under the view.
+		var low := from+forward*.9-camera.global_basis.y*.17
+		fx.light(low,MuzzleFlash.STYLE[id].tint,6.0,2.5,.07)
+		return low
+	MuzzleFlash.pop(muzzle,id)
+	fx.muzzle_smoke(id,muzzle.global_position,forward)
+	if id == "rocket":
+		var exhaust := gun.find_child("Exhaust",true,false) as Node3D
+		if exhaust and not local_player(): fx.backblast(exhaust.global_position,forward)
+	return muzzle.global_position
+
+## The cradle this player is sitting at.
+func turret_cradle() -> Node3D:
+	for cradle: Node3D in get_tree().get_nodes_in_group("shrine_turrets"):
+		if cradle.global_position.distance_to(station_pivot) < .6: return cradle
+	return null
+
+## A hitscan shot and where each of its projectiles ended up.
+@rpc("authority","call_local","unreliable")
+func shot(id: String, start: Vector3, ends: PackedVector3Array, normals: PackedVector3Array, kinds: PackedByteArray) -> void:
+	avatar.play_action(id)
+	if DisplayServer.get_name()=="headless" or ends.is_empty(): return
+	# Projectile 0 always flies straight down the sights.
+	var forward := start.direction_to(ends[0])
+	var muzzle := report(id,start,forward)
+	GunFx.of(get_parent()).shot(id,muzzle,forward,ends,normals,kinds)
+
+@rpc("authority","call_local","unreliable")
+func effect(id: String, a: Vector3, b: Vector3) -> void:
+	avatar.play_action(id)
+	if DisplayServer.get_name()=="headless": return
+	match id:
+		"blast", "rocket_blast":
+			_show_explosion(id,a,b)
+		"rocket":
+			var shell := RocketShell.new(a,report(id,a,b),b*26)
+			add_child(shell)
+			rocket_shells.append(shell)
+		"crystal":
+			report(id,a,(b-a).normalized())
+		_:
+			Sound.play(get_parent(),a,id,local_player())
+			if local_player(): feel.kick(id)
+
+func _show_explosion(id: String, point: Vector3, normal: Vector3) -> void:
+	var world := get_parent()
+	Sound.play(world,point,id)
+	var rocket := id == "rocket_blast"
+	if rocket:
+		# Rockets in flight from one launcher land in the order they were fired, near enough.
+		var nearest: Node3D
+		for shell in rocket_shells:
+			if is_instance_valid(shell) and (not nearest or shell.global_position.distance_to(point) < nearest.global_position.distance_to(point)):
+				nearest = shell
+		if nearest: nearest.queue_free()
+		rocket_shells = rocket_shells.filter(func(shell): return is_instance_valid(shell) and shell != nearest)
+	else:
+		var ground := PhysicsRayQueryParameters3D.create(point+Vector3.UP*.05,point+Vector3.DOWN*.6,1)
+		var hit := get_world_3d().direct_space_state.intersect_ray(ground)
+		normal = hit.get("normal",Vector3.ZERO)
+		point = hit.get("position",point)
+	GunFx.of(world).explosion(point-normal*(.08 if rocket else 0.0),normal,rocket)
+	for actor in get_tree().get_nodes_in_group("arena_players"):
+		if actor.local_player():
+			actor.feel.shake(clampf(1.15-actor.eye().distance_to(point)/(22.0 if rocket else 15.0),0,1)*(.95 if rocket else .75))
+
+func take_item(kind: String) -> bool:
+	match kind:
+		"frags":
+			if grenades >= 2: return false
+			grenades = 2
+		"camo":
+			set_cloak(20)
+		_:
+			if not CAPACITY.has(kind): return false
+			give_weapon(kind)
+	return true
+
+func set_cloak(seconds: float) -> void:
+	var changed := (cloak_left > 0) != (seconds > 0)
+	cloak_left = seconds
+	if changed: _cloak_meshes(seconds > 0)
+
+func _cloak_meshes(active: bool) -> void:
+	if DisplayServer.get_name() == "headless": return
+	if not cloak_material:
+		cloak_material = ShaderMaterial.new()
+		cloak_material.shader = CloakShader
+	var meshes := avatar.find_children("*","MeshInstance3D",true,false)
+	meshes.append_array(view_mount.find_children("*","MeshInstance3D",true,false))
+	if ammo_counter: ammo_counter.visible = not active
+	for mesh: MeshInstance3D in meshes:
+		if mesh.has_meta("flash"): continue
+		if active and not mesh.has_meta("cloak_original"):
+			mesh.set_meta("cloak_original",[mesh.material_override,mesh.cast_shadow,mesh.visible])
+			mesh.material_override = cloak_material
+			if mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+				mesh.visible = false
+			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		elif not active and mesh.has_meta("cloak_original"):
+			var original: Array = mesh.get_meta("cloak_original")
+			mesh.material_override = original[0]
+			mesh.cast_shadow = original[1]
+			mesh.visible = original[2]
+			mesh.remove_meta("cloak_original")
+
+## A crystal struck something. It stays there: in walls for a few seconds, in players until it bursts.
+@rpc("authority","call_remote","unreliable")
+func crystal_hit(point: Vector3, direction: Vector3, normal: Vector3, victim_id: int, shielded: bool) -> void:
+	if DisplayServer.get_name()=="headless": return
+	var victim := get_parent().get_node_or_null(str(victim_id)) as Node3D if victim_id != 0 else null
+	GunFx.of(get_parent()).stick_crystal(point,direction,normal,victim,shielded)
+
+@rpc("authority","call_local","unreliable")
+func _crystal(start: Vector3, direction: Vector3, target_id: int) -> void:
+	var shard := Shard.new()
+	shard.shooter = self
+	shard.target = get_parent().get_node_or_null(str(target_id))
+	shard.origin = start
+	shard.direction = direction
+	effect("crystal",start,start+direction)
+	var gun: Node3D = view_mount if local_player() else world_mount
+	var muzzle := gun.find_child("Muzzle",true,false) as Node3D
+	if muzzle and gun.is_visible_in_tree(): shard.muzzle = muzzle.global_position
+	add_child(shard)
+
+@rpc("authority","call_local","reliable")
+func gate_warp(pos: Vector3,yaw: float,revision: int) -> void:
+	if revision < travel_revision: return
+	if revision == travel_revision and has_snapshot: return
+	travel_revision = revision
+	tether.stop()
+	global_position = pos
+	rotation.y = yaw
+	net_pos = pos
+	net_yaw = yaw
+	has_snapshot = false
+	velocity = Vector3.ZERO
+	motion_push = Vector3.ZERO
+	dash_left = 0
+	jet_time = 0
+
+@rpc("authority","call_local","reliable")
+func launch_jet(pos: Vector3,heading: Vector3,revision: int) -> void:
+	if revision < travel_revision: return
+	jet_heading = heading
+	if revision == travel_revision and has_snapshot:
+		jet_time = 0 if net_grounded else clampf(LIFT_DURATION-(LIFT_SPEED-net_vel.y)/LIFT_GRAVITY,0,LIFT_DURATION)
+		return
+	gate_warp(pos,rotation.y,revision)
+	velocity.y = LIFT_SPEED
+	jet_time = LIFT_DURATION
+
+@rpc("authority","call_local","reliable")
+func set_station(index: int,pos: Vector3,yaw: float,revision: int,pivot := Vector3.ZERO) -> void:
+	if revision < travel_revision: return
+	gate_warp(pos,yaw,revision)
+	station = index
+	station_pivot = pivot
+	world_mount.visible = index < 0
+	station_yaw = yaw
+	if index >= 0:
+		set_stance(false)
+		jump_queued = false
+		if has_snapshot: rotation.y = net_yaw
+	br_fire_queued = false
+	burst_left = 0
+	reload_left = 0

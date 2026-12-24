@@ -1,0 +1,18 @@
+# Godot editor data and local exports
+.godot/
+build/
+*.pck
+export_credentials.cfg
+
+# Local reference images (unused by the game)
+/inspo/
+
+# Development tools and local settings
+*.log
+__pycache__/
+.venv/
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
