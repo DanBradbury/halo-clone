@@ -179,9 +179,12 @@ func _plan() -> void:
 	var objective_goal := Vector3.INF
 	if temple:
 		var objective = arena.get_node_or_null("Objectives")
-		if objective: objective_goal = objective.bot_goal(actor)
+		if objective:
+			objective_goal = objective.bot_goal(actor)
+			if is_instance_valid(target) and objective_goal.is_finite() and position.distance_to(target.position) < 16.0 and not objective.bot_hurries(actor,objective_goal):
+				objective_goal = Vector3.INF
 		var game = arena.get_parent()
-		if game.has_method("_take"): game._take(actor.peer_id,false)
+		if game.has_method("_take"): game._take(actor.peer_id)
 	if objective_goal.is_finite():
 		goal = objective_goal
 	elif is_instance_valid(target):
@@ -206,7 +209,8 @@ func _plan() -> void:
 		if patrol_left <= 0.0 or position.distance_squared_to(patrol_goal) < 3.0:
 			var patrol: Array = arena.patrol_points if temple else PATROL_POINTS
 			patrol_goal = patrol[rng.randi_range(0, patrol.size() - 1)]
-			patrol_left = rng.randf_range(8.0, 14.0)
+			# Crossing one of the large maps takes longer.
+			patrol_left = rng.randf_range(8.0, 14.0) * (1.9 if temple else 1.0)
 		goal = patrol_goal
 	route = NavigationServer3D.map_get_path(navigation_map, position, goal, true,3 if temple else 1)
 	waypoint = 1

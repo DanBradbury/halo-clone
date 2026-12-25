@@ -255,23 +255,6 @@ def rocket(i):
     finish(k, f"rocket_{i + 1}", presence=0.9, drive=0.75)
 
 
-def turret(i):
-    """Shrine cannon: an electric bark folded into a heavy recoil thud."""
-    k = Take("turret", i, .75)
-    k.pressure(.0005, .004, 1.1)
-    k.body(260, 61, .03, .10, 1.25, drive=2.0)
-    k.gas([.6, .6, .35, .25, .18, .1], [.09, .05, .03, .018, .01, .006])
-    u = k.t
-    sweep = 2 * np.pi * k.tune * (170 * u + 1500 * .032 * (1 - np.exp(-u / .032)))
-    k.x += .75 * np.sin(sweep + 2.6 * np.exp(-u / .05) * np.sin(sweep * .503)) * k.env(.0005, .001, .075)
-    k.x += .28 * np.sign(np.sin(sweep * .5)) * k.env(.0005, .002, .045)
-    k.squash(1.2)
-    k.metal(.075, 390, .22, .03)
-    k.echoes([.035, .071, .12], .22)
-    k.tail(.09, .21, 1500)
-    finish(k, f"turret_{i + 1}", presence=1.3, drive=0.7)
-
-
 # --- Crystal seeker ---------------------------------------------------------
 
 def glass(k, at, base, gain, decay, modes=((1, 1), (1.47, .7), (2.09, .5), (2.83, .34), (4.2, .2))):
@@ -574,7 +557,7 @@ def reload_smg(i):
     finish(k, f"reload_smg_{i + 1}", floor=130, peak=.85)
 
 
-CUES = {br: 4, pistol: 3, smg: 4, shotgun: 3, sniper: 2, rocket: 2, turret: 3,
+CUES = {br: 4, pistol: 3, smg: 4, shotgun: 3, sniper: 2, rocket: 2,
         crystal_launch: 3, crystal_stick: 3, crystal_break: 3,
         repeater: 2, repeater_hum: 1, repeater_off: 1,
         rocket_fly: 1, rocket_blast: 2, blast: 2,

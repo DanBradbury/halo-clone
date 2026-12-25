@@ -60,7 +60,8 @@ func _socket(bone: Sculpt.Piece, center: Vector3, radii: Vector2, tilt: float, s
 static func drop_body() -> RigidBody3D:
 	var body := RigidBody3D.new()
 	body.collision_layer = 0
-	body.collision_mask = 1
+	# Players' invisible walls stop it too, so it can never leave the map.
+	body.collision_mask = 5
 	body.continuous_cd = true
 	body.mass = .65
 	body.linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE

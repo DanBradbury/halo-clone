@@ -48,8 +48,6 @@ var was_grounded := true
 var local_body := false
 ## Set by an owner standing in a physics world: boots then follow ramps and steps.
 var probe := false
-## Sitting at a turret: both hands go to its grips.
-var mounted := false
 
 var mode := STAND
 var spin := 0.0
@@ -195,7 +193,7 @@ func play_action(id: String) -> void:
 			action_time = LENGTH[id]
 			freeze = 0.0
 			alert = 1.2
-		"br", "shotgun", "sniper", "rocket", "pistol", "smg", "repeater", "crystal", "turret":
+		"br", "shotgun", "sniper", "rocket", "pistol", "smg", "repeater", "crystal":
 			var power := 1.0 if id in ["rocket","shotgun","sniper"] else (.62 if id == "pistol" else .30)
 			recoil[1] += power*26.0
 			alert = 1.4
@@ -652,10 +650,6 @@ func _pose_arms(look: float, weapon: String, weight: float) -> void:
 		# The free hand counterbalances.
 		off = Vector3(-.30,.14,-.10)+Vector3(-.10,.04,.22)*strike_weight+Vector3(0,.02*sin(phase),.05*cos(phase))*carried
 		off_basis = Basis.from_euler(Vector3(-.5,.3,-.4))
-	if mounted:
-		var bar := inverse*Basis.from_euler(Vector3(elevation*.5,0,0))
-		grip = bar*Vector3(.15,.20,-.42)+Vector3(0,.12,0)
-		off = bar*Vector3(-.17,.20,-.42)+Vector3(0,.12,0)
 	if throw_weight > 0:
 		# The arm is already cocked as the grenade leaves; it whips over, follows through and finds the gun again.
 		var u := 1.0-throw_weight

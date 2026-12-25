@@ -53,10 +53,7 @@ const Shard = preload("res://shrines/crystal.gd")
 const CloakShader = preload("res://shrines/cloak.gdshader")
 var cloak_left := 0.0
 var cloak_material: ShaderMaterial
-var station := -1
 var travel_revision := 0
-var station_yaw := 0.0
-var station_pivot := Vector3.ZERO
 var jet_time := 0.0
 var jet_heading := Vector3.ZERO
 var peer_id := 1
@@ -89,7 +86,6 @@ var kills := 0
 var camera := Camera3D.new()
 var feel := GunFeel.new()
 var rocket_shells: Array[Node3D] = []
-var turret_barrel := 0
 var view_mount := Node3D.new()
 var ammo_counter: Label3D
 var support_hand: Node3D
@@ -258,7 +254,6 @@ func _spawn(pos: Vector3, yaw: float, revision := -1) -> void:
 		if revision < travel_revision: return
 		travel_revision = revision
 	set_cloak(0)
-	station = -1
 	world_mount.visible = true
 	jet_time = 0
 	global_position = pos
@@ -343,15 +338,14 @@ func action_request(action: String) -> void:
 		perform_action(action)
 
 func perform_action(action: String) -> void:
-	if station >= 0 and action != "fire": return
 	match action:
 		"jump": jump_queued = true
 		"grenade": throw_frag()
 		"fire":
 			if cooldown<=0.000001 and reload_left<=0:
-				if station<0 and weapon=="br":
+				if weapon=="br":
 					br_fire_queued = true
-				elif station>=0 or weapon!="repeater":
+				elif weapon!="repeater":
 					trigger()
 		"reload": start_reload()
 		"swap_weapon":
@@ -400,12 +394,6 @@ func try_stance(low: bool) -> void:
 		set_stance(false)
 
 func simulate(delta: float) -> void:
-	if station >= 0:
-		rotation.y = station_yaw + clampf(angle_difference(station_yaw,rotation.y),-PI/3,PI/3)
-		pitch = clampf(pitch,-.85,.35)
-		camera.rotation.x = pitch
-		velocity = Vector3.ZERO
-		return
 	if jet_time > 0:
 		jet_time = maxf(0,jet_time-delta)
 		var drift := jet_heading * (4.0 if jet_time < .73 else 0.0)
@@ -519,7 +507,7 @@ func _physics_process(delta: float) -> void:
 			detonate_frag(point)
 	if local_player():
 		collect_input()
-	aiming = (flags & S_AIM)!=0 and weapon!="sword" and station < 0 and alive
+	aiming = (flags & S_AIM)!=0 and weapon!="sword" and alive
 	camera.rotation.x = pitch
 	if server:
 		input_age += delta
@@ -558,13 +546,12 @@ func _physics_process(delta: float) -> void:
 		if server:
 			var frags := frag_states()
 			for id in snapshot_peers:
-				snapshot.rpc_id(id,global_position,velocity,rotation.y,pitch,crouched,alive,shield,health,weapon,ammo[weapon],reserve[weapon],reload_left,grenades,frags,is_on_floor(),aiming,cloak_left,station,travel_revision,tether.target_id,tether.hit_offset,tether.active)
+				snapshot.rpc_id(id,global_position,velocity,rotation.y,pitch,crouched,alive,shield,health,weapon,ammo[weapon],reserve[weapon],reload_left,grenades,frags,is_on_floor(),aiming,cloak_left,travel_revision,tether.target_id,tether.hit_offset,tether.active)
 		elif local_player():
 			input_state.rpc_id(1,wish,flags,rotation.y,pitch,travel_revision)
 	if alive:
 		var replica := not server and not local_player()
 		var motion := net_vel if replica else velocity
-		avatar.mounted = station >= 0
 		avatar.pose(delta,global_basis.inverse()*motion,net_grounded if replica else is_on_floor(),
 			crouched,net_aiming if replica else aiming,pitch,weapon,reload_left)
 	elif server and ragdoll and not snapshot_peers.is_empty():
@@ -575,12 +562,12 @@ func _physics_process(delta: float) -> void:
 			for id in snapshot_peers:
 				_ragdoll_pose.rpc_id(id,travel_revision,pose)
 	if local_player() and alive:
-		var sight_hit := ray(station_pivot,turret_endpoint(),[get_rid()]) if station >= 0 else ray(eye(),eye()-camera.global_basis.z*camera.far,[get_rid()])
+		var sight_hit := ray(eye(),eye()-camera.global_basis.z*camera.far,[get_rid()])
 		targeted = not sight_hit.is_empty() and enemy(sight_hit.collider) and sight_hit.collider.cloak_left <= 0
 		view_tick(delta)
 
 @rpc("authority","call_remote","unreliable_ordered",2)
-func snapshot(p: Vector3, v: Vector3, yaw: float, tilt: float, low: bool, live: bool, s: float, h: float, gun_id: String, rounds: int, stock: int, loading: float, frags: int, projectiles: Dictionary, grounded := true, ads := false, cloak := 0.0, mounted := -1, revision := 0, linked_id := 0, contact_offset := Vector3.ZERO, beam_active := false) -> void:
+func snapshot(p: Vector3, v: Vector3, yaw: float, tilt: float, low: bool, live: bool, s: float, h: float, gun_id: String, rounds: int, stock: int, loading: float, frags: int, projectiles: Dictionary, grounded := true, ads := false, cloak := 0.0, revision := 0, linked_id := 0, contact_offset := Vector3.ZERO, beam_active := false) -> void:
 	if revision < travel_revision: return
 	if revision > travel_revision:
 		has_snapshot = false
@@ -597,8 +584,6 @@ func snapshot(p: Vector3, v: Vector3, yaw: float, tilt: float, low: bool, live: 
 	net_yaw = yaw
 	net_pitch = tilt
 	set_cloak(cloak)
-	station = mounted
-	world_mount.visible = mounted < 0
 	net_grounded = grounded
 	net_aiming = ads
 	snapshot_age = 0
@@ -613,7 +598,7 @@ func snapshot(p: Vector3, v: Vector3, yaw: float, tilt: float, low: bool, live: 
 	ammo[weapon] = rounds
 	reserve[weapon] = stock
 	reload_left = loading
-	if beam_active and weapon=="repeater" and alive and station<0 and reload_left<=0 and (not local_player() or (flags & S_SHOOT)!=0):
+	if beam_active and weapon=="repeater" and alive and reload_left<=0 and (not local_player() or (flags & S_SHOOT)!=0):
 		tether.set_link(linked_id,contact_offset)
 	else:
 		tether.stop()
@@ -632,7 +617,7 @@ func view_tick(delta: float) -> void:
 		magnification = 4.0 if weapon=="sniper" else (2.0 if weapon=="br" else 1.35)
 	var fov := rad_to_deg(2.0*atan(tan(deg_to_rad(base)*.5)/magnification))
 	camera.fov = lerpf(camera.fov,fov,minf(1,delta*16))
-	view_mount.visible = station < 0 and not (aiming and weapon in ["br","sniper"])
+	view_mount.visible = not (aiming and weapon in ["br","sniper"])
 	Look.shade_view(eye(),get_world_3d().direct_space_state,delta)
 	if ammo_counter:
 		ammo_counter.text = "%02d" % ammo[weapon]
@@ -744,7 +729,7 @@ func weapons_tick(delta: float) -> void:
 	cooldown = maxf(0,cooldown-delta)
 	melee_rest = maxf(0,melee_rest-delta)
 	melee_wanted = maxf(0,melee_wanted-delta)
-	if melee_wanted>0 and melee_rest<=0 and dash_left<=0 and station<0 and not (weapon=="sword" and cooldown>0): _melee()
+	if melee_wanted>0 and melee_rest<=0 and dash_left<=0 and not (weapon=="sword" and cooldown>0): _melee()
 	if reload_left>0:
 		reload_left -= delta
 		if reload_left<=0:
@@ -759,7 +744,7 @@ func weapons_tick(delta: float) -> void:
 			burst_clock += BR_SHOT_INTERVAL
 			fire_round()
 			if burst_left == 0: cooldown = BR_RECOVERY
-	if weapon=="repeater" and station<0:
+	if weapon=="repeater":
 		if (flags & S_SHOOT)!=0 and controls_enabled and reload_left<=0:
 			trigger()
 		else:
@@ -768,32 +753,7 @@ func weapons_tick(delta: float) -> void:
 		trigger()
 	br_fire_queued = false
 
-func turret_endpoint() -> Vector3:
-	# Converge the barrel on the crosshair, within the cradle's travel limits.
-	var yaw := station_yaw+clampf(angle_difference(station_yaw,rotation.y),-PI/3,PI/3)
-	var sight := -Basis.from_euler(Vector3(clampf(pitch,-.85,.35),yaw,0)).z
-	var far_point := eye()+sight*48
-	var aim_point: Vector3 = ray(eye(),far_point,[get_rid()]).get("position",far_point)
-	var bore := station_pivot.direction_to(aim_point)
-	if bore.dot(sight) > 0:
-		yaw = station_yaw+clampf(angle_difference(station_yaw,atan2(-bore.x,-bore.z)),-PI/3,PI/3)
-		sight = -Basis.from_euler(Vector3(clampf(asin(bore.y),-.85,.35),yaw,0)).z
-	return station_pivot+sight*48
-
 func trigger() -> void:
-	if station >= 0:
-		cooldown = .19
-		set_cloak(0)
-		var end := turret_endpoint()
-		var hit := ray(station_pivot,end,[get_rid()])
-		var surface := surface_of(hit)
-		if not hit.is_empty():
-			end = hit.position
-			if enemy(hit.collider):
-				hit.collider.hurt(22,peer_id,"turret",station_pivot)
-				feedback(not hit.collider.alive)
-		actor_event(shot,["turret",station_pivot,PackedVector3Array([end]),PackedVector3Array([hit.get("normal",Vector3.ZERO)]),PackedByteArray([surface])])
-		return
 	if weapon=="repeater":
 		_repeater_tick()
 		return
@@ -1066,15 +1026,6 @@ func report(id: String, from: Vector3, forward: Vector3) -> Vector3:
 	Sound.play(get_parent(),from,id,local_player())
 	if local_player(): feel.kick(id)
 	var fx := GunFx.of(get_parent())
-	if id == "turret":
-		var cradle := turret_cradle()
-		if not cradle: return from+forward*.9
-		turret_barrel = 1-turret_barrel
-		cradle.set_meta("kick",1.0)
-		var bore := cradle.find_child("Muzzle%d" % turret_barrel,true,false) as Node3D
-		if not bore: return from+forward*.9
-		MuzzleFlash.pop(bore,id)
-		return bore.global_position
 	var gun: Node3D = view_mount if local_player() else world_mount
 	var muzzle := gun.find_child("Muzzle",true,false) as Node3D
 	if not muzzle or not gun.is_visible_in_tree():
@@ -1088,12 +1039,6 @@ func report(id: String, from: Vector3, forward: Vector3) -> Vector3:
 		var exhaust := gun.find_child("Exhaust",true,false) as Node3D
 		if exhaust and not local_player(): fx.backblast(exhaust.global_position,forward)
 	return muzzle.global_position
-
-## The cradle this player is sitting at.
-func turret_cradle() -> Node3D:
-	for cradle: Node3D in get_tree().get_nodes_in_group("shrine_turrets"):
-		if cradle.global_position.distance_to(station_pivot) < .6: return cradle
-	return null
 
 ## A hitscan shot and where each of its projectiles ended up.
 @rpc("authority","call_local","unreliable")
@@ -1239,19 +1184,3 @@ func launch_jet(pos: Vector3,heading: Vector3,revision: int,rise := LIFT_SPEED) 
 	gate_warp(pos,rotation.y,revision)
 	velocity.y = rise
 	jet_time = LIFT_DURATION
-
-@rpc("authority","call_local","reliable")
-func set_station(index: int,pos: Vector3,yaw: float,revision: int,pivot := Vector3.ZERO) -> void:
-	if revision < travel_revision: return
-	gate_warp(pos,yaw,revision)
-	station = index
-	station_pivot = pivot
-	world_mount.visible = index < 0
-	station_yaw = yaw
-	if index >= 0:
-		set_stance(false)
-		jump_queued = false
-		if has_snapshot: rotation.y = net_yaw
-	br_fire_queued = false
-	burst_left = 0
-	reload_left = 0

@@ -3,8 +3,10 @@ extends Node
 const Player = preload("res://player.gd")
 const Matches = preload("res://match_options.gd")
 const Objectives = preload("res://shrines/objectives.gd")
+const Markers = preload("res://shrines/objective_markers.gd")
 const OddballHUD = preload("res://shrines/oddball_hud.gd")
-const Temple = preload("res://four_shrines.gd")
+const Shrines = preload("res://four_shrines.gd")
+const Kit = preload("res://temple_kit.gd")
 const Arena = preload("res://arena.gd")
 const Jungle = preload("res://overgrowth/overgrowth.gd")
 const Menu = preload("res://menu.gd")
@@ -21,6 +23,7 @@ var backdrop: Node3D
 var objectives: Objectives
 var objective_label := Label.new()
 var oddball_hud := OddballHUD.new()
+var markers := Markers.new()
 var announcer := AudioStreamPlayer.new()
 var round_announced := false
 var actors := Node3D.new()
@@ -59,6 +62,8 @@ func _ready() -> void:
 	var overlay := CanvasLayer.new()
 	overlay.layer = 3
 	add_child(overlay)
+	markers.game = self
+	overlay.add_child(markers)
 	overlay.add_child(oddball_hud)
 	announcer.volume_db = -3.0
 	add_child(announcer)
@@ -109,7 +114,7 @@ func _hide_backdrop() -> void:
 
 func _world() -> void:
 	_hide_backdrop()
-	arena = {Matches.TEMPLE: Temple, Matches.JUNGLE: Jungle}.get(map_name,Arena).new()
+	arena = {Matches.TEMPLE: Shrines, Matches.JUNGLE: Jungle}.get(map_name,Arena).new()
 	arena.name = "Arena"
 	add_child(arena)
 	if mode in ["Capture the Flag","Oddball"]:
@@ -118,8 +123,7 @@ func _world() -> void:
 		arena.add_child(objectives)
 		objectives.configure(mode,actors)
 		objectives.point_scored.connect(_objective_point)
-		if mode == "Oddball":
-			objectives.objective_event.connect(_oddball_event)
+		objectives.objective_event.connect(_objective_event)
 
 func _host(title: String, size: int, map: String, rules: String, bot_count: int = 0, difficulty: String = "Normal") -> void:
 	if connected or joining:
@@ -268,7 +272,7 @@ func _peer_left(id: int) -> void:
 @rpc("authority","call_local","reliable")
 func _remove(id: int) -> void:
 	if connected and multiplayer.is_server() and objectives: objectives.release(id)
-	if arena is Temple: arena.transit_locks.erase(id)
+	if arena is Kit: arena.transit_locks.erase(id)
 	var p = actors.get_node_or_null(str(id))
 	if p:
 		actors.remove_child(p)
@@ -330,7 +334,7 @@ func _show_kill(killer: int, victim: int, cause: String) -> void:
 	local.hud.add_kill(_player_name(killer), _player_name(victim), cause,
 			teams.get(killer,-1), teams.get(victim,-1))
 
-func _oddball_event(kind: String, actor_id: int, _team: int) -> void:
+func _objective_event(kind: String, actor_id: int, team: int) -> void:
 	var local := actor_id == multiplayer.get_unique_id()
 	var who := _player_name(actor_id) if actor_id != 0 else ""
 	match kind:
@@ -341,7 +345,16 @@ func _oddball_event(kind: String, actor_id: int, _team: int) -> void:
 			var message := "You lost possession" if local else "%s lost possession" % who
 			oddball_hud.show_event("SKULL DROPPED",message,OddballHUD.BONE)
 		"ball_returned":
-			oddball_hud.show_event("SKULL RETURNED","Back beneath the center deck",OddballHUD.BONE)
+			oddball_hud.show_event("SKULL RETURNED",arena.skull_place,OddballHUD.BONE)
+
+		_:
+			# Blue news is good, amber is bad: judged from the side of whoever is watching.
+			var ours: bool = teams.get(multiplayer.get_unique_id(),0) == team
+			var good: bool = ours == (kind == "flag_returned")
+			var flag := "Your flag" if ours else "Enemy flag"
+			var title: String = {"flag_taken": "FLAG TAKEN","flag_dropped": "FLAG DROPPED","flag_returned": "FLAG RETURNED","flag_captured": "FLAG CAPTURED"}[kind]
+			if kind == "flag_dropped": good = ours
+			oddball_hud.show_event(title,flag if who.is_empty() else "%s  /  %s" % [flag,who],OddballHUD.HUD.MINT if good else OddballHUD.OPPONENT)
 
 @rpc("authority","call_local","reliable")
 func _oddball_final_ten(id: int) -> void:
@@ -396,22 +409,22 @@ func _physics_process(_delta: float) -> void:
 	var active := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	if local:
 		local.controls_enabled = active and round_end == 0
-	if local and arena is Temple and local.hud:
+	if local and arena is Kit and local.hud:
 		prompt_in -= _delta
 		if prompt_in <= 0:
 			prompt_in = .12
-			var verb: String = arena.station_prompt(local)
-			if verb.is_empty():
-				var key := _nearby_item(local)
-				if not key.is_empty():
-					var kind: String = arena.pickup_nodes[key].get_meta("weapon")
-					verb = "TAKE " + str(local.hud.NAMES.get(kind,kind.to_upper()))
+			var verb := ""
+			var key := _nearby_item(local)
+			if not key.is_empty():
+				var kind: String = arena.pickup_nodes[key].get_meta("weapon")
+				verb = "TAKE " + str(local.hud.NAMES.get(kind,kind.to_upper()))
 			var bindings := InputMap.action_get_events("interact")
 			local.hud.interaction = ("%s   %s" % [bindings[0].as_text(),verb]) if not verb.is_empty() and not bindings.is_empty() else ""
 	board.visible = active and (round_end > 0 or Input.is_action_pressed("scoreboard"))
-	oddball_hud.visible = active and objectives != null and mode == "Oddball" and not board.visible
+	oddball_hud.visible = active and objectives != null and not board.visible
+	markers.visible = oddball_hud.visible
 	if local and local.hud:
-		local.hud.feed_top = 160.0 if oddball_hud.visible else 70.0
+		local.hud.feed_top = 160.0 if oddball_hud.visible and mode == "Oddball" else 70.0
 		local.hud.board_open = board.visible
 	if oddball_hud.visible: oddball_hud.update_status(self)
 	objective_label.visible = active and objectives != null and mode != "Oddball" and not board.visible
@@ -427,13 +440,13 @@ func _physics_process(_delta: float) -> void:
 		if id < 0:
 			actors.get_node(str(id)).controls_enabled = round_end == 0
 	if not round_end:
-		if arena is Temple: arena.transit_tick(get_tree().get_nodes_in_group("arena_players"),now)
+		if arena is Kit: arena.transit_tick(get_tree().get_nodes_in_group("arena_players"),now)
 		if objectives: objectives.tick(_delta)
 	if round_end and now >= round_end:
 		if objectives:
 			objectives.reset_state()
 			objectives.broadcast()
-		if arena is Temple: arena.transit_locks.clear()
+		if arena is Kit: arena.transit_locks.clear()
 		team_scores = [0,0]
 		for key in cooldowns:
 			_pickup_visible.rpc(key,true)
@@ -460,12 +473,11 @@ func _request_pickup() -> void:
 	if multiplayer.is_server():
 		_take(multiplayer.get_remote_sender_id())
 
-func _take(id: int, use_station := true) -> void:
+func _take(id: int) -> void:
 	if round_end or not teams.has(id) or respawns.has(id):
 		return
 	var p = actors.get_node(str(id))
 	if not p.alive: return
-	if use_station and arena is Temple and arena.interact_station(p): return
 	var nearest := _nearby_item(p)
 	if nearest.is_empty(): return
 	var item: Node3D = arena.pickup_nodes[nearest]
@@ -515,6 +527,7 @@ func _leave() -> void:
 	objectives = null
 	oddball_hud.clear_events()
 	oddball_hud.hide()
+	markers.hide()
 	announcer.stop()
 	round_announced = false
 	objective_label.hide()

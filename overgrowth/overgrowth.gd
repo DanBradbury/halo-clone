@@ -1,4 +1,4 @@
-extends "res://four_shrines.gd"
+extends "res://temple_kit.gd"
 ## Overgrowth: a ruined complex deep in the rainforest, for six to eight players, with room for sixteen.
 ##
 ##   NW Sunspire   three-floor tower, sniper            North: Processional   long windowed gallery
@@ -8,18 +8,14 @@ extends "res://four_shrines.gd"
 ##
 ## Every corridor has a lower and an upper level, and four different bridges lead from the corners to the Heart.
 ## Floors are at 0, 6 and 12 metres: too far apart to jump, so every climb is a ramp or a lift.
-## +X is east and +Z is south. Only pickups, lifts and bot links are shared with Four Shrines.
+## +X is east and +Z is south.
 
 const Jungle = preload("res://overgrowth/jungle.gd")
 const HALF := Vector2(42.8,37.8)
-const L1 := 6.0
 const L2 := 12.0
 const ROOF := 12.4
 const TREE := Vector3(-29.8,0,24.8)
-const T := .8
 const THEME := {"sun": Color("#ffbf52"), "archive": Color("#58a8ff"), "water": Color("#3fe0c4"), "root": Color("#a4e05a"), "heart": Color("#d8f6ff")}
-# Lift rise speed that carries a player one full floor up.
-const CLIMB := 15.0
 
 # Where each pilot appears, and the point they face.
 const STARTS := [
@@ -38,13 +34,6 @@ const STARTS := [
 	[Vector3(7.6,6,31.8),Vector3(0,6,33)], [Vector3(40.2,0,-35),Vector3(39.6,0,-28)],
 	[Vector3(22.2,0,18),Vector3(27.5,0,23)], [Vector3(8,6,-31),Vector3(0,6,-31.6)],
 ]
-
-var jets: Array[Dictionary] = []
-
-func _tune_navigation() -> void:
-	# This map is large; a slightly coarser grid keeps hosting it quick.
-	nav_cell = .1875
-	super._tune_navigation()
 
 func _build() -> void:
 	_static_body.name = "Ruins"
@@ -87,125 +76,15 @@ func _build() -> void:
 	_monoliths()
 	_arm()
 	_wire_bots()
-	for start: Array in STARTS:
-		var facing: Vector3 = start[1]-start[0]
-		facing.y = 0
-		spawns.append(Transform3D(Basis.looking_at(facing,Vector3.UP),start[0]+Vector3.UP*.06))
+	for start: Array in STARTS: _start(start[0],start[1])
+	# Two walled halls in opposite corners, with the same doors: red under the Sunspire, blue in the Cistern.
+	flag_homes = [Vector3(-28.6,0,-27.6),Vector3(28.6,0,25.4)]
+	skull_home = Vector3(0,L1,0)
+	skull_place = "Back on the Heart"
 	_flush_geometry()
 	_debris(Rect2(-42,-37,84,74),520,["stone","mossy","slate"])
 	_finish_atmosphere()
 	gate_sound = _chime()
-
-# ---- Building blocks -------------------------------------------------------
-
-## A floor slab given by its edges and walking height, with a bronze lip.
-func _slab(x0: float, x1: float, z0: float, z1: float, top: float, surface: String, thick := .5) -> void:
-	_box(Vector3((x0+x1)*.5,top-thick*.5,(z0+z1)*.5),Vector3(x1-x0,thick,z1-z0),surface,true)
-
-## A wall along X ("x") or Z ("z") centred on `at`. Holes are [from, to, bottom, top, theme]; each gets a frame.
-func _wall(axis: String, at: float, from: float, to: float, y0: float, y1: float, surface: String, holes := []) -> void:
-	var cursor := from
-	for hole: Array in holes:
-		_panel(axis,at,cursor,hole[0],y0,y1,surface)
-		_panel(axis,at,hole[0],hole[1],y0,hole[2],surface)
-		_panel(axis,at,hole[0],hole[1],hole[3],y1,surface)
-		_frame(axis,at,hole)
-		cursor = hole[1]
-	_panel(axis,at,cursor,to,y0,y1,surface)
-
-func _panel(axis: String, at: float, a: float, b: float, y0: float, y1: float, surface: String, thick := T) -> void:
-	if b-a < .02 or y1-y0 < .02: return
-	_place(axis,at,(a+b)*.5,(y0+y1)*.5,Vector3(b-a,y1-y0,thick),surface,true)
-
-## `size` is given as length along the wall, height, thickness through it.
-func _place(axis: String, at: float, along: float, y: float, size: Vector3, surface: String, solid := false, roll := 0.0) -> void:
-	if axis == "x": _box(Vector3(along,y,at),size,surface,solid,Vector3(0,0,roll))
-	else: _box(Vector3(at,y,along),size,surface,solid,Vector3(0,-PI/2,roll))
-
-## Jambs, a lintel, angled shoulders and a light line. Trim only: the clear opening is exactly the hole.
-func _frame(axis: String, at: float, hole: Array) -> void:
-	var a: float = hole[0]
-	var b: float = hole[1]
-	var low: float = hole[2]
-	var high: float = hole[3]
-	var glow: String = hole[4] if hole.size() > 4 else "gate"
-	var door: bool = high-low > 2.6
-	# Trim grows with the opening, so a great door reads as one.
-	var bulk := clampf((high-low)/4.4,.8,1.25)*.5
-	for s: int in [-1,1]:
-		var edge := a if s < 0 else b
-		_place(axis,at,edge+s*bulk*.5,(low+high)*.5,Vector3(bulk,high-low+.3,T+.30),"monolith")
-		_place(axis,at,edge+s*.01,(low+high)*.5,Vector3(.05,high-low,T+.02),"monolith")
-		for f: int in [-1,1]: _place(axis,at+f*(T*.5+.13),edge+s*.07,(low+high)*.5,Vector3(.07,high-low,.07),"bronze")
-		_place(axis,at,edge-s*bulk*.5,high-bulk*.38,Vector3(bulk*1.7,bulk*.44,T+.16),"monolith",false,s*PI/4)
-	_place(axis,at,(a+b)*.5,high+bulk*.46,Vector3(b-a+bulk*2,bulk,T+.34),"monolith")
-	for f: int in [-1,1]: _place(axis,at+f*(T*.5+.18),(a+b)*.5,high+bulk*.40,Vector3((b-a)*.62,.06,.03),glow)
-	_place(axis,at,(a+b)*.5,high-.02,Vector3((b-a)*.40,.03,.12),glow)
-	if not door or low > .5: _place(axis,at,(a+b)*.5,low-.045,Vector3(b-a+.7,.12,T+.30),"monolith")
-
-func _pier(x: float, z: float, y0: float, y1: float, width: float, surface: String, depth := 0.0) -> void:
-	var d := depth if depth > 0 else width
-	_box(Vector3(x,(y0+y1)*.5,z),Vector3(width,y1-y0,d),surface,true)
-	for end: Array in [[y0+.16,.32],[y1-.16,.32]]: _box(Vector3(x,end[0],z),Vector3(width+.16,end[1],d+.16),"monolith")
-	_box(Vector3(x,y1-.42,z),Vector3(width+.07,.09,d+.07),"bronze")
-
-## Low cover: chest-high, with a dark plinth and cap.
-func _cover(x: float, z: float, y: float, size: Vector3, surface: String, yaw := 0.0) -> void:
-	_box(Vector3(x,y+size.y*.5,z),size,surface,true,Vector3(0,yaw,0))
-	_box(Vector3(x,y+.10,z),Vector3(size.x+.08,.2,size.z+.08),"monolith",false,Vector3(0,yaw,0))
-	_box(Vector3(x,y+size.y-.05,z),Vector3(size.x+.05,.11,size.z+.05),"monolith",false,Vector3(0,yaw,0))
-	_box(Vector3(x,y+size.y-.17,z),Vector3(size.x+.02,.05,size.z+.02),"bronze",false,Vector3(0,yaw,0))
-
-func _rail(axis: String, at: float, a: float, b: float, y: float) -> void:
-	_panel(axis,at,a,b,y,y+.90,"stone",.26)
-	_place(axis,at,(a+b)*.5,y+.92,Vector3(b-a+.08,.09,.36),"monolith")
-	_place(axis,at,(a+b)*.5,y+.80,Vector3(b-a+.02,.05,.29),"bronze")
-
-## A straight incline whose surface meets both floors exactly.
-func _incline(foot: Vector3, lip: Vector3, width: float, surface: String, thick := .3) -> void:
-	var rise := lip-foot
-	var side := rise.cross(Vector3.UP).normalized()
-	var along := rise.normalized()
-	var frame := Basis(side,side.cross(along),-along)
-	var mid := (foot+lip)*.5-frame.y*thick*.5
-	_box(mid,Vector3(width,thick,rise.length()),surface,true,frame.get_euler())
-	for s: int in [-1,1]:
-		_box(mid+side*s*(width*.5-.09)+frame.y*(thick*.5+.004),Vector3(.13,.016,rise.length()),"bronze",false,frame.get_euler())
-	for i in int(rise.length()/1.1):
-		var at := foot.lerp(lip,(i+.6)*1.1/rise.length())
-		_box(at+frame.y*.004,Vector3(width-.5,.014,.07),"monolith",false,frame.get_euler())
-
-## Pilasters, a skirting course and a cornice along one face of a long wall. `face` is which side they stand on.
-func _dress(axis: String, at: float, a: float, b: float, y0: float, y1: float, face: int, gaps := []) -> void:
-	var plane := at+face*(T*.5)
-	_place(axis,plane,(a+b)*.5,y1-.22,Vector3(b-a,.42,.34),"monolith")
-	_place(axis,plane,(a+b)*.5,y1-.52,Vector3(b-a,.09,.24),"bronze")
-	var steps := maxi(1,roundi((b-a)/4.8))
-	for i in steps+1:
-		var along := lerpf(a+.2,b-.2,float(i)/steps)
-		var blocked := false
-		for gap: Array in gaps:
-			if along > gap[0]-.7 and along < gap[1]+.7: blocked = true
-		if blocked: continue
-		_place(axis,plane,along,(y0+y1)*.5,Vector3(.72,y1-y0,.24),"monolith")
-		_place(axis,plane,along,y0+.35,Vector3(.92,.7,.34),"monolith")
-		_place(axis,plane+face*.13,along,(y0+y1)*.5+.2,Vector3(.14,(y1-y0)*.55,.04),"bronze")
-
-## Creeper hanging from an edge. Kept above head height so it never hides a player.
-var _creepers := [[],[]]
-
-func _creep(axis: String, at: float, a: float, b: float, y: float, face: int, drop := .9, density := .7) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([axis,at,a,b,y,face])
-	var along := a+.3
-	while along < b:
-		if rng.randf() < density:
-			var length := drop*rng.randf_range(.55,1.15)
-			var width := rng.randf_range(1.0,2.0)
-			var yaw := (0.0 if face > 0 else PI) if axis == "x" else (PI/2 if face > 0 else -PI/2)
-			var pos := Vector3(along,y,at+face*.04) if axis == "x" else Vector3(at+face*.04,y,along)
-			_creepers[rng.randi()%2].append(Transform3D(Basis(Vector3.UP,yaw)*Basis.from_scale(Vector3(width,length,1)),pos))
-		along += rng.randf_range(.7,1.3)
 
 # ---- The site ----------------------------------------------------------------
 
@@ -257,22 +136,6 @@ func _shell() -> void:
 	for roof: Array in [[-19.8,20,-38.3,-28.9],[19.3,43,-38.3,-14.3],[19.3,43,14.3,38.3],[-20,20,28.9,38.3],[-43,-33.8,-14.3,15.2]]:
 		_fence(Vector3((roof[0]+roof[1])*.5,40.5,(roof[2]+roof[3])*.5),Vector3(roof[1]-roof[0],55,roof[3]-roof[2]))
 
-var _fences: StaticBody3D
-
-func _fence(center: Vector3, size: Vector3) -> void:
-	if not _fences:
-		_fences = StaticBody3D.new()
-		_fences.name = "Bounds"
-		_fences.collision_layer = 4
-		_fences.collision_mask = 0
-		add_child(_fences)
-	var shape := BoxShape3D.new()
-	shape.size = size
-	var collider := CollisionShape3D.new()
-	collider.shape = shape
-	collider.position = center
-	_fences.add_child(collider)
-
 func _sunspire() -> void:
 	_wall("z",-20,-37,-17,0,L1,"pale",[[-36.2,-30.4,0,4.9,"sun"],[-26.6,-21.2,0,4.4,"sun"]])
 	_wall("z",-20,-37,-20.8,L1,L2,"pale",[[-36.2,-30.4,L1,10.9,"sun"],[-27.8,-22.4,7.0,10.4,"sun"]])
@@ -306,7 +169,7 @@ func _sunspire() -> void:
 	_wall("z",-33,-30.4,-21.4,0,5.5,"pale")
 	_cover(-25.6,-31.0,0,Vector3(2.6,1.25,1.4),"pale")
 	_cover(-28.4,-19.8,0,Vector3(1.3,1.25,2.6),"pale")
-	_jet(Vector3(-22.6,L1,-34.6),Vector3.LEFT,"sun")
+	_jet(Vector3(-22.6,L1,-34.6),Vector3.LEFT,"sun",THEME.sun)
 	_dress("z",-20,-28.9,-17,0,L1,1,[[-26.6,-21.2]])
 	_dress("x",-15,-34.4,-21.4,0,L1,1,[[-30,-25]])
 	_dress("x",-15,-34.4,-24.6,L1,L2,1,[[-32.4,-27.4]])
@@ -374,7 +237,7 @@ func _cistern() -> void:
 	_cover(30.8,34.4,0,Vector3(3.6,1.25,1.3),"wet")
 	_cover(31.0,34.0,L1,Vector3(3.6,1.2,1.1),"wet")
 	_cover(39.0,27.8,L1,Vector3(1.1,1.2,2.8),"wet")
-	_jet(Vector3(33.0,0,26),Vector3.RIGHT,"water")
+	_jet(Vector3(33.0,0,26),Vector3.RIGHT,"water",THEME.water)
 	# The oculus lets the sky onto the pool.
 	_slab(19.4,42.8,14.4,20.8,12.9,"wet")
 	_slab(19.4,42.8,31.2,37.8,12.9,"wet")
@@ -530,11 +393,6 @@ func _rootway() -> void:
 	_dress("z",-42.4,-14.6,14.6,0,5.5,1)
 	_creep("z",-33.86,-14.4,14.4,ROOF,1,2.3,.85)
 
-## A free-standing pillar with a walkable top at the height of the upper floor.
-func _stone(x: float, z: float, width: float, surface: String) -> void:
-	_pier(x,z,0,L1,width,"monolith")
-	_box(Vector3(x,L1-.05,z),Vector3(width-.5,.12,width-.5),surface)
-
 func _heart() -> void:
 	_cylinder(Vector3(0,5.6,0),10.0,.8,"floor",true)
 	_cylinder(Vector3(0,5.80,0),10.08,.22,"bronze",false)
@@ -648,27 +506,15 @@ func _monoliths() -> void:
 
 # ---- Gameplay --------------------------------------------------------------
 
-func _jet(at: Vector3, heading: Vector3, tint: String) -> void:
-	jets.append({"at": at, "heading": heading})
-	lifts.append(at)
-	_cylinder(at+Vector3.UP*.03,.78,.06,"bronze",false)
-	_cylinder(at+Vector3.UP*.065,.60,.03,tint,false)
-	if DisplayServer.get_name() != "headless":
-		Look.beam(self,at+Vector3.UP*.05,.58,4.6,THEME[tint],.30)
-
 func _arm() -> void:
 	# Heavy weapons sit where taking them is a commitment; rifles are never far from a spawn.
-	for item: Array in [
+	_arms([
 			["sniper",Vector3(-33,L2,-27.4),70],["rocket",TREE+Vector3(2.4,7.8,-1.5),120],["sword",Vector3(0,0,0),100],
 			["camo",Vector3(39.4,L1,34.4),120],["shotgun",Vector3(39.8,0,-29.4),60],["shotgun",Vector3(-39.4,0,18.8),60],
 			["br",Vector3(0,L1,-31.4),25],["br",Vector3(-31,L1,17.4),25],["br",Vector3(39.8,0,3.0),25],["br",Vector3(23.2,L1,18.4),25],["br",Vector3(-13.0,0,-32.0),25],
 			["smg",Vector3(35.0,L1,-21.2),25],["smg",Vector3(-15.6,L1,31.4),25],["repeater",Vector3(23.4,0,34.2),35],
 			["crystal",Vector3(-28.8,0,-23.2),40],["crystal",Vector3(13.4,L1,34.8),40],["pistol",Vector3(-39.8,L1,2.9),20],
-			["frags",Vector3(24.9,L1,0),35],["frags",Vector3(0,L1,-18.2),35],["frags",Vector3(0,0,35.6),35],["frags",Vector3(-38.0,L1,-13.0),35],["frags",Vector3(39.4,L1,0),35]]:
-		var at: Vector3 = item[1]
-		var number := 0
-		while pickup_nodes.has("%s_%d" % [item[0],number]): number += 1
-		_stock("%s_%d" % [item[0],number],item[0],at+Vector3.UP*(.68 if item[0] != "sword" else .95),at.y,item[2])
+			["frags",Vector3(24.9,L1,0),35],["frags",Vector3(0,L1,-18.2),35],["frags",Vector3(0,0,35.6),35],["frags",Vector3(-38.0,L1,-13.0),35],["frags",Vector3(39.4,L1,0),35]])
 
 func _wire_bots() -> void:
 	patrol_points.assign([Vector3(-28.8,.1,-28),Vector3(-26,6.1,-26.6),Vector3(-32,12.1,-24),Vector3(0,.1,-31.6),Vector3(0,6.1,-31.2),
@@ -682,56 +528,17 @@ func _wire_bots() -> void:
 			[Vector3(-3.3,L1,34.4),Vector3(3.3,L1,32.4),true],
 			[_on_bridge(1,1,.355),_on_bridge(1,1,.73),true],
 			[TREE+Vector3(0,L1,5.3),TREE+Vector3(0,7.8,2.8),false]]:
-		_link(0,"jump",hop[0],hop[1],hop[2])
-	_link(0,"lift",Vector3(-22.65,L1,-34.6),Vector3(-26.6,L2,-34.6),false)
-	_link(0,"lift",Vector3(33.05,0,26),Vector3(36.8,L1,26),false)
+		_link("jump",hop[0],hop[1],hop[2])
+	_link("lift",Vector3(-22.65,L1,-34.6),Vector3(-26.6,L2,-34.6),false)
+	_link("lift",Vector3(33.05,0,26),Vector3(36.8,L1,26),false)
+
+## In Team Death Match red opens in the west and blue in the east.
+func _opening_side(team: int, at: Vector3) -> bool:
+	return super(team,at) if bases_held else (at.x < 0) == (team == 0)
 
 func _on_bridge(sx: int, sz: int, t: float) -> Vector3:
 	var start := Vector3(sx*20.8,0,sz*15.6)
 	return start.lerp(start.normalized()*9.4,t)+Vector3.UP*L1
-
-func transit_tick(players: Array, now: int) -> void:
-	for p in players:
-		if not p.alive or now < transit_locks.get(p.peer_id,0): continue
-		for jet in jets:
-			var pad: Vector3 = jet.at
-			if Vector2(p.position.x-pad.x,p.position.z-pad.z).length() > .70 or absf(p.position.y-pad.y) > .26 or p.velocity.y > .1: continue
-			transit_locks[p.peer_id] = now+1500
-			p.launch_jet.rpc(pad+Vector3.UP*.04,jet.heading,p.travel_revision+1,CLIMB)
-			gate_cue.rpc(pad,pad+Vector3.UP*L1)
-			break
-
-## Any corner can fall to either side, so spawns follow the fight rather than a fixed base:
-## away from enemies, out of their sight, and near teammates.
-func spawn_transform(team: int, slot: int) -> Transform3D:
-	var best := -INF
-	var chosen := spawns[posmod(slot,spawns.size())]
-	var friends := []
-	var enemies := []
-	for actor in get_tree().get_nodes_in_group("arena_players"):
-		if not actor.alive: continue
-		if team >= 0 and team == actor.team: friends.append(actor)
-		else: enemies.append(actor)
-	var space := get_world_3d().direct_space_state
-	for n in spawns.size():
-		# Eleven shares no factor with twenty-eight, so this visits every spawn in a scattered order.
-		var spot := spawns[posmod((n+slot)*11,spawns.size())]
-		var score := -n*.02
-		for enemy in enemies:
-			var away: float = spot.origin.distance_to(enemy.global_position)
-			score -= 26.0*pow(maxf(0.0,1.0-away/32.0),1.5)
-			if space.intersect_ray(PhysicsRayQueryParameters3D.create(enemy.global_position+Vector3.UP*1.6,spot.origin+Vector3.UP*1.3,1)).is_empty(): score -= 24.0
-			if away < 1.2: score -= 1000.0
-		for friend in friends:
-			var near: float = spot.origin.distance_to(friend.global_position)
-			score += 5.0*maxf(0.0,1.0-near/34.0)
-			if near < 1.2: score -= 1000.0
-		# At the opening whistle teams form up on opposite sides: red in the west, blue in the east.
-		if team >= 0 and friends.size()+enemies.size() < 16 and (spot.origin.x < 0) == (team == 0): score += 9.0
-		if score > best:
-			best = score
-			chosen = spot
-	return chosen
 
 # ---- Light, air and green ---------------------------------------------------
 
@@ -770,13 +577,7 @@ func _finish_atmosphere() -> void:
 		_light(lamp[0],THEME[lamp[1]].lerp(Color.WHITE,.42),lamp[2],lamp[3])
 	_probe(Vector3(0,10,0),Vector3(88,26,78))
 	for jet in jets: Look.glow_pool(self,jet.at+Vector3.UP*.10,1.4,Look.ENERGY,.30,1.0)
-	for key: String in pickup_nodes:
-		var anchor: Node3D = pickup_nodes[key]
-		var kind: String = anchor.get_meta("weapon")
-		var heavy := kind in ["sniper","rocket","sword","camo"]
-		var ground := anchor.position-Vector3.UP*(.95 if kind == "sword" else .68)
-		Look.glow_pool(self,ground+Vector3.UP*.06,1.15 if heavy else .85,Look.ENERGY,.34 if heavy else .18,1.0)
-		if heavy: Look.beam(anchor,Vector3.DOWN*.60,.50,2.4,Look.ENERGY,.14)
+	_glow_items()
 
 func _great_tree() -> void:
 	var parts := Jungle.tree(1,36.0,1.72)

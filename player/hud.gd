@@ -43,7 +43,7 @@ const MINT := UI.ICE
 const WHITE := Color("#effaff")
 const DIM := Color("#a9c8d4")
 const PANEL := UI.FILL_DARK
-const NAMES := {"br":"BATTLE RIFLE","pistol":"SIDEARM","shotgun":"SHOTGUN","sniper":"SNIPER RIFLE","rocket":"ROCKET LAUNCHER","sword":"SUPER SWORD","smg":"AUTO SIDEARM","repeater":"ENERGY REPEATER","crystal":"CRYSTAL SEEKER","turret":"SHRINE TURRET","gate":"PHASE GATE","camo":"CAMOUFLAGE","frags":"FRAG GRENADES"}
+const NAMES := {"br":"BATTLE RIFLE","pistol":"SIDEARM","shotgun":"SHOTGUN","sniper":"SNIPER RIFLE","rocket":"ROCKET LAUNCHER","sword":"SUPER SWORD","smg":"AUTO SIDEARM","repeater":"ENERGY REPEATER","crystal":"CRYSTAL SEEKER","gate":"PHASE GATE","camo":"CAMOUFLAGE","frags":"FRAG GRENADES"}
 
 func add_kill(killer: String, victim: String, cause: String, killer_team: int, victim_team: int) -> void:
 	kill_feed.push_front({
@@ -209,7 +209,7 @@ func draw_reticle(center: Vector2, bounds: Vector2) -> void:
 	var color := UI.ALERT if actor.targeted else UI.ICE
 	var halo := Color(color,.22)
 	var spread: float = actor.kick*42.0
-	var weapon: String = "br" if actor.station >= 0 else actor.weapon
+	var weapon: String = actor.weapon
 	if actor.aiming and weapon in ["br","sniper"]:
 		draw_arc(bounds*.5,minf(bounds.x,bounds.y)*.35,0,TAU,128,Color(.03,.08,.1,.4),3,true)
 	match weapon:
@@ -289,14 +289,13 @@ func draw_grenades() -> void:
 
 func draw_weapon(bounds: Vector2) -> void:
 	var right := bounds.x-27
-	var on_turret: bool = actor.station >= 0
-	var weapon: String = "turret" if on_turret else actor.weapon
+	var weapon: String = actor.weapon
 	var rect := Rect2(right-236,24,236,42)
 	UI.panel(self,rect,Vector4(10,0,0,10))
-	var energy: bool = on_turret or weapon == "sword"
+	var energy: bool = weapon == "sword"
 	var mag: int = actor.ammo.get(weapon,0)
 	if energy:
-		words(Vector2(rect.position.x+14,rect.position.y+30),"∞" if on_turret else "—",24,UI.GLOW,HORIZONTAL_ALIGNMENT_LEFT,-1,true)
+		words(Vector2(rect.position.x+14,rect.position.y+30),"—",24,UI.GLOW,HORIZONTAL_ALIGNMENT_LEFT,-1,true)
 	else:
 		words(Vector2(rect.position.x+14,rect.position.y+31),"%d" % actor.reserve.get(weapon,0),26,UI.GLOW,HORIZONTAL_ALIGNMENT_LEFT,-1,true)
 	var split := rect.position.x+84
@@ -304,7 +303,7 @@ func draw_weapon(bounds: Vector2) -> void:
 	icon(weapon,Rect2(split+14,rect.position.y+5,128,33),UI.GLOW)
 	# The holstered weapon sits as a faint silhouette beside the panel.
 	for other: String in actor.inventory:
-		if other != actor.weapon and not on_turret:
+		if other != actor.weapon:
 			icon(other,Rect2(rect.position.x-62,rect.position.y+12,52,21),Color(UI.ICE,.55))
 	words(Vector2(rect.position.x,rect.end.y+44),NAMES.get(weapon,""),13,Color(WHITE,.95),HORIZONTAL_ALIGNMENT_RIGHT,236)
 	if energy:

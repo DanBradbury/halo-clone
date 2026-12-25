@@ -20,7 +20,6 @@ const TAKES := {
 		preload("res://player/audio/smg_1.wav"), preload("res://player/audio/smg_2.wav"),
 		preload("res://player/audio/smg_3.wav"), preload("res://player/audio/smg_4.wav"),
 	],
-	"turret": [preload("res://player/audio/turret_1.wav"), preload("res://player/audio/turret_2.wav"), preload("res://player/audio/turret_3.wav")],
 	"crystal_stick": [
 		preload("res://player/audio/crystal_stick_1.wav"), preload("res://player/audio/crystal_stick_2.wav"),
 		preload("res://player/audio/crystal_stick_3.wav"),
@@ -50,14 +49,14 @@ const LEVEL_DB := {
 	"frag_throw": -7.5, "frag_bounce": -6.5,
 	"crystal": -8.0, "crystal_stick": -11.0, "crystal_break": -9.0,
 	"br": -7.0, "smg": -8.5, "pistol": -5.0, "shotgun": -2.5, "sniper": -2.0,
-	"repeater": -8.0, "repeater_off": -12.0, "turret": -5.5,
+	"repeater": -8.0, "repeater_off": -12.0,
 	"rocket": -4.0, "rocket_fly": -6.0, "rocket_blast": -1.0, "blast": -2.5,
 	"sword": -6.0, "melee": -9.0, "smack": -1.5,
 	"casing": -20.0, "shell": -18.0, "hit": -9.0, "kill": -6.0,
 }
 # How far a sound carries, as the distance in metres where it starts to fall off. Big guns are heard across the map.
 const CARRY := {
-	"sniper": 24.0, "rocket_blast": 26.0, "blast": 18.0, "shotgun": 15.0, "rocket": 14.0, "turret": 14.0,
+	"sniper": 24.0, "rocket_blast": 26.0, "blast": 18.0, "shotgun": 15.0, "rocket": 14.0,
 	"br": 11.0, "pistol": 11.0, "crystal_stick": 5.0, "crystal_break": 6.0, "rocket_fly": 7.0,
 	"casing": 3.0, "shell": 3.0,
 }

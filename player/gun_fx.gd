@@ -27,7 +27,6 @@ const ROUND := {
 	"smg": {"speed": 230.0, "length": 3.2, "width": .022, "tint": Color("#ffe09a"), "hole": .040, "heat": .3, "sparks": 3, "dust": .20, "puffs": 1, "chips": 0},
 	"shotgun": {"speed": 135.0, "length": 2.4, "width": .042, "tint": Color("#ff8430"), "hole": .075, "heat": 2.2, "sparks": 4, "dust": .30, "puffs": 1, "chips": 1},
 	"sniper": {"speed": 520.0, "length": 16.0, "width": .060, "tint": Color("#ffe6b8"), "hole": .150, "heat": 1.0, "sparks": 18, "dust": .80, "puffs": 4, "chips": 7, "trail": 1.1},
-	"turret": {"speed": 170.0, "length": 3.4, "width": .120, "tint": Color("#4fc0ff"), "hole": .200, "heat": .9, "sparks": 10, "dust": .45, "puffs": 1, "chips": 2, "energy": true},
 }
 
 var pools := {}
@@ -284,7 +283,7 @@ func impact(id: String, at: Vector3, normal: Vector3, incoming: Vector3, kind: i
 			r.dust * .45, r.dust * 1.9, randf_range(.45, .8) + r.dust * .4, DUST, .42)
 	for i in r.chips:
 		chunk(at + normal * .05, normal * randf_range(1.5, 3.5) + scatter(1.3, 1.0, 1.3) + Vector3.UP, Vector3.ONE * randf_range(.012, .035), Color(.26, .27, .24), randf_range(.9, 1.6))
-	if id in ["sniper", "turret"]:
+	if id == "sniper":
 		light(at + normal * .3, hot, 4.0, 2.2, .12)
 
 func body_hit(at: Vector3, normal: Vector3, incoming: Vector3, kind: int, scale_by := 1.0) -> void:

@@ -11,7 +11,6 @@ const STYLE := {
 	"sniper": {"star": .78, "jet": .95, "spikes": 2.0, "sharp": 5.0, "life": .085, "tint": Color("#ffd9a0"), "light": [10.0, 6.5]},
 	"rocket": {"star": .70, "jet": .55, "spikes": 11.0, "sharp": .8, "life": .130, "tint": Color("#ff7a2a"), "light": [10.0, 5.5]},
 	"crystal": {"star": .30, "jet": .18, "spikes": 6.0, "sharp": 7.0, "life": .075, "tint": Color("#e06cff"), "light": [4.5, 2.4]},
-	"turret": {"star": .80, "jet": .75, "spikes": 6.0, "sharp": 3.0, "life": .075, "tint": Color("#5cc8ff"), "light": [8.0, 4.0]},
 }
 
 var planes: Array[MeshInstance3D] = []

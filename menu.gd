@@ -14,7 +14,7 @@ signal resume_requested
 const Quality = preload("res://look/quality.gd")
 const VEIL = preload("res://look/veil.gdshader")
 const PREVIEWS := {"The Arena": "res://menu/the_arena.jpg", "Four Shrines": "res://menu/four_shrines.jpg", "Overgrowth": "res://menu/overgrowth.jpg"}
-const BLURB := {"The Arena": "Sunlit coastal platform. Power weapons on three exposed perches.", "Four Shrines": "Storm-lit temple. Gates, lifts, turrets and camouflage. Up to 8 players.", "Overgrowth": "Jungle ruin. Four grand districts on three floors. 6 to 8 players, up to 16."}
+const BLURB := {"The Arena": "Sunlit coastal platform. Power weapons on three exposed perches.", "Four Shrines": "Storm-lit temple. Four shrines, gates and lifts. 6 to 8 players, up to 16.", "Overgrowth": "Jungle ruin. Four grand districts on three floors. 6 to 8 players, up to 16."}
 const UI = preload("res://look/ui.gd")
 const BASE := Color("#071016")
 const PANEL := Color(.055, .110, .145, .88)

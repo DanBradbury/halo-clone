@@ -4,8 +4,9 @@ signal point_scored(peer_id: int)
 signal objective_event(kind: String, actor_id: int, team: int)
 const Models = preload("res://player/models.gd")
 const Skull = preload("res://shrines/oddball_skull.gd")
-const BALL_HOME := Vector3(3,Skull.RADIUS,0)
-const BASES := [Vector3(20,2.08,-20),Vector3(-20,2.08,20)]
+const Look = preload("res://look/look.gd")
+const CLOTH = preload("res://shrines/standard.gdshader")
+const TEAM := [Color("#d0452c"),Color("#3f7fd0")]
 var rules := ""
 var homes: Array = []
 var holders: Array = []
@@ -25,16 +26,61 @@ var motion_age := 0.0
 func configure(mode: String, roster: Node3D) -> void:
 	rules = mode
 	players = roster
-	homes = [BALL_HOME] if rules == "Oddball" else BASES.duplicate()
+	# Each map knows where its flags stand and where the skull waits.
+	var arena = get_parent()
+	arena.bases_held = rules == "Capture the Flag"
+	homes = [arena.skull_home+Vector3.UP*Skull.RADIUS] if rules == "Oddball" else arena.flag_homes.map(func(at: Vector3): return at+Vector3.UP*.08)
 	for i in homes.size():
 		var mark := Skull.new() if rules == "Oddball" else Node3D.new()
 		add_child(mark)
 		markers.append(mark)
 		if rules != "Oddball":
-			var tint := Color("#c4553a") if i == 0 else Color("#5a86bd")
-			Models.box(mark,Vector3.UP*.78,Vector3(.045,1.56,.045),Color("#c9b580"))
-			Models.box(mark,Vector3(.285,1.30,0),Vector3(.56,.38,.035),tint,true)
+			_banner(mark,i)
+			_stand(homes[i],i)
 	reset_state()
+
+## A war standard: cloth hung from a crossbar, so it reads from every side and trails behind whoever carries it.
+func _banner(mark: Node3D, team: int) -> void:
+	var brass := Color("#c9b580")
+	Models.box(mark,Vector3.UP*1.22,Vector3(.055,2.44,.055),Color("#3b3630"))
+	Models.box(mark,Vector3(0,2.22,0),Vector3(1.02,.055,.055),brass)
+	for s: int in [-1,1]: Models.box(mark,Vector3(s*.53,2.22,0),Vector3(.07,.12,.09),brass)
+	for band: float in [.12,.90,1.02]: Models.box(mark,Vector3.UP*band,Vector3(.08,.05,.08),brass)
+	var tip := PrismMesh.new()
+	tip.size = Vector3(.16,.32,.05)
+	Models.part(mark,tip,Vector3.UP*2.58,TEAM[team],true)
+	var cloth := QuadMesh.new()
+	cloth.size = Vector2(.92,1.36)
+	cloth.subdivide_width = 8
+	cloth.subdivide_depth = 10
+	var weave := ShaderMaterial.new()
+	weave.shader = CLOTH
+	weave.set_shader_parameter("dye",TEAM[team]*1.5)
+	weave.set_shader_parameter("element",team*2)
+	var sail := MeshInstance3D.new()
+	sail.mesh = cloth
+	sail.material_override = weave
+	sail.position = Vector3(0,1.53,-.05)
+	mark.add_child(sail)
+
+## The stand stays lit in team colour whether its flag is home or not. Everything on it is flush with the floor.
+func _stand(at: Vector3, team: int) -> void:
+	if DisplayServer.get_name() == "headless": return
+	for ring: Array in [[1.55,.030,false],[1.42,.040,true],[1.30,.046,false],[.34,.09,false]]:
+		var disc := MeshInstance3D.new()
+		disc.mesh = Look.prism_mesh(ring[0],ring[1],16,.008)
+		disc.material_override = Look.glow(TEAM[team],1.7) if ring[2] else Look.surface(Color("#3a4146"),0,{"metal": .8,"rough": .42,"moss_amount": 0.0,"boxed": false})
+		disc.position = at+Vector3.UP*(ring[1]*.5-.08)
+		disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(disc)
+	Look.glow_pool(self,at-Vector3.UP*.02,2.6,TEAM[team],.34,.6)
+	Look.beam(self,at,1.2,3.6,TEAM[team],.13)
+	var lamp := OmniLight3D.new()
+	lamp.position = at+Vector3.UP*2.4
+	lamp.light_color = TEAM[team].lerp(Color.WHITE,.25)
+	lamp.light_energy = 2.2
+	lamp.omni_range = 8.0
+	add_child(lamp)
 
 func reset_state() -> void:
 	_stop_roll()
@@ -53,7 +99,8 @@ func _update_markers(delta := 0.0) -> void:
 		var mark := markers[i]
 		mark.visible = true
 		if rules != "Oddball":
-			mark.position = carrier.position+Vector3(0,1.25,.28) if carrier else spots[i]
+			# Slung on the carrier's back, smaller and high enough that the cloth never hides them.
+			mark.transform = carrier.global_transform*Transform3D(Basis(Vector3.RIGHT,.16).scaled(Vector3.ONE*.72),Vector3(.12,1.06,.24)) if carrier else Transform3D(Basis.IDENTITY,spots[i])
 			mark.visible = not (carrier and carrier.local_player())
 		elif carrier:
 			if carrier.local_player():
@@ -170,7 +217,7 @@ func release(id: int) -> void:
 		returns[i] = 18.0
 		possession = 0.0
 		broadcast()
-		if rules == "Oddball": _announce.rpc("ball_dropped",id,-1)
+		_announce.rpc("ball_dropped" if rules == "Oddball" else "flag_dropped",id,i)
 
 func tick(delta: float) -> void:
 	if loose_skull:
@@ -188,19 +235,21 @@ func tick(delta: float) -> void:
 					point_scored.emit(p.peer_id)
 			elif p.position.distance_to(homes[p.team]) < 1.55 and holders[p.team] == 0 and spots[p.team] == homes[p.team]:
 				_home(i)
+				_announce.rpc("flag_captured",p.peer_id,i)
 				point_scored.emit(p.peer_id)
 			continue
 		if returns[i] > 0:
 			returns[i] -= delta
 			if returns[i] <= 0 or spots[i].y < -3:
 				_home(i)
-				if rules == "Oddball": _announce.rpc("ball_returned",0,-1)
+				_announce.rpc("ball_returned" if rules == "Oddball" else "flag_returned",0,i)
 		for p in players.get_children():
 			if not p.is_in_group("arena_players"): continue
 			if not p.alive or not _can_reach(p,spots[i]): continue
 			if rules == "Capture the Flag" and p.team == i:
 				if spots[i] != homes[i]:
 					_home(i)
+					_announce.rpc("flag_returned",p.peer_id,i)
 				continue
 			if rules == "Oddball": _stop_roll()
 			holders[i] = p.peer_id
@@ -208,7 +257,7 @@ func tick(delta: float) -> void:
 			possession = 0
 			p.set_cloak(0)
 			broadcast()
-			if rules == "Oddball": _announce.rpc("ball_taken",p.peer_id,-1)
+			_announce.rpc("ball_taken" if rules == "Oddball" else "flag_taken",p.peer_id,i)
 			break
 
 func _can_reach(p, item: Vector3) -> bool:
@@ -241,7 +290,37 @@ func bot_goal(p) -> Vector3:
 		if thief: return thief.position
 	if spots[p.team] != homes[p.team]: return spots[p.team]
 	var friend = players.get_node_or_null(str(holders[enemy]))
+	# One in three stays back and walks a slow circle around the flag.
+	if absi(p.peer_id)%3 == 0 and players.get_child_count() > 3:
+		var bearing: float = floorf(Time.get_ticks_msec()/7000.0)*2.4+p.peer_id
+		return homes[p.team]+Vector3(sin(bearing),0,cos(bearing))*6.5
 	return friend.position if friend else spots[enemy]
+
+## Bots stop to fight unless they are carrying, chasing a carrier, or nearly there.
+func bot_hurries(p, goal: Vector3) -> bool:
+	if p.position.distance_to(goal) < 9.0 or p.peer_id in holders: return true
+	return holders[0 if rules == "Oddball" else p.team] != 0
+
+## What the local player should see marked on screen: [position, label, colour, is a skull].
+func waypoints(me) -> Array:
+	if rules == "Oddball":
+		if holders[0] == me.peer_id: return []
+		var carrier = players.get_node_or_null(str(holders[0])) if holders[0] != 0 else null
+		if carrier: return [] if carrier.cloak_left > 0 else [[carrier.global_position+Vector3.UP*2.5,"CARRIER",Color("#ffac87"),true]]
+		return [[markers[0].global_position+Vector3.UP*.9,"SKULL",Color("#f4d79a"),true]]
+	if me.team < 0: return []
+	var out := []
+	var enemy: int = 1-me.team
+	var home: Vector3 = homes[me.team]+Vector3.UP*3.1
+	if holders[enemy] == me.peer_id:
+		if holders[me.team] == 0 and spots[me.team] == homes[me.team]: return [[home,"CAPTURE",TEAM[me.team],false]]
+	else:
+		var friend = players.get_node_or_null(str(holders[enemy])) if holders[enemy] != 0 else null
+		out.append([friend.global_position+Vector3.UP*3.5,"ESCORT",TEAM[enemy],false] if friend else [spots[enemy]+Vector3.UP*3.1,"TAKE",TEAM[enemy],false])
+	if holders[me.team] != 0: out.append([home,"STOLEN",TEAM[me.team],false])
+	elif spots[me.team] != homes[me.team]: out.append([spots[me.team]+Vector3.UP*3.1,"RETURN",TEAM[me.team],false])
+	else: out.append([home,"DEFEND",TEAM[me.team],false])
+	return out
 
 func hud_text(game) -> String:
 	var states := []
