@@ -43,6 +43,14 @@ Each life starts with a battle rifle, a pistol, and two frag grenades. Aim and p
 
 The 36-round battle rifle fires three-round bursts at 15 rounds per second within each burst. There is a 0.35-second pause after the last shot before the next burst, averaging about 372 rounds per minute. The rifle has 2× zoom. Headshots deal 9 damage and body shots 7, so a fully shielded player falls to the second round of the fifth burst with perfect headshots (2.0 seconds) or to six bursts of body shots (2.55 seconds). A close-range shotgun blast can kill in one shot. Every weapon's reticle turns red when it points at a visible enemy. Aim a rocket at the floor to trade some health for extra height.
 
+## Weapons and grenades on the ground
+
+Press E to pick up a gun. It replaces the one in your hands, which is left on the ground with the rounds it had, so you can swap back. To keep your rifle, hold the sidearm first. If you already carry that kind of gun, its rounds go into your reserve instead.
+
+Special guns are never lost with their owner. When someone dies, theirs drop where they stood and stay until taken. Only an empty gun disappears. Up to 40 guns can lie on a map at once; past that the oldest goes, starting weapons first. The sword never runs out, so its pad waits until the last one is gone. Everything resets between rounds.
+
+Run over grenades to fill up to two. There is no need to press anything.
+
 ## Melee
 
 Press melee (default **F**) within about four meters of an enemy in your sights to lunge at them. Two blows kill, one finishes anyone whose shield is down, and a blow from behind always kills. A blow can follow a shot immediately, so a rifle burst and then a melee is the quickest finish up close.
@@ -76,7 +84,7 @@ Markers on screen show where the flags or the skull are and how far away. They f
 
 In **Oddball**, pick up the skull at the center of the map and hold it for 60 total seconds. A dropped skull tumbles through the arena and returns to the center after 18 seconds if nobody takes it.
 
-In **Capture the Flag**, bring the enemy flag to your own stand while your flag is home. The first team to three captures wins. Walking over a friendly dropped flag returns it. Teams always respawn on their own side. On Four Shrines the flags stand in Ember and Tide. On Overgrowth red defends the ground floor of the Sunspire and blue the pool in the Cistern.
+In **Capture the Flag**, press E beside the enemy flag to take it. It fills your hands in place of your gun: fire swings it, and E throws it a short way ahead and brings the gun back. Your speed goes with the throw, so a toss from the top of a running jump flies furthest. Teammates can press E to catch it in the air. Bring the enemy flag to your own stand while your flag is home. The first team to three captures wins. Walking over a friendly dropped flag returns it. Teams always respawn on their own side. On Four Shrines the flags stand in Ember and Tide. On Overgrowth red defends the ground floor of the Sunspire and blue the pool in the Cistern.
 
 ## Run the tests
 
@@ -89,6 +97,7 @@ godot --headless --fixed-fps 60 --path . --script res://tests/overgrowth.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/sword_lunge.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/melee.gd
 godot --headless --path . --script res://tests/objectives.gd
+godot --headless --path . --script res://tests/pickups.gd
 godot --headless --path . --script res://tests/match_presentation.gd
 ```
 

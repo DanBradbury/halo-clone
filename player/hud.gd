@@ -6,6 +6,8 @@ var hit_kill := false
 var damage_time := 0.0
 var damage_bearings := {}
 var interaction := ""
+## Shown under the name of the thing in hand.
+var weapon_hint := ""
 var toast := ""
 var toast_time := 0.0
 var kill_feed: Array[Dictionary] = []
@@ -43,7 +45,7 @@ const MINT := UI.ICE
 const WHITE := Color("#effaff")
 const DIM := Color("#a9c8d4")
 const PANEL := UI.FILL_DARK
-const NAMES := {"br":"BATTLE RIFLE","pistol":"SIDEARM","shotgun":"SHOTGUN","sniper":"SNIPER RIFLE","rocket":"ROCKET LAUNCHER","sword":"SUPER SWORD","smg":"AUTO SIDEARM","repeater":"ENERGY REPEATER","crystal":"CRYSTAL SEEKER","gate":"PHASE GATE","camo":"CAMOUFLAGE","frags":"FRAG GRENADES"}
+const NAMES := {"br":"BATTLE RIFLE","pistol":"SIDEARM","shotgun":"SHOTGUN","sniper":"SNIPER RIFLE","rocket":"ROCKET LAUNCHER","sword":"SUPER SWORD","smg":"AUTO SIDEARM","repeater":"ENERGY REPEATER","crystal":"CRYSTAL SEEKER","gate":"PHASE GATE","camo":"CAMOUFLAGE","frags":"FRAG GRENADES","flag":"ENEMY FLAG"}
 
 func add_kill(killer: String, victim: String, cause: String, killer_team: int, victim_team: int) -> void:
 	kill_feed.push_front({
@@ -130,6 +132,14 @@ func words(p: Vector2, s: String, font_size: int, color: Color, align := HORIZON
 	UI.text(self,p,s,font_size,color,align,width,bold)
 
 func icon(cause: String, rect: Rect2, tint: Color) -> void:
+	if cause == "flag":
+		var foot := rect.position+Vector2(rect.size.x*.34,rect.size.y)
+		draw_line(foot,foot-Vector2(0,rect.size.y),tint,2.4,true)
+		var top := foot-Vector2(-2,rect.size.y)
+		var wide := rect.size.y*1.25
+		var deep := rect.size.y*.62
+		draw_colored_polygon(PackedVector2Array([top,top+Vector2(wide,0),top+Vector2(wide*.74,deep*.5),top+Vector2(wide,deep),top+Vector2(0,deep)]),tint)
+		return
 	var index := FEED_ICON_CAUSES.find(cause)
 	if index < 0:
 		return
@@ -224,7 +234,7 @@ func draw_reticle(center: Vector2, bounds: Vector2) -> void:
 			for dir in [Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT]:
 				draw_line(center+dir*(r-5),center+dir*(r+5),color,1.8,true)
 			draw_circle(center,1.6,color)
-		"sword":
+		"sword","flag":
 			for i in 4:
 				var a := PI*.25 + i*PI*.5
 				draw_arc(center,20,a-.42,a+.42,10,color,2,true)
@@ -292,7 +302,7 @@ func draw_weapon(bounds: Vector2) -> void:
 	var weapon: String = actor.weapon
 	var rect := Rect2(right-236,24,236,42)
 	UI.panel(self,rect,Vector4(10,0,0,10))
-	var energy: bool = weapon == "sword"
+	var energy: bool = weapon in ["sword","flag"]
 	var mag: int = actor.ammo.get(weapon,0)
 	if energy:
 		words(Vector2(rect.position.x+14,rect.position.y+30),"—",24,UI.GLOW,HORIZONTAL_ALIGNMENT_LEFT,-1,true)
@@ -300,13 +310,14 @@ func draw_weapon(bounds: Vector2) -> void:
 		words(Vector2(rect.position.x+14,rect.position.y+31),"%d" % actor.reserve.get(weapon,0),26,UI.GLOW,HORIZONTAL_ALIGNMENT_LEFT,-1,true)
 	var split := rect.position.x+84
 	draw_line(Vector2(split,rect.position.y+6),Vector2(split,rect.end.y-6),Color(UI.EDGE,.6),1.2)
-	icon(weapon,Rect2(split+14,rect.position.y+5,128,33),UI.GLOW)
+	icon(weapon,Rect2(split+14,rect.position.y+5,128,33),UI.GLOW if weapon != "flag" else (UI.BLUE_TEAM if actor.team == 0 else UI.RED_TEAM))
 	# The holstered weapon sits as a faint silhouette beside the panel.
-	for other: String in actor.inventory:
-		if other != actor.weapon:
+	for other: String in ([actor.stowed] if weapon == "flag" else actor.inventory):
+		if other != weapon:
 			icon(other,Rect2(rect.position.x-62,rect.position.y+12,52,21),Color(UI.ICE,.55))
 	words(Vector2(rect.position.x,rect.end.y+44),NAMES.get(weapon,""),13,Color(WHITE,.95),HORIZONTAL_ALIGNMENT_RIGHT,236)
 	if energy:
+		if not weapon_hint.is_empty(): words(Vector2(rect.position.x,rect.end.y+62),weapon_hint,13,MINT,HORIZONTAL_ALIGNMENT_RIGHT,236,true)
 		return
 	# Magazine pips: one per round, wrapping onto a second row for large magazines.
 	var capacity: int = actor.CAPACITY.get(weapon,0)

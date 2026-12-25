@@ -5,6 +5,16 @@ signal objective_event(kind: String, actor_id: int, team: int)
 const Models = preload("res://player/models.gd")
 const Skull = preload("res://shrines/oddball_skull.gd")
 const Look = preload("res://look/look.gd")
+const Moves = preload("res://player/moves.gd")
+## How close a player must be to take a flag with the interact key.
+const GRAB := 2.2
+## Throwing a flag: speed along the aim, plus a little lift.
+const TOSS := 4.5
+const TOSS_LIFT := 2.2
+## The world and the invisible walls around it.
+const FLIGHT_MASK := 5
+const Player = preload("res://player.gd")
+const Sound = preload("res://player/sound.gd")
 const CLOTH = preload("res://shrines/standard.gdshader")
 const TEAM := [Color("#d0452c"),Color("#3f7fd0")]
 var rules := ""
@@ -12,6 +22,10 @@ var homes: Array = []
 var holders: Array = []
 var spots: Array = []
 var returns: Array = []
+## Speed of each flag through the air. Zero means it is at rest.
+var flights: Array = []
+var thrown_by := 0
+var throw_rest := 0.0
 var markers: Array[Node3D] = []
 var possession := 0.0
 var players: Node3D
@@ -89,6 +103,8 @@ func reset_state() -> void:
 	holders.fill(0)
 	returns.resize(homes.size())
 	returns.fill(0.0)
+	flights.resize(homes.size())
+	flights.fill(Vector3.ZERO)
 	possession = 0
 	_update_markers()
 
@@ -99,8 +115,17 @@ func _update_markers(delta := 0.0) -> void:
 		var mark := markers[i]
 		mark.visible = true
 		if rules != "Oddball":
-			# Slung on the carrier's back, smaller and high enough that the cloth never hides them.
-			mark.transform = carrier.global_transform*Transform3D(Basis(Vector3.RIGHT,.16).scaled(Vector3.ONE*.72),Vector3(.12,1.06,.24)) if carrier else Transform3D(Basis.IDENTITY,spots[i])
+			# Gripped near the foot of the pole. Smaller, high and edge-on, so the cloth never hides its carrier.
+			if carrier:
+				var hand: Transform3D = carrier.avatar.weapon_mount.global_transform
+				mark.global_transform = Transform3D(hand.basis.orthonormalized()*Basis(Vector3.UP,PI/2).scaled(Vector3.ONE*.72),hand*Moves.GRIP)*Transform3D(Basis.IDENTITY,Vector3.DOWN*.20)
+			elif flights[i] != Vector3.ZERO:
+				# Leans into its flight, and swings upright again as it falls.
+				var speed: Vector3 = flights[i]
+				var lean := Vector3(speed.x,0,speed.z)*.05
+				var up := (Vector3.UP+lean).normalized()
+				mark.transform = Transform3D(Basis(Quaternion(Vector3.UP,up)),mark.position.lerp(spots[i],1.0-exp(-30.0*delta)))
+			else: mark.transform = Transform3D(Basis.IDENTITY,spots[i])
 			mark.visible = not (carrier and carrier.local_player())
 		elif carrier:
 			if carrier.local_player():
@@ -134,10 +159,11 @@ func _process(delta: float) -> void:
 	_update_markers(delta)
 
 func sync_peer(id: int) -> void:
-	_state.rpc_id(id,holders,spots,revision,skull_basis,rolling,skull_speed)
+	_state.rpc_id(id,holders,spots,revision,skull_basis,rolling,skull_speed,flights)
 
 @rpc("authority","call_remote","reliable")
-func _state(owners: Array,locations: Array,version: int,orientation: Basis,moving: bool,speed: Vector3) -> void:
+func _state(owners: Array,locations: Array,version: int,orientation: Basis,moving: bool,speed: Vector3,airborne: Array) -> void:
+	flights = airborne.duplicate()
 	holders = owners.duplicate()
 	spots = locations.duplicate()
 	revision = version
@@ -149,10 +175,17 @@ func _state(owners: Array,locations: Array,version: int,orientation: Basis,movin
 
 func broadcast() -> void:
 	revision += 1
-	_state.rpc(holders,spots,revision,skull_basis,rolling,skull_speed)
+	_fill_hands()
+	_state.rpc(holders,spots,revision,skull_basis,rolling,skull_speed,flights)
 
 @rpc("authority","call_local","reliable")
 func _announce(kind: String, actor_id: int, team: int) -> void:
+	if kind == "flag_tossed":
+		kind = "flag_dropped"
+		var p = players.get_node_or_null(str(actor_id))
+		if p and p.alive and DisplayServer.get_name() != "headless":
+			p.avatar.play_action("frag")
+			Sound.play(get_parent(),p.eye(),"frag_throw",p.local_player())
 	objective_event.emit(kind,actor_id,team)
 
 @rpc("authority","call_remote","unreliable_ordered")
@@ -162,6 +195,46 @@ func _skull_motion(version: int,pose: Transform3D,speed: Vector3) -> void:
 		skull_basis = pose.basis
 		skull_speed = speed
 		motion_age = 0
+
+## A flag takes the place of the carrier's gun, which comes back when the flag leaves their hands.
+func _fill_hands() -> void:
+	if rules == "Oddball": return
+	for p in players.get_children():
+		if not p.is_in_group("arena_players"): continue
+		var carrying: bool = p.peer_id in holders
+		if carrying == (p.weapon == "flag"): continue
+		p.equip("flag" if carrying else p.stowed)
+		p.cooldown = .25
+
+func carries_flag(id: int) -> bool:
+	return rules != "Oddball" and id in holders
+
+## The enemy flag this player could pick up from where they stand, or -1.
+func flag_near(p) -> int:
+	if rules == "Oddball" or p.team < 0 or p.peer_id in holders: return -1
+	var i: int = 1-p.team
+	# Measured from the nearest part of the body, so a flag can be caught out of the air.
+	var reach: Vector3 = p.position
+	reach.y = clampf(spots[i].y,reach.y,reach.y+p.body_shape.position.y*2)
+	if holders[i] != 0 or reach.distance_to(spots[i]) > GRAB: return -1
+	if throw_rest > 0 and thrown_by == p.peer_id: return -1
+	var ray := PhysicsRayQueryParameters3D.create(p.position+Vector3.UP*p.body_shape.position.y,spots[i]+Vector3.UP*.5,1)
+	return i if get_world_3d().direct_space_state.intersect_ray(ray).is_empty() else -1
+
+func grab(p) -> bool:
+	var i := flag_near(p)
+	if i < 0: return false
+	_pick_up(p,i)
+	return true
+
+func _pick_up(p, i: int) -> void:
+	holders[i] = p.peer_id
+	flights[i] = Vector3.ZERO
+	returns[i] = 0
+	possession = 0
+	p.set_cloak(0)
+	broadcast()
+	_announce.rpc("ball_taken" if rules == "Oddball" else "flag_taken",p.peer_id,i)
 
 func _drop_skull(p) -> void:
 	loose_skull = Skull.drop_body()
@@ -202,12 +275,47 @@ func _track_skull(delta: float) -> void:
 			motion_age = 0
 			_skull_motion.rpc(revision,loose_skull.transform,skull_speed)
 
-func release(id: int) -> void:
+## Throws a flag the way its carrier is looking. Their own speed goes with it, so a toss from a running jump flies furthest.
+func _toss(p, i: int) -> void:
+	var chest: Vector3 = p.position+Vector3.UP*1.1
+	var aim: Vector3 = -(p.global_basis*Basis(Vector3.RIGHT,p.pitch)).z
+	var start := chest+Vector3(aim.x,0,aim.z)*.6
+	var blocked := not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(chest,start+(start-chest)*.5,FLIGHT_MASK)).is_empty()
+	spots[i] = chest if blocked else start
+	flights[i] = aim*TOSS+Vector3.UP*TOSS_LIFT+Vector3(p.velocity.x,maxf(p.velocity.y,0)*.5,p.velocity.z)*.7
+	thrown_by = p.peer_id
+	throw_rest = .3
+
+## Moves a thrown flag on. Every machine runs this, and the server has the last word once it lands.
+func _fly(i: int, delta: float) -> void:
+	if flights[i] == Vector3.ZERO: return
+	flights[i] += Vector3.DOWN*Player.GRAVITY*delta
+	var motion: Vector3 = flights[i]*delta
+	var ahead := motion+motion.normalized()*.25
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(spots[i],spots[i]+ahead,FLIGHT_MASK))
+	if hit.is_empty():
+		spots[i] += motion
+	elif hit.normal.y > .6:
+		spots[i] = hit.position+Vector3.UP*.08
+		flights[i] = Vector3.ZERO
+		if multiplayer.is_server(): broadcast()
+	else:
+		# Off a wall or ceiling it loses most of its speed and drops.
+		spots[i] = hit.position+hit.normal*.26
+		flights[i] = flights[i].bounce(hit.normal)*.3
+
+func _physics_process(delta: float) -> void:
+	if multiplayer.is_server(): return
+	for i in flights.size(): _fly(i,delta)
+
+func release(id: int, by_choice := false) -> void:
 	for i in holders.size():
 		if holders[i] != id: continue
 		var p = players.get_node_or_null(str(id))
 		if rules == "Oddball" and p:
 			_drop_skull(p)
+		elif by_choice and p:
+			_toss(p,i)
 		else:
 			var point: Vector3 = p.position if p else homes[i]
 			var ray := PhysicsRayQueryParameters3D.create(point+Vector3.UP*.35,point+Vector3.DOWN*20,1)
@@ -217,9 +325,11 @@ func release(id: int) -> void:
 		returns[i] = 18.0
 		possession = 0.0
 		broadcast()
-		_announce.rpc("ball_dropped" if rules == "Oddball" else "flag_dropped",id,i)
+		_announce.rpc("ball_dropped" if rules == "Oddball" else ("flag_tossed" if by_choice else "flag_dropped"),id,i)
 
 func tick(delta: float) -> void:
+	throw_rest = maxf(0,throw_rest-delta)
+	for i in flights.size(): _fly(i,delta)
 	if loose_skull:
 		_track_skull(delta)
 	for i in holders.size():
@@ -252,12 +362,9 @@ func tick(delta: float) -> void:
 					_announce.rpc("flag_returned",p.peer_id,i)
 				continue
 			if rules == "Oddball": _stop_roll()
-			holders[i] = p.peer_id
-			returns[i] = 0
-			possession = 0
-			p.set_cloak(0)
-			broadcast()
-			_announce.rpc("ball_taken" if rules == "Oddball" else "flag_taken",p.peer_id,i)
+			# People take a flag with the interact key. Bots have no keys to press.
+			elif p.peer_id > 0 or p.peer_id in holders: continue
+			_pick_up(p,i)
 			break
 
 func _can_reach(p, item: Vector3) -> bool:
@@ -273,6 +380,7 @@ func _home(i: int) -> void:
 	if rules == "Oddball": _stop_roll()
 	holders[i] = 0
 	spots[i] = homes[i]
+	flights[i] = Vector3.ZERO
 	returns[i] = 0
 	broadcast()
 

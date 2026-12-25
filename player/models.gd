@@ -148,6 +148,9 @@ static func gun(id: String, hands := true, tint := Color("#5a5f52")) -> Node3D:
 	match id:
 		"sword":
 			_sword(root)
+		"flag":
+			# In the hands of others the banner itself is carried, so only the bearer needs a pole.
+			if hands: _flag_pole(root)
 		"repeater":
 			_repeater(root)
 		"smg":
@@ -170,9 +173,25 @@ static func gun(id: String, hands := true, tint := Color("#5a5f52")) -> Node3D:
 		var support := Node3D.new()
 		support.name = "SupportHand"
 		root.add_child(support)
-		support.visible = id not in ["sword","pistol"]
+		support.visible = id not in ["sword","pistol","flag"]
 		gauntlet(support, Vector3(-.068,-.065,-.235), Vector3(-.27,-.24,.15), tint)
 	return root
+
+## The standard as its bearer sees it: the pole leans up and out of the view.
+static func _flag_pole(root: Node3D) -> void:
+	var pole := Node3D.new()
+	pole.name = "Pole"
+	pole.position = Vector3(.012,-.074,.070)
+	pole.rotation = Vector3(-.42,0,-.34)
+	root.add_child(pole)
+	box(pole,Vector3(0,.62,0),Vector3(.034,1.76,.034),Color("#3b3630"))
+	for at: float in [-.20,.16,.30]: box(pole,Vector3(0,at,0),Vector3(.046,.03,.046),Color("#c9b580"))
+
+static func flag_cloth(root: Node3D, dye: Color) -> void:
+	var pole := root.get_node("Pole")
+	box(pole,Vector3(0,.23,0),Vector3(.042,.07,.042),dye)
+	box(pole,Vector3(.0,1.42,0),Vector3(.66,.034,.034),Color("#c9b580"))
+	box(pole,Vector3(0,1.10,-.03),Vector3(.60,.60,.008),dye)
 
 ## Plasma sword: a guarded hilt and two blades that sweep apart and back toward each other.
 static func _sword(root: Node3D) -> void:

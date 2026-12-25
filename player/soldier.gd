@@ -616,6 +616,10 @@ func _pose_arms(look: float, weapon: String, weight: float) -> void:
 	elif weapon == "sword":
 		at += Vector3(.085,-.090,-.050)
 		turn += Vector3(.06,.10,-.20)
+	elif weapon == "flag":
+		# Carried upright out to the side, whatever the bearer looks at.
+		at += Vector3(.150,-.050,-.100)
+		turn = Vector3(-.10+elevation*.15,0,-.24)+(sway[0] as Vector3)*.6
 	var wrist: Vector3 = Moves.SUPPORT.get(weapon,Moves.SUPPORT.br)
 	if reload_clock > 0:
 		var grips := Moves.handling(weapon,reload_clock)
@@ -646,7 +650,7 @@ func _pose_arms(look: float, weapon: String, weight: float) -> void:
 	var off := weapon_mount.transform*wrist
 	var grip_basis := gun
 	var off_basis := gun
-	if weapon == "sword":
+	if weapon in ["sword","flag"]:
 		# The free hand counterbalances.
 		off = Vector3(-.30,.14,-.10)+Vector3(-.10,.04,.22)*strike_weight+Vector3(0,.02*sin(phase),.05*cos(phase))*carried
 		off_basis = Basis.from_euler(Vector3(-.5,.3,-.4))

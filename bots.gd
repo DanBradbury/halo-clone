@@ -295,8 +295,11 @@ func _attack() -> void:
 	if toward.length_squared() < 8.4 and actor.melee_rest <= 0 and hold_fire <= 0.0:
 		actor.perform_action("melee")
 		hold_fire = rng.randf_range(profile.pause.x, profile.pause.y)
+	elif actor.weapon == "flag":
+		return
 	elif actor.ammo[actor.weapon] == 0 and actor.reserve[actor.weapon] == 0:
-		if actor.weapon == "br":
+		var other: String = actor.inventory[1] if actor.weapon == actor.inventory[0] else actor.inventory[0]
+		if other == "sword" or actor.rounds_left(other) > 0:
 			actor.perform_action("swap_weapon")
 	elif hold_fire <= 0.0:
 		actor.flags |= actor.S_SHOOT

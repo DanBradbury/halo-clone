@@ -75,6 +75,8 @@ var tether := Repeater.new()
 var hit_feedback := HitFeedback.new()
 var weapon := "br"
 var inventory := ["br","pistol"]
+## The gun a flag carrier goes back to once their hands are free.
+var stowed := "br"
 var ammo := {}
 var reserve := {}
 var reload_left := 0.0
@@ -205,6 +207,9 @@ func reset_loadout() -> void:
 	grenades = 2
 	grenade_cooldown = 0.0
 	inventory = ["br","pistol"]
+	# A carried flag is held like a weapon, but never has rounds.
+	ammo["flag"] = 0
+	reserve["flag"] = 0
 	for id in CAPACITY:
 		ammo[id] = CAPACITY[id]
 		reserve[id] = CAPACITY[id]*3
@@ -212,6 +217,7 @@ func reset_loadout() -> void:
 
 func equip(id: String) -> void:
 	tether.stop()
+	if id == "flag" and weapon != "flag": stowed = weapon
 	weapon = id
 	reload_left = 0
 	br_fire_queued = false
@@ -227,6 +233,7 @@ func equip(id: String) -> void:
 		for child in view_mount.get_children():
 			child.queue_free()
 		var model := Models.gun(id, true, suit_color)
+		if id == "flag": Models.flag_cloth(model,Color("#234f8a") if team == 0 else Color("#8a2c1c"))
 		Models.set_cast_mode(model, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 		view_mount.add_child(model)
 		ammo_counter = model.find_child("Rounds",true,false)
@@ -234,14 +241,51 @@ func equip(id: String) -> void:
 		feel.adopt(model)
 	if cloak_left > 0: _cloak_meshes(true)
 
+## Puts a gun in the hands, in place of the one being held.
 func give_weapon(id: String) -> void:
 	if not multiplayer.is_server() or not alive or not CAPACITY.has(id):
 		return
-	if not inventory.has(id):
-		inventory[1] = id
-	ammo[id] = CAPACITY[id]
-	reserve[id] = CAPACITY[id]*3
+	_hold(id,CAPACITY[id],CAPACITY[id]*3)
+
+func _hold(id: String, rounds: int, stock: int) -> void:
+	if not inventory.has(id): inventory[maxi(0,inventory.find(weapon))] = id
+	ammo[id] = rounds
+	reserve[id] = stock
 	equip(id)
+	_tell_slots()
+
+## Snapshots only describe the gun in hand, so the owner hears about the other one here.
+func _tell_slots() -> void:
+	if peer_id > 0 and not local_player() and peer_id in multiplayer.get_peers(): _slots.rpc_id(peer_id,inventory,ammo,reserve)
+
+@rpc("authority","call_remote","reliable")
+func _slots(guns: Array, rounds: Dictionary, stock: Dictionary) -> void:
+	inventory = guns.duplicate()
+	ammo = rounds.duplicate()
+	reserve = stock.duplicate()
+
+## Guns found on the map, as opposed to the rifle and pistol everyone starts with.
+static func special(id: String) -> bool:
+	return CAPACITY.has(id) and id not in ["br","pistol"]
+
+func rounds_left(id: String) -> int:
+	return ammo[id]+reserve[id]
+
+## The special guns this player would leave behind. Spent ones are gone; a sword never is.
+func droppable() -> Array:
+	return inventory.filter(func(id): return special(id) and (id == "sword" or rounds_left(id) > 0))
+
+## Takes a dropped gun with exactly the rounds left in it. Returns the rounds that would not fit, or -1 if none were taken.
+func take_dropped(id: String, rounds: int) -> int:
+	if inventory.has(id):
+		var moved := mini(rounds,CAPACITY[id]*3-reserve[id])
+		if moved <= 0: return -1
+		reserve[id] += moved
+		_tell_slots()
+		return rounds-moved
+	var loaded := mini(rounds,CAPACITY[id])
+	_hold(id,loaded,rounds-loaded)
+	return 0
 
 func respawn_at(pos: Vector3, yaw: float) -> void:
 	if not multiplayer.is_server():
@@ -342,14 +386,17 @@ func perform_action(action: String) -> void:
 		"jump": jump_queued = true
 		"grenade": throw_frag()
 		"fire":
-			if cooldown<=0.000001 and reload_left<=0:
+			if weapon=="flag":
+				# Both hands are on the pole: all it can do is swing.
+				melee_wanted = .22
+			elif cooldown<=0.000001 and reload_left<=0:
 				if weapon=="br":
 					br_fire_queued = true
 				elif weapon!="repeater":
 					trigger()
 		"reload": start_reload()
 		"swap_weapon":
-			if cooldown<=0:
+			if cooldown<=0 and weapon!="flag":
 				equip(inventory[1] if weapon==inventory[0] else inventory[0])
 				cooldown = .25
 		"melee":
@@ -357,7 +404,7 @@ func perform_action(action: String) -> void:
 			melee_wanted = .22
 
 func start_reload() -> void:
-	if weapon!="sword" and reload_left<=0 and burst_left==0 and ammo[weapon]<CAPACITY[weapon] and reserve[weapon]>0:
+	if weapon!="sword" and reload_left<=0 and burst_left==0 and ammo[weapon]<CAPACITY.get(weapon,0) and reserve[weapon]>0:
 		tether.stop()
 		reload_left = 1.45 if weapon not in ["shotgun","rocket"] else 2.1
 		actor_event(reload_sound,[false,weapon])
@@ -507,7 +554,7 @@ func _physics_process(delta: float) -> void:
 			detonate_frag(point)
 	if local_player():
 		collect_input()
-	aiming = (flags & S_AIM)!=0 and weapon!="sword" and alive
+	aiming = (flags & S_AIM)!=0 and weapon not in ["sword","flag"] and alive
 	camera.rotation.x = pitch
 	if server:
 		input_age += delta
@@ -629,6 +676,8 @@ func view_tick(delta: float) -> void:
 		offset = Vector3(0,-.123,-.32) if weapon in ["sniper","br"] else Vector3(0,-.155,-.35)
 	elif weapon=="sword":
 		offset = Vector3(.28,-.20,-.33)
+	elif weapon=="flag":
+		offset = Vector3(.235,-.125,-.46)
 	# The hands never move the line of fire: all of this hangs below the camera that aims the shots.
 	var twist := Vector3(0,0.0 if aiming else .075,0)
 	offset.y -= .045*avatar.throw_weight
@@ -661,7 +710,7 @@ func view_tick(delta: float) -> void:
 	offset += Vector3(-avatar.lean[0].x*.010,avatar.bounce[0]*.16,avatar.lean[0].z*.014)*loose
 	offset.y += sin(avatar.breath)*.0014*loose
 	if support_hand:
-		support_hand.visible = weapon not in ["pistol","sword"] or avatar.throw_weight > 0 or not handling.is_empty()
+		support_hand.visible = weapon not in ["pistol","sword","flag"] or avatar.throw_weight > 0 or not handling.is_empty()
 		support_hand.position = Vector3.ZERO
 		support_hand.rotation = Vector3.ZERO
 		if avatar.throw_weight > 0:
@@ -754,6 +803,7 @@ func weapons_tick(delta: float) -> void:
 	br_fire_queued = false
 
 func trigger() -> void:
+	if weapon=="flag": return
 	if weapon=="repeater":
 		_repeater_tick()
 		return
@@ -1107,7 +1157,12 @@ func take_item(kind: String) -> bool:
 			set_cloak(20)
 		_:
 			if not CAPACITY.has(kind): return false
-			give_weapon(kind)
+			if inventory.has(kind):
+				if rounds_left(kind) >= CAPACITY[kind]*4: return false
+				ammo[kind] = CAPACITY[kind]
+				reserve[kind] = CAPACITY[kind]*3
+				_tell_slots()
+			else: give_weapon(kind)
 	return true
 
 func set_cloak(seconds: float) -> void:

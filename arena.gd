@@ -69,6 +69,42 @@ func set_pickup_available(id: String, available: bool) -> void:
 	if pickup_nodes.has(id):
 		pickup_nodes[id].visible = available
 
+## A gun someone let go of. It lies where it landed until it is picked up again.
+func add_dropped(key: String, kind: String, at: Vector3, normal: Vector3, yaw: float, fall: float) -> void:
+	if pickup_nodes.has(key): return
+	var anchor := Node3D.new()
+	anchor.name = key
+	anchor.position = at+normal*.10
+	anchor.set_meta("weapon",kind)
+	anchor.set_meta("dropped",true)
+	add_child(anchor)
+	pickup_nodes[key] = anchor
+	if DisplayServer.get_name() == "headless": return
+	var display := Node3D.new()
+	display.name = "Display"
+	anchor.add_child(display)
+	var gun := Models.gun(kind,false)
+	gun.scale *= 1.25
+	display.add_child(gun)
+	for part: MeshInstance3D in gun.find_children("*","MeshInstance3D",true,false):
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		part.visibility_range_end = 45.0
+	Look.glow_pool(anchor,-normal*.07,.62,Look.ENERGY,.22,1.0).quaternion = Quaternion(Vector3.UP,normal)
+	# On its side, flat against the slope, after dropping from hand height.
+	var flat := Quaternion(Vector3.UP,normal)*Quaternion(Vector3.UP,yaw)*Quaternion(Vector3.BACK,PI/2)
+	display.quaternion = flat
+	if fall > .05:
+		display.position.y = fall
+		display.quaternion = Quaternion(Vector3.UP,yaw+1.2)*Quaternion(Vector3.BACK,.5)
+		var tween := display.create_tween().set_parallel()
+		tween.tween_property(display,"position:y",0.0,sqrt(fall*.25)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tween.tween_property(display,"quaternion",flat,sqrt(fall*.25))
+
+func remove_dropped(key: String) -> void:
+	if not pickup_nodes.has(key): return
+	pickup_nodes[key].queue_free()
+	pickup_nodes.erase(key)
+
 func _sky() -> void:
 	# Late sun over the sea: long shadows, warm faces and cool shade.
 	Look.world(self, Vector3(-40, -34, 0), {"key": Color("#ffd9a6"), "key_energy": 2.3,
@@ -354,7 +390,7 @@ func _process(delta: float) -> void:
 	_clock = fmod(_clock + delta, TAU * 100)
 	for id: String in pickup_nodes:
 		var anchor: Node3D = pickup_nodes[id]
-		if anchor.visible:
+		if anchor.visible and not anchor.has_meta("dropped"):
 			var display := anchor.get_node("Display") as Node3D
 			display.rotation.y = _clock * 0.9
 			display.position.y = 0.12 * sin(_clock * 2)
