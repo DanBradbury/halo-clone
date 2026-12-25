@@ -18,13 +18,21 @@ var old_nav_merge_scale := 1.0
 var old_nav_cell := Vector2.ZERO
 
 func _ready() -> void:
+	_tune_navigation()
+	_build()
+
+## Both temple maps use a finer navigation grid than The Arena.
+var nav_cell := .125
+func _tune_navigation() -> void:
 	nav_map = get_world_3d().navigation_map
 	old_nav_merge_scale = NavigationServer3D.map_get_merge_rasterizer_cell_scale(nav_map)
 	# Keep close edges of the flag alcoves distinct when stitching the enlarged navigation mesh.
 	NavigationServer3D.map_set_merge_rasterizer_cell_scale(nav_map,.1)
 	old_nav_cell = Vector2(NavigationServer3D.map_get_cell_size(nav_map),NavigationServer3D.map_get_cell_height(nav_map))
-	NavigationServer3D.map_set_cell_size(nav_map,.125)
+	NavigationServer3D.map_set_cell_size(nav_map,nav_cell)
 	NavigationServer3D.map_set_cell_height(nav_map,.125)
+
+func _build() -> void:
 	_static_body.name = "TempleStone"
 	add_child(_static_body)
 	_materials = {
@@ -328,10 +336,12 @@ func _install_items(q: int) -> void:
 	_item("frags",q,Vector3(16.4,.62,6.65),30)
 
 func _item(kind: String, q: int, pos: Vector3, seconds: int) -> void:
-	var key := "%s_%d" % [kind,q]
+	_stock("%s_%d" % [kind,q],kind,turn(pos,q),floorf(pos.y),seconds)
+
+func _stock(key: String, kind: String, at: Vector3, floor_y: float, seconds: int) -> void:
 	var anchor := Node3D.new()
 	anchor.name = key
-	anchor.position = turn(pos,q)
+	anchor.position = at
 	anchor.set_meta("weapon",kind)
 	anchor.set_meta("respawn",seconds)
 	add_child(anchor)
@@ -357,7 +367,7 @@ func _item(kind: String, q: int, pos: Vector3, seconds: int) -> void:
 		gun.rotation.z = -.14
 		gun.scale *= 1.45
 		display.add_child(gun)
-	_cylinder(anchor.position-Vector3.UP*(pos.y-floorf(pos.y)-.025),.42,.045,"bronze",false)
+	_cylinder(Vector3(at.x,floor_y+.025,at.z),.42,.045,"bronze",false)
 
 func _glyph(q: int, origin: Vector3, ink: String) -> void:
 	var paths := [

@@ -6,6 +6,7 @@ const Objectives = preload("res://shrines/objectives.gd")
 const OddballHUD = preload("res://shrines/oddball_hud.gd")
 const Temple = preload("res://four_shrines.gd")
 const Arena = preload("res://arena.gd")
+const Jungle = preload("res://overgrowth/overgrowth.gd")
 const Menu = preload("res://menu.gd")
 const Discovery = preload("res://discovery.gd")
 const BotBrain = preload("res://bots.gd")
@@ -108,7 +109,7 @@ func _hide_backdrop() -> void:
 
 func _world() -> void:
 	_hide_backdrop()
-	arena = Temple.new() if map_name == Matches.TEMPLE else Arena.new()
+	arena = {Matches.TEMPLE: Temple, Matches.JUNGLE: Jungle}.get(map_name,Arena).new()
 	arena.name = "Arena"
 	add_child(arena)
 	if mode in ["Capture the Flag","Oddball"]:

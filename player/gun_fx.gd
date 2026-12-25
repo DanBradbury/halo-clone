@@ -297,6 +297,18 @@ func body_hit(at: Vector3, normal: Vector3, incoming: Vector3, kind: int, scale_
 	else:
 		puff(at, normal * .8, .14 * size, .5, .4, SOOT, .5)
 
+## A gun butt meeting armour at arm's length: one hard flash, a ring and a burst of chips along the blow.
+func smack(at: Vector3, away: Vector3) -> void:
+	light(at - away * .5 + Vector3.UP * .3, Color("#ffd9a0"), 4.0, 1.4, .08)
+	glow(at, .26, .8, .06, Color("#fff2d8"), 1.0)
+	glow(at, .22, 5.0, .16, Color("#ffd6a0"), .8, 2, -away)
+	for i in 14:
+		spark(at, (away * .5 + scatter(1, .8, 1)).normalized() * randf_range(4, 11), randf_range(.14, .34), .014, FIRE)
+	for i in 4:
+		puff(at, away * 1.2 + scatter(.9, .7, .9), .18, .9, randf_range(.30, .5), DUST, .40)
+	for i in 5:
+		chunk(at, away * randf_range(1.0, 3.0) + scatter(1.8, 1.2, 1.8) + Vector3.UP * 1.5, Vector3.ONE * randf_range(.014, .034), Color(.24, .25, .27), randf_range(.8, 1.4))
+
 func muzzle_smoke(id: String, at: Vector3, forward: Vector3) -> void:
 	match id:
 		"shotgun":

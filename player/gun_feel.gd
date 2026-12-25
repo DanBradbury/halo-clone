@@ -19,7 +19,8 @@ const PROFILE := {
 	"crystal": {"back": .036, "lift": .006, "pitch": .050, "yaw": .022, "roll": .060, "settle": .075, "view": .0060, "tilt": .006, "fov": .6, "bloom": .06},
 	"turret": {"back": 0.0, "lift": 0.0, "pitch": 0.0, "yaw": 0.0, "roll": 0.0, "settle": .090, "view": .0140, "tilt": .010, "fov": 1.8, "bloom": .10},
 	"sword": {"back": -.050, "lift": 0.0, "pitch": -.04, "yaw": 0.0, "roll": 0.0, "settle": .120, "view": -.0100, "tilt": .022, "fov": 2.0, "bloom": .04},
-	"melee": {"back": -.040, "lift": 0.0, "pitch": -.04, "yaw": 0.0, "roll": 0.0, "settle": .090, "view": -.0140, "tilt": .016, "fov": 1.0, "bloom": .04},
+	"melee": {"back": -.040, "lift": 0.0, "pitch": -.04, "yaw": 0.0, "roll": 0.0, "settle": .110, "view": -.0160, "tilt": .020, "fov": 3.5, "bloom": .04},
+	"smack": {"back": .070, "lift": .012, "pitch": .10, "yaw": .03, "roll": .12, "settle": .120, "view": -.0420, "tilt": .040, "fov": -4.0, "bloom": .06},
 }
 const STIFFNESS := 58.0
 const DAMPING := .58
@@ -95,7 +96,7 @@ func kick(id: String) -> void:
 	view_turn[2].x = clampf(view_turn[2].x, -.03, .07)
 	widen[2] = minf(widen[2] + p.fov, 7.0)
 	actor.kick = minf(actor.kick * .5 + p.bloom, .45)
-	if id in ["turret", "sword", "melee"]: return
+	if id in ["turret", "sword", "melee", "smack"]: return
 	since = 0.0
 	fired = id
 	ejected = id not in ["br", "pistol", "smg", "shotgun", "sniper"]

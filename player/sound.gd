@@ -42,6 +42,7 @@ const TAKES := {
 	"blast": [preload("res://player/audio/blast_1.wav"), preload("res://player/audio/blast_2.wav")],
 	"sword": [preload("res://player/audio/sword_1.wav"), preload("res://player/audio/sword_2.wav")],
 	"melee": [preload("res://player/audio/melee_1.wav"), preload("res://player/audio/melee_2.wav")],
+	"smack": [preload("res://player/audio/smack_1.wav"), preload("res://player/audio/smack_2.wav"), preload("res://player/audio/smack_3.wav")],
 }
 const LEVEL_DB := {
 	"reload_open": -8.0, "reload_close": -8.0,
@@ -51,7 +52,7 @@ const LEVEL_DB := {
 	"br": -7.0, "smg": -8.5, "pistol": -5.0, "shotgun": -2.5, "sniper": -2.0,
 	"repeater": -8.0, "repeater_off": -12.0, "turret": -5.5,
 	"rocket": -4.0, "rocket_fly": -6.0, "rocket_blast": -1.0, "blast": -2.5,
-	"sword": -6.0, "melee": -8.0,
+	"sword": -6.0, "melee": -9.0, "smack": -1.5,
 	"casing": -20.0, "shell": -18.0, "hit": -9.0, "kill": -6.0,
 }
 # How far a sound carries, as the distance in metres where it starts to fall off. Big guns are heard across the map.

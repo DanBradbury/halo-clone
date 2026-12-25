@@ -38,6 +38,8 @@ var crouch := 0.0
 var airborne := 0.0
 var action := ""
 var action_time := 0.0
+# A blow that lands holds the pose for a moment, which is what gives it weight.
+var freeze := 0.0
 var aim_weight := 0.0
 var reload_weight := 0.0
 var strike_weight := 0.0
@@ -190,7 +192,8 @@ func play_action(id: String) -> void:
 	match id:
 		"frag", "sword", "melee":
 			action = id
-			action_time = .54 if id == "frag" else .42
+			action_time = LENGTH[id]
+			freeze = 0.0
 			alert = 1.2
 		"br", "shotgun", "sniper", "rocket", "pistol", "smg", "repeater", "crystal", "turret":
 			var power := 1.0 if id in ["rocket","shotgun","sniper"] else (.62 if id == "pistol" else .30)
@@ -199,6 +202,17 @@ func play_action(id: String) -> void:
 			since_shot = 0.0
 			shot = id
 			draw = 0.0
+
+const LENGTH := {"frag": .54, "sword": .42, "melee": .58}
+## How far through the current strike the body is, 0 to 1.
+func swing() -> float:
+	return 1.0-action_time/LENGTH.get(action,.42)
+
+## Lines the strike up with the moment it actually connects.
+func connect_blow() -> void:
+	action = "melee"
+	action_time = LENGTH.melee*.70
+	freeze = .075
 
 ## A hit from `direction` (pointing the way the blow travels, relative to the actor) rocks the body.
 func flinch(direction: Vector3, strength: float) -> void:
@@ -240,10 +254,11 @@ func pose(delta: float, motion: Vector3, grounded: bool, low: bool, aim: bool, l
 	alert = maxf(0,alert-delta)
 	draw = move_toward(draw,0,delta/.34)
 	since_shot += delta
-	action_time = maxf(0,action_time-delta)
+	if freeze > 0: freeze -= delta
+	else: action_time = maxf(0,action_time-delta)
 	still = still+delta if speed < .2 and grounded else 0.0
 	_track_reload(delta,weapon,reload_left)
-	strike_weight = sin(PI*pow(1.0-action_time/.42,.65)) if action_time > 0 and action != "frag" else 0.0
+	strike_weight = sin(PI*pow(swing(),.65)) if action_time > 0 and action != "frag" else 0.0
 	throw_weight = action_time/.54 if action == "frag" else 0.0
 
 	if speed > .12:
@@ -575,10 +590,10 @@ func _twist() -> Vector3:
 	if action_time <= 0: return Vector3.ZERO
 	if action == "frag":
 		return Moves.track([[0.0,Vector3(.10,.32,.05)],[.10,Vector3(.14,.42,.08)],[.34,Vector3(-.20,-.52,-.06)],[.55,Vector3(-.16,-.40,-.04)],[1.0,Vector3.ZERO]],1.0-action_time/.54)
-	var u := 1.0-action_time/.42
+	var u := swing()
 	if action == "sword":
 		return Moves.track([[0.0,Vector3(.05,-.45,-.05)],[.32,Vector3(-.22,.70,.08)],[.52,Vector3(-.18,.62,.08)],[1.0,Vector3.ZERO]],u)
-	return Moves.track([[0.0,Vector3(.02,-.20,0)],[.28,Vector3(-.20,.72,.06)],[.44,Vector3(-.16,.60,.05)],[1.0,Vector3.ZERO]],u)
+	return Moves.track([[0.0,Vector3.ZERO],[.13,Vector3(.06,-.48,-.05)],[.30,Vector3(-.28,.88,.10)],[.46,Vector3(-.24,.78,.08)],[1.0,Vector3.ZERO]],u)
 
 func _pose_arms(look: float, weapon: String, weight: float) -> void:
 	var chest := hips.basis*spine.basis
@@ -619,14 +634,14 @@ func _pose_arms(look: float, weapon: String, weight: float) -> void:
 		at += Vector3(.03,-.20,.10)*low
 		wrist += Vector3(-.10,-.10,.16)*low
 	if action_time > 0 and action != "frag":
-		var u := 1.0-action_time/.42
+		var u := swing()
 		if weapon == "sword":
 			turn += Moves.track([[0.0,Vector3(.65,-1.05,-.5)],[.34,Vector3(-.35,1.05,.7)],[.55,Vector3(-.40,1.15,.7)],[1.0,Vector3.ZERO]],u)
 			at += Moves.track([[0.0,Vector3(.06,.12,.04)],[.32,Vector3(-.10,.04,-.22)],[1.0,Vector3.ZERO]],u)
 		else:
 			# Drive the butt of the gun across and forward.
-			turn += Moves.track([[0.0,Vector3(.10,.15,.1)],[.28,Vector3(.42,1.10,.55)],[.46,Vector3(.36,1.0,.5)],[1.0,Vector3.ZERO]],u)
-			at += Moves.track([[0.0,Vector3(.02,0,.03)],[.28,Vector3(-.05,.06,-.24)],[.46,Vector3(-.05,.05,-.20)],[1.0,Vector3.ZERO]],u)
+			turn += Moves.track([[0.0,Vector3.ZERO],[.13,Vector3(.10,-.35,-.25)],[.30,Vector3(.45,1.40,.60)],[.46,Vector3(.38,1.28,.54)],[1.0,Vector3.ZERO]],u)
+			at += Moves.track([[0.0,Vector3.ZERO],[.13,Vector3(.05,.02,.10)],[.30,Vector3(-.06,.09,-.34)],[.46,Vector3(-.06,.07,-.29)],[1.0,Vector3.ZERO]],u)
 	var gun := inverse*Basis.from_euler(turn)
 	weapon_mount.transform = Transform3D(gun,at+gun*slide)
 	var grip := weapon_mount.transform*Moves.GRIP

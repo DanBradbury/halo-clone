@@ -71,7 +71,7 @@ func _bake_routes() -> void:
 	mesh.agent_height = 2.0
 	if temple:
 		mesh.cell_height = .125
-		mesh.cell_size = .125
+		mesh.cell_size = arena.nav_cell
 		mesh.agent_max_climb = .375
 		mesh.edge_max_error = .6
 	mesh.agent_radius = .375 if temple else .5
@@ -237,7 +237,7 @@ func _follow_route() -> Vector3:
 				link_goal = link.to
 				link_kind = link.kind
 				link_entry = link.from
-				link_time = 1.35
+				link_time = 1.75 if link.kind == "lift" else 1.35
 				if link.kind == "jump":
 					link_time = _landing_time(Player.JUMP_SPEED,link_goal.y-actor.position.y) + .30
 					actor.perform_action("jump")
@@ -288,8 +288,9 @@ func _attack() -> void:
 		return
 	if actor.weapon=="repeater" and toward.length() > Player.Repeater.REACH:
 		return
-	if toward.length_squared() < 3.6:
+	if toward.length_squared() < 8.4 and actor.melee_rest <= 0 and hold_fire <= 0.0:
 		actor.perform_action("melee")
+		hold_fire = rng.randf_range(profile.pause.x, profile.pause.y)
 	elif actor.ammo[actor.weapon] == 0 and actor.reserve[actor.weapon] == 0:
 		if actor.weapon == "br":
 			actor.perform_action("swap_weapon")

@@ -32,6 +32,16 @@ const JUMP_SPEED := 6.0
 const LIFT_GRAVITY := 16.0
 const LIFT_SPEED := 10.72
 const LIFT_DURATION := 1.10
+# A lunge closes on its target fast, but climbs no harder than a good jump. `reach` is where the blow lands,
+# measured between the two pilots' feet, and `windup` is the least time before it can.
+const LUNGE := {
+	"sword": {"speed": 29.0, "climb": 8.0, "time": .43, "reach": 1.7, "windup": 0.0},
+	"melee": {"speed": 17.0, "climb": 5.0, "time": .32, "reach": 1.30, "windup": .085}}
+# Two blows kill, or one once the shield is down. From behind, one is always enough.
+const MELEE_DAMAGE := 70
+const MELEE_CLOSE := 2.5
+const MELEE_RANGE := 4.2
+const MELEE_REST := .70
 const WALK := 3.0
 const CROUCH_SPEED := 1.9
 const S_WALK := 1
@@ -103,6 +113,10 @@ var recovery := 0.0
 var motion_push := Vector3.ZERO
 var dash_target
 var dash_left := 0.0
+var dash_kind := "sword"
+var dash_age := 0.0
+var melee_rest := 0.0
+var melee_wanted := 0.0
 var net_clock := 0.0
 var has_snapshot := false
 var net_pos := Vector3.ZERO
@@ -122,7 +136,8 @@ func local_player() -> bool:
 func _ready() -> void:
 	add_to_group("arena_players")
 	collision_layer = 2
-	collision_mask = 3
+	# Layer 3 holds invisible walls: they stop players, while shots and grenades pass.
+	collision_mask = 7
 	floor_snap_length = .12
 	capsule.radius = .34
 	capsule.height = HEIGHT
@@ -259,6 +274,8 @@ func _spawn(pos: Vector3, yaw: float, revision := -1) -> void:
 	flags = 0
 	wish = Vector2.ZERO
 	cooldown = .4
+	melee_rest = 0
+	melee_wanted = 0
 	dash_left = 0
 	jump_queued = false
 	air_tucked = false
@@ -342,19 +359,8 @@ func perform_action(action: String) -> void:
 				equip(inventory[1] if weapon==inventory[0] else inventory[0])
 				cooldown = .25
 		"melee":
-			if cooldown<=0:
-				cooldown = .62
-				tether.stop()
-				set_cloak(0)
-				reload_left = 0
-				burst_left = 0
-				var target = aimed_enemy(2.4,.75)
-				if target != null:
-					var toward: Vector3 = (global_position-target.global_position).normalized()
-					var behind: bool = (-target.global_basis.z).dot(toward)<-.52
-					target.hurt(120 if behind else 40,peer_id,"melee",global_position)
-					feedback(not target.alive)
-				actor_event(effect,["melee",eye(),eye()-camera.global_basis.z*.9])
+			# Remembered briefly, so a press just before the last blow has recovered still counts.
+			melee_wanted = .22
 
 func start_reload() -> void:
 	if weapon!="sword" and reload_left<=0 and burst_left==0 and ammo[weapon]<CAPACITY[weapon] and reserve[weapon]>0:
@@ -426,15 +432,78 @@ func simulate(delta: float) -> void:
 	elif not is_on_floor():
 		velocity.y -= GRAVITY*delta
 	jump_queued = false
-	if dash_left>0 and is_instance_valid(dash_target) and dash_target.alive:
-		var toward: Vector3 = dash_target.global_position-global_position
-		velocity = toward.normalized()*29
-		dash_left -= delta
-		if toward.length()<1.7:
-			dash_left = 0
-			dash_target.hurt(120,peer_id,"sword",global_position)
-			feedback(not dash_target.alive)
+	if dash_left>0: _lunge(delta)
 	move_and_slide()
+
+## Swings right away, even while a gun is recovering from a shot: a burst and then a blow is the classic finish.
+func _melee() -> void:
+	melee_wanted = 0
+	melee_rest = MELEE_REST
+	cooldown = maxf(cooldown,.60)
+	tether.stop()
+	set_cloak(0)
+	reload_left = 0
+	burst_left = 0
+	var target = aimed_enemy(MELEE_CLOSE,.72)
+	if target == null: target = aimed_enemy(MELEE_RANGE,.93)
+	actor_event(effect,["melee",eye(),eye()-camera.global_basis.z*.9])
+	if target != null: actor_event(begin_lunge,[target.peer_id,"melee"])
+
+## The pilot's own machine runs the lunge too, so it feels immediate. Only the server's blow counts.
+@rpc("authority","call_local","reliable")
+func begin_lunge(target_id: int, kind: String) -> void:
+	if not multiplayer.is_server() and not local_player(): return
+	for actor in get_tree().get_nodes_in_group("arena_players"):
+		if actor.peer_id == target_id:
+			dash_target = actor
+			dash_kind = kind
+			dash_left = LUNGE[kind].time
+			dash_age = 0
+
+func _land_blow() -> void:
+	if not multiplayer.is_server(): return
+	if dash_kind == "sword":
+		dash_target.hurt(120,peer_id,"sword",global_position)
+		feedback(not dash_target.alive)
+		return
+	var away: Vector3 = (dash_target.global_position-global_position)*Vector3(1,0,1)
+	away = away.normalized() if away.length() > .05 else -global_basis.z
+	var behind: bool = (-dash_target.global_basis.z).dot(away) > .52
+	var point: Vector3 = dash_target.global_position+Vector3.UP*dash_target.capsule.height*.68-away*.30
+	dash_target.hurt(120 if behind else MELEE_DAMAGE,peer_id,"melee",global_position)
+	if dash_target.alive: dash_target.apply_impulse(away*3.6)
+	feedback(not dash_target.alive)
+	actor_event(effect,["smack",point,away])
+
+func _lunge(delta: float) -> void:
+	var way: Dictionary = LUNGE[dash_kind]
+	dash_left -= delta
+	dash_age += delta
+	var live: bool = is_instance_valid(dash_target) and dash_target.alive
+	if live:
+		var toward: Vector3 = dash_target.global_position-global_position
+		var flat := Vector2(toward.x,toward.z).length()
+		# Someone directly overhead is within reach too; capsules keep their feet further apart than that.
+		var close: bool = toward.length()<way.reach or (flat<1.1 and absf(toward.y)<2.5 and _open_line(dash_target))
+		# A swing that got nearly there still connects as it runs out.
+		if dash_left<=0 and toward.length()<way.reach+.8 and _open_line(dash_target): close = true
+		if close and dash_age>=way.windup:
+			dash_left = 0
+			_land_blow()
+		elif close:
+			velocity = Vector3(0,velocity.y,0)
+		else:
+			velocity = toward.normalized()*way.speed
+			velocity.y = clampf(velocity.y,-way.speed,way.climb)
+	if not live or dash_left<=0:
+		# Air has no drag, so a lunge that kept its speed would sail right out of the map.
+		dash_left = 0
+		var planar := Vector2(velocity.x,velocity.z).limit_length(RUN*.6)
+		velocity = Vector3(planar.x,minf(velocity.y,0.0),planar.y)
+
+func _open_line(other: Node3D) -> bool:
+	var hit := ray(eye(),other.global_position+Vector3.UP*other.body_shape.position.y,[get_rid()])
+	return hit.is_empty() or hit.collider == other
 
 func _physics_process(delta: float) -> void:
 	var server := multiplayer.is_server()
@@ -592,13 +661,14 @@ func view_tick(delta: float) -> void:
 		offset += Vector3(.02,-.30,.06)*low
 		twist += Vector3(-.75,.25,.35)*low
 	if avatar.action_time > 0 and avatar.action != "frag":
-		var u: float = 1.0-avatar.action_time/.42
+		var u: float = avatar.swing()
 		if weapon == "sword":
 			twist += Moves.track([[0.0,Vector3(.45,-.60,-.55)],[.30,Vector3(-.15,.85,.75)],[.50,Vector3(-.18,.95,.80)],[1.0,Vector3.ZERO]],u)
 			offset += Moves.track([[0.0,Vector3(.05,.10,.02)],[.30,Vector3(-.16,.02,-.16)],[.50,Vector3(-.20,-.02,-.10)],[1.0,Vector3.ZERO]],u)
 		else:
-			twist += Moves.track([[0.0,Vector3(.05,.10,.05)],[.26,Vector3(.30,.95,.40)],[.44,Vector3(.26,.85,.36)],[1.0,Vector3.ZERO]],u)
-			offset += Moves.track([[0.0,Vector3(.02,0,.03)],[.26,Vector3(-.12,.03,-.20)],[.44,Vector3(-.11,.02,-.16)],[1.0,Vector3.ZERO]],u)
+			# Haul the gun back, then drive its butt through the middle of the view.
+			twist += Moves.track([[0.0,Vector3.ZERO],[.13,Vector3(.10,-.42,-.38)],[.30,Vector3(.34,1.42,.62)],[.46,Vector3(.28,1.30,.56)],[.70,Vector3(-.10,.30,.10)],[1.0,Vector3.ZERO]],u)
+			offset += Moves.track([[0.0,Vector3.ZERO],[.13,Vector3(.07,.015,.12)],[.30,Vector3(-.19,.075,-.30)],[.46,Vector3(-.20,.055,-.24)],[.70,Vector3(-.02,-.07,.03)],[1.0,Vector3.ZERO]],u)
 	# Weight: the gun trails the view, leans with changes of direction and dips on landing.
 	var loose := .22 if aiming else 1.0
 	twist += Vector3(avatar.sway[0])*loose*.9
@@ -672,6 +742,9 @@ func weapons_tick(delta: float) -> void:
 	if recovery<=0:
 		shield = minf(80,shield+delta*20)
 	cooldown = maxf(0,cooldown-delta)
+	melee_rest = maxf(0,melee_rest-delta)
+	melee_wanted = maxf(0,melee_wanted-delta)
+	if melee_wanted>0 and melee_rest<=0 and dash_left<=0 and station<0 and not (weapon=="sword" and cooldown>0): _melee()
 	if reload_left>0:
 		reload_left -= delta
 		if reload_left<=0:
@@ -727,10 +800,9 @@ func trigger() -> void:
 	cooldown = INTERVAL[weapon]
 	if weapon=="sword":
 		set_cloak(0)
-		dash_target = aimed_enemy(10,.94)
-		if dash_target!=null:
-			dash_left = .43
+		var target = aimed_enemy(10,.94)
 		actor_event(effect,["sword",eye(),eye()-camera.global_basis.z])
+		if target!=null: actor_event(begin_lunge,[target.peer_id,"sword"])
 		return
 	if ammo[weapon]<=0:
 		start_reload()
@@ -948,6 +1020,9 @@ func hurt(amount: float, attacker: int, cause: String = "damage", source := Vect
 			# Only the fallen body receives the blast lift. Shielded targets keep their footing.
 			var force := 1.0-clampf(global_position.distance_to(source)/FRAG_RADIUS,0,1)
 			speed = velocity.limit_length(6.0) + away*(2.3+force*2.1) + Vector3.UP*(1.8+force*1.4)
+		elif cause == "melee":
+			# A beatdown knocks the body off its feet.
+			speed = velocity.limit_length(3.0) + away*5.0 + Vector3.UP*2.0
 		_make_ragdoll(speed,away,[])
 		var pose := ragdoll.pose()
 		for id in snapshot_peers:
@@ -1033,6 +1108,7 @@ func shot(id: String, start: Vector3, ends: PackedVector3Array, normals: PackedV
 @rpc("authority","call_local","unreliable")
 func effect(id: String, a: Vector3, b: Vector3) -> void:
 	avatar.play_action(id)
+	if id == "smack": avatar.connect_blow()
 	if DisplayServer.get_name()=="headless": return
 	match id:
 		"blast", "rocket_blast":
@@ -1043,6 +1119,14 @@ func effect(id: String, a: Vector3, b: Vector3) -> void:
 			rocket_shells.append(shell)
 		"crystal":
 			report(id,a,(b-a).normalized())
+		"smack":
+			Sound.play(get_parent(),a,id,local_player())
+			GunFx.of(get_parent()).smack(a,b)
+			if local_player():
+				feel.kick(id)
+				feel.shake(.42)
+			for actor in get_tree().get_nodes_in_group("arena_players"):
+				if actor != self and actor.local_player() and actor.global_position.distance_to(a) < 2.2: actor.feel.shake(.85)
 		_:
 			Sound.play(get_parent(),a,id,local_player())
 			if local_player(): feel.kick(id)
@@ -1146,14 +1230,14 @@ func gate_warp(pos: Vector3,yaw: float,revision: int) -> void:
 	jet_time = 0
 
 @rpc("authority","call_local","reliable")
-func launch_jet(pos: Vector3,heading: Vector3,revision: int) -> void:
+func launch_jet(pos: Vector3,heading: Vector3,revision: int,rise := LIFT_SPEED) -> void:
 	if revision < travel_revision: return
 	jet_heading = heading
 	if revision == travel_revision and has_snapshot:
-		jet_time = 0 if net_grounded else clampf(LIFT_DURATION-(LIFT_SPEED-net_vel.y)/LIFT_GRAVITY,0,LIFT_DURATION)
+		jet_time = 0 if net_grounded else clampf(LIFT_DURATION-(rise-net_vel.y)/LIFT_GRAVITY,0,LIFT_DURATION)
 		return
 	gate_warp(pos,rotation.y,revision)
-	velocity.y = LIFT_SPEED
+	velocity.y = rise
 	jet_time = LIFT_DURATION
 
 @rpc("authority","call_local","reliable")

@@ -13,8 +13,8 @@ signal resume_requested
 
 const Quality = preload("res://look/quality.gd")
 const VEIL = preload("res://look/veil.gdshader")
-const PREVIEWS := {"The Arena": "res://menu/the_arena.jpg", "Four Shrines": "res://menu/four_shrines.jpg"}
-const BLURB := {"The Arena": "Sunlit coastal platform. Power weapons on three exposed perches.", "Four Shrines": "Storm-lit temple. Gates, lifts, turrets and camouflage. Up to 8 players."}
+const PREVIEWS := {"The Arena": "res://menu/the_arena.jpg", "Four Shrines": "res://menu/four_shrines.jpg", "Overgrowth": "res://menu/overgrowth.jpg"}
+const BLURB := {"The Arena": "Sunlit coastal platform. Power weapons on three exposed perches.", "Four Shrines": "Storm-lit temple. Gates, lifts, turrets and camouflage. Up to 8 players.", "Overgrowth": "Jungle ruin. Four grand districts on three floors. 6 to 8 players, up to 16."}
 const UI = preload("res://look/ui.gd")
 const BASE := Color("#071016")
 const PANEL := Color(.055, .110, .145, .88)
@@ -490,7 +490,7 @@ func create_page() -> void:
 	form.add_child(field)
 	label(form,"Lobby size",16,MUTED)
 	var sizes := row(form)
-	for count in [2,4,8,10]:
+	for count in Matches.SIZES:
 		var b := button(sizes,str(count),choose_size.bind(count),count == host_size)
 		b.custom_minimum_size.x = 70
 	if host_size > 0:
@@ -530,7 +530,7 @@ func map_card(parent: Control, map_name: String) -> void:
 	var card := button(parent,"",choose_map.bind(map_name))
 	card.custom_minimum_size = Vector2(330,176)
 	card.clip_contents = true
-	card.disabled = host_size == 0 or (map_name == Matches.TEMPLE and host_size > 8)
+	card.disabled = host_size == 0 or host_size > Matches.ROOM[map_name]
 	if chosen:
 		for state in ["normal","hover","focus"]:
 			card.add_theme_stylebox_override(state,UI.box(Color(.12,.27,.35,.94),LIME,7,2))
@@ -565,7 +565,7 @@ func difficulty_picker(current: String, chosen: Callable) -> OptionButton:
 
 func choose_size(value: int) -> void:
 	host_size = value
-	if host_map == Matches.TEMPLE and value > 8:
+	if host_map != "" and value > Matches.ROOM[host_map]:
 		host_map = ""
 		host_mode = ""
 	host_bots = mini(host_bots, value - 1)

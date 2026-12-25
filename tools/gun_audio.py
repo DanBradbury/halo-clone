@@ -477,6 +477,30 @@ def sword(i):
 # --- Reloads ----------------------------------------------------------------
 # Each lasts the 1.45 seconds the game gives a magazine reload, with every part where a hand would put it.
 
+def melee(i):
+    """A heavy gun swung hard: air only, because the hit has its own sound."""
+    k = Take("melee", i, .42)
+    k.rush(140, 520, .035, .030, .060, .9)
+    k.rush(500, 1700, .050, .022, .038, .55)
+    k.rush(1700, 5200, .058, .016, .024, .20)
+    k.metal(.012, 900, .16, .010)
+    finish(k, f"melee_{i + 1}", floor=90, fade=.10, drive=.8, peak=.8)
+
+
+def smack(i):
+    """A gun butt into armour: chest thump, a dry crack and plates jolting."""
+    k = Take("smack", i, .60)
+    k.pressure(.001, .0035, 1.1)
+    k.body(210, 46, .028, .120, 1.5, drive=2.2)
+    k.rush(260, 900, .001, .0006, .030, 1.1)
+    k.rush(1100, 4200, .001, .0004, .011, .95)
+    k.metal(.003, 720, .9, .020)
+    k.metal(.030, 1250, .35, .012)
+    k.metal(.074, 980, .18, .012)
+    k.rush(90, 260, .012, .006, .080, .5)
+    finish(k, f"smack_{i + 1}", floor=36, fade=.14, drive=1.5, peak=.95)
+
+
 def magazine(k, out_at, in_at, size, metal_pitch):
     """Release, magazine drawn out, a new one slid home and latched."""
     k.metal(out_at - .045, metal_pitch * 1.6, .25, .006)
@@ -554,7 +578,7 @@ CUES = {br: 4, pistol: 3, smg: 4, shotgun: 3, sniper: 2, rocket: 2, turret: 3,
         crystal_launch: 3, crystal_stick: 3, crystal_break: 3,
         repeater: 2, repeater_hum: 1, repeater_off: 1,
         rocket_fly: 1, rocket_blast: 2, blast: 2,
-        casing: 2, shell: 2, hit: 2, kill: 1, sword: 2,
+        casing: 2, shell: 2, hit: 2, kill: 1, sword: 2, melee: 2, smack: 3,
         reload_br: 2, reload_sniper: 2, reload_pistol: 2, reload_smg: 2}
 
 if __name__ == "__main__":
