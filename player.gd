@@ -14,6 +14,10 @@ const GunFx = preload("res://player/gun_fx.gd")
 const GunFeel = preload("res://player/gun_feel.gd")
 const MuzzleFlash = preload("res://player/muzzle_flash.gd")
 const RocketShell = preload("res://player/rocket_shell.gd")
+const Look = preload("res://look/look.gd")
+const Moves = preload("res://player/moves.gd")
+# Where the off hand sits in the first-person models.
+const VIEW_SUPPORT := Vector3(-.068,-.065,-.235)
 const FRAG_RADIUS := 6.0
 const CAPACITY := {"br":36,"pistol":12,"shotgun":8,"rocket":2,"sniper":4,"sword":0,"smg":32,"repeater":26,"crystal":18}
 const BR_SHOT_INTERVAL := 1.0 / 15.0
@@ -131,6 +135,7 @@ func _ready() -> void:
 	suit_color = tint
 	avatar.build(tint, local_player())
 	add_child(avatar)
+	avatar.probe = DisplayServer.get_name() != "headless"
 	world_mount = avatar.weapon_mount
 	avatar.visible = true
 	add_child(camera)
@@ -204,6 +209,7 @@ func equip(id: String) -> void:
 		child.queue_free()
 	var world_model := Models.gun(id, false)
 	world_mount.add_child(world_model)
+	avatar.arm(world_model,id)
 	if local_player():
 		Models.set_cast_mode(world_model, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
 	if local_player():
@@ -489,6 +495,7 @@ func _physics_process(delta: float) -> void:
 	if alive:
 		var replica := not server and not local_player()
 		var motion := net_vel if replica else velocity
+		avatar.mounted = station >= 0
 		avatar.pose(delta,global_basis.inverse()*motion,net_grounded if replica else is_on_floor(),
 			crouched,net_aiming if replica else aiming,pitch,weapon,reload_left)
 	elif server and ragdoll and not snapshot_peers.is_empty():
@@ -557,6 +564,7 @@ func view_tick(delta: float) -> void:
 	var fov := rad_to_deg(2.0*atan(tan(deg_to_rad(base)*.5)/magnification))
 	camera.fov = lerpf(camera.fov,fov,minf(1,delta*16))
 	view_mount.visible = station < 0 and not (aiming and weapon in ["br","sniper"])
+	Look.shade_view(eye(),get_world_3d().direct_space_state,delta)
 	if ammo_counter:
 		ammo_counter.text = "%02d" % ammo[weapon]
 	# Wider blooms close faster, so every reticle settles in step with its gun.
@@ -567,25 +575,70 @@ func view_tick(delta: float) -> void:
 		offset = Vector3(0,-.123,-.32) if weapon in ["sniper","br"] else Vector3(0,-.155,-.35)
 	elif weapon=="sword":
 		offset = Vector3(.28,-.20,-.33)
-	offset += Vector3(-.075,-.085,-.18)*avatar.strike_weight
-	offset.y -= .10*avatar.reload_weight + .045*avatar.throw_weight
+	# The hands never move the line of fire: all of this hangs below the camera that aims the shots.
+	var twist := Vector3(0,0.0 if aiming else .075,0)
+	offset.y -= .045*avatar.throw_weight
+	var handling := {}
+	if avatar.reload_clock > 0:
+		handling = Moves.handling(weapon,avatar.reload_clock)
+		var length := Moves.duration(weapon)
+		var up := smoothstep(0.0,.20,avatar.reload_clock)*(1.0-smoothstep(length-.30,length,avatar.reload_clock))
+		# Bring the gun up into view so the hands can be seen working.
+		offset += (Vector3(-.03,.035,-.10) if weapon == "pistol" else Vector3(-.08,-.02,-.27) if weapon == "rocket" else Vector3(-.06,.075,-.17))*up
+		offset += Basis.from_euler(handling.turn)*(handling.move as Vector3)
+		twist += handling.turn
+	if avatar.draw > 0:
+		var low: float = avatar.draw*avatar.draw
+		offset += Vector3(.02,-.30,.06)*low
+		twist += Vector3(-.75,.25,.35)*low
+	if avatar.action_time > 0 and avatar.action != "frag":
+		var u: float = 1.0-avatar.action_time/.42
+		if weapon == "sword":
+			twist += Moves.track([[0.0,Vector3(.45,-.60,-.55)],[.30,Vector3(-.15,.85,.75)],[.50,Vector3(-.18,.95,.80)],[1.0,Vector3.ZERO]],u)
+			offset += Moves.track([[0.0,Vector3(.05,.10,.02)],[.30,Vector3(-.16,.02,-.16)],[.50,Vector3(-.20,-.02,-.10)],[1.0,Vector3.ZERO]],u)
+		else:
+			twist += Moves.track([[0.0,Vector3(.05,.10,.05)],[.26,Vector3(.30,.95,.40)],[.44,Vector3(.26,.85,.36)],[1.0,Vector3.ZERO]],u)
+			offset += Moves.track([[0.0,Vector3(.02,0,.03)],[.26,Vector3(-.12,.03,-.20)],[.44,Vector3(-.11,.02,-.16)],[1.0,Vector3.ZERO]],u)
+	# Weight: the gun trails the view, leans with changes of direction and dips on landing.
+	var loose := .22 if aiming else 1.0
+	twist += Vector3(avatar.sway[0])*loose*.9
+	twist.z -= avatar.lean[0].x*.05*loose
+	offset += Vector3(-avatar.lean[0].x*.010,avatar.bounce[0]*.16,avatar.lean[0].z*.014)*loose
+	offset.y += sin(avatar.breath)*.0014*loose
 	if support_hand:
-		support_hand.visible = weapon not in ["pistol","sword"] or avatar.throw_weight > 0
-		var reach := sin(PI*pow(1.0-avatar.throw_weight,.65)) if avatar.throw_weight > 0 else 0.0
-		support_hand.position = Vector3(.028,-.11,.19)*avatar.reload_weight
-		support_hand.position += Vector3(-.065,.12,.23)*avatar.throw_weight + Vector3(-.04,.075,-.13)*reach
-		support_hand.rotation.x = -.38*avatar.reload_weight + .24*reach
+		support_hand.visible = weapon not in ["pistol","sword"] or avatar.throw_weight > 0 or not handling.is_empty()
+		support_hand.position = Vector3.ZERO
+		support_hand.rotation = Vector3.ZERO
+		if avatar.throw_weight > 0:
+			# From beside the helmet, over the top, down across the view and back up to the gun.
+			var u: float = 1.0-avatar.throw_weight
+			support_hand.position = Moves.track([[0.0,Vector3(-.20,.20,.28)],[.07,Vector3(-.18,.27,.26)],[.26,Vector3(-.02,.12,-.06)],[.44,Vector3(.02,-.12,-.05)],[.62,Vector3(-.08,-.26,.02)],[1.0,Vector3.ZERO]],u)
+			support_hand.rotation = Moves.track([[0.0,Vector3(.85,0,.1)],[.26,Vector3(.10,.10,0)],[.44,Vector3(-.12,.15,-.1)],[.62,Vector3(0,0,0)],[1.0,Vector3.ZERO]],u)
+		if not handling.is_empty():
+			var rest: Vector3 = Moves.SUPPORT.get(weapon,Moves.SUPPORT.br)
+			var away: Vector3 = handling.hand-rest
+			# Off the foregrip, the hand goes to the real spot on the gun.
+			var free := 1.0 if weapon == "pistol" else smoothstep(0.0,.10,away.length())
+			if weapon in ["rocket","crystal"]:
+				# The tubes load from behind, next to the camera: come up from below with the forearm hanging.
+				# The crystal feeds from on top, which would otherwise lift the elbow into view.
+				if weapon == "rocket": away.z = minf(away.z,Moves.FEED.rocket.z+Moves.HOLD.z-rest.z+.05)
+				var hang := (.95 if weapon == "rocket" else .60)*free
+				support_hand.rotation = Vector3(hang,0,0)
+				support_hand.position = VIEW_SUPPORT-Basis(Vector3.RIGHT,hang)*VIEW_SUPPORT
+			support_hand.position += away+(rest-VIEW_SUPPORT)*free
+		if avatar.draw > 0: support_hand.position += Vector3(-.08,-.10,.12)*avatar.draw*avatar.draw
 		support_pose = support_hand.position
 	if not aiming:
-		offset.x += cos(avatar.phase)*.00085*moving
-		offset.y += sin(avatar.phase*2)*.0007*moving
+		offset.x += cos(avatar.phase)*.0013*moving
+		offset.y += sin(avatar.phase*2)*.0010*moving
+		twist.z += sin(avatar.phase)*.0022*moving
 		# Keep the weapon framed near the lower corner across player FOVs.
 		offset.x *= tan(deg_to_rad(base)*.5)
 		offset.y *= tan(deg_to_rad(base)*.5)
-	view_mount.position = view_mount.position.lerp(offset,minf(1,delta*18)) if view_mount.position != Vector3.ZERO else offset
-	view_mount.rotation.x = -.40*avatar.reload_weight + .20*avatar.strike_weight
-	view_mount.rotation.y = (0.0 if aiming else .075) - .50*avatar.strike_weight
-	view_mount.rotation.z = -.25*avatar.reload_weight + .28*avatar.strike_weight
+	var quick := 1.0-exp(-delta*26.0)
+	view_mount.position = view_mount.position.lerp(offset,quick) if view_mount.position != Vector3.ZERO else offset
+	view_mount.rotation = view_mount.rotation.lerp(twist,quick)
 
 func eye() -> Vector3:
 	return camera.global_position

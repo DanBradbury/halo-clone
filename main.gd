@@ -10,11 +10,13 @@ const Menu = preload("res://menu.gd")
 const Discovery = preload("res://discovery.gd")
 const BotBrain = preload("res://bots.gd")
 const UI = preload("res://look/ui.gd")
+const Backdrop = preload("res://look/backdrop.gd")
 const GunFx = preload("res://player/gun_fx.gd")
 const PORT := 27660
 var menu = Menu.new()
 var discovery = Discovery.new()
 var arena
+var backdrop: Node3D
 var objectives: Objectives
 var objective_label := Label.new()
 var oddball_hud := OddballHUD.new()
@@ -90,8 +92,22 @@ func _ready() -> void:
 		_host("Test lobby",4,level,rules,3 if "--bots" in args else 0,skill)
 	elif "--loopback" in args:
 		_join("127.0.0.1", PORT)
+	if not connected: _show_backdrop()
+
+## The live scene behind the menu exists only while there is no match to show instead.
+func _show_backdrop() -> void:
+	if backdrop or DisplayServer.get_name() == "headless": return
+	backdrop = Backdrop.new()
+	add_child(backdrop)
+
+func _hide_backdrop() -> void:
+	if not backdrop: return
+	remove_child(backdrop)
+	backdrop.queue_free()
+	backdrop = null
 
 func _world() -> void:
+	_hide_backdrop()
 	arena = Temple.new() if map_name == Matches.TEMPLE else Arena.new()
 	arena.name = "Arena"
 	add_child(arena)
@@ -231,6 +247,7 @@ func _spawn(id: int, team: int, start: Transform3D) -> void:
 	p.team = team
 	p.transform = start
 	actors.add_child(p)
+	if p.hud: p.hud.game = self
 	if multiplayer.is_server():
 		if id < 0:
 			var brain := BotBrain.new()
@@ -308,6 +325,7 @@ func _show_kill(killer: int, victim: int, cause: String) -> void:
 	var local = actors.get_node_or_null(str(multiplayer.get_unique_id()))
 	if not local or not local.hud:
 		return
+	local.hud.note_kill(multiplayer.get_unique_id(), killer, victim, _player_name(killer), _player_name(victim), cause)
 	local.hud.add_kill(_player_name(killer), _player_name(victim), cause,
 			teams.get(killer,-1), teams.get(victim,-1))
 
@@ -508,4 +526,5 @@ func _leave() -> void:
 	slot = 0
 	next_bot_id = -1
 	board.hide()
+	_show_backdrop()
 	menu.show_home()

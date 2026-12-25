@@ -4,7 +4,11 @@ A Godot 4.5 multiplayer arena FPS with two maps. The Arena hosts 2, 4, 8, or 10 
 
 ## Run from source
 
-Clone this repository and open `project.godot` in the Godot 4.5 standard editor on Windows, Linux, or macOS. Wait for the initial asset import, then press **F5**. The project uses the compatibility renderer and ENet networking.
+Clone this repository and open `project.godot` in the Godot 4.5 standard editor on Windows, Linux, or macOS. Wait for the initial asset import, then press **F5**. The project uses the Forward+ renderer (falling back to OpenGL where Vulkan, Direct3D 12 or Metal is unavailable) and ENet networking.
+
+**Settings → Video** has four quality presets, plus display mode, frame rate limit, vertical sync, a frame rate counter and render scale. *Competitive* gives the highest frame rate and the cleanest image; map geometry, armour colours and distance fog are the same in every preset.
+
+The surface detail textures in `look/` are generated. To change them, edit and run `python tools/surface_maps.py` (needs NumPy and Pillow).
 
 If the Godot executable is on your PATH as `godot`, you can also run it from a terminal.
 

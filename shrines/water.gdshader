@@ -1,14 +1,17 @@
+// Shallow channels set into the temple floor.
 shader_type spatial;
+uniform sampler2D detail_normal : repeat_enable, filter_linear_mipmap_anisotropic;
 varying vec2 location;
 void vertex() {
 	location = (MODEL_MATRIX * vec4(VERTEX,1.)).xz;
 }
 void fragment() {
-	float ripple = sin(location.x*9.0 + location.y*6.0 + TIME*2.1 + sin(location.y*4.0)) *
-		sin(location.x*4.7 - location.y*8.9 + TIME*1.45);
-	float crest = smoothstep(.68,.98,ripple);
-	ALBEDO = mix(vec3(.018,.042,.036),vec3(.07,.13,.10),crest);
-	ROUGHNESS = .12;
-	METALLIC = .2;
+	vec3 a = texture(detail_normal, location * .21 + TIME * vec2(.021, .013)).xyz * 2. - 1.;
+	vec3 b = texture(detail_normal, location * .47 - TIME * vec2(.017, .029)).xyz * 2. - 1.;
+	vec2 slope = (a.xy + b.xy) * .30;
+	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(vec3(slope.x, 1., slope.y)), 0.)).xyz);
+	float crest = smoothstep(.35, .75, length(slope));
+	ALBEDO = mix(vec3(.010,.045,.050),vec3(.10,.24,.24),crest);
+	ROUGHNESS = .06;
 	SPECULAR = .7;
 }

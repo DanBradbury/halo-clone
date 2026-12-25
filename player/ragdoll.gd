@@ -1,6 +1,7 @@
 extends Node3D
 
 const Soldier = preload("res://player/soldier.gd")
+const FOLD_SIGN := -1.0
 
 var segments: Array[Node3D] = []
 var targets: Array = []
@@ -14,16 +15,16 @@ func build(soldier: Soldier, speed: Vector3, fall: Vector3, poses: Array = []) -
 	simulating = poses.is_empty()
 	# Origins of the mesh nodes are joint pivots. Body origins are centers of mass.
 	_segment(soldier.hips,Vector3(0,.025,0),Vector3(.33,.19,.24),12,-1)
-	_segment(soldier.spine,Vector3(0,.24,.01),Vector3(.39,.48,.255),22,0)
-	_segment(soldier.head,Vector3(0,.185,0),Vector3(.27,.33,.27),5,1)
+	_segment(soldier.spine,Vector3(0,.24,.01),Vector3(.39,.48,.255),22,0,Vector2(.55,.40))
+	_segment(soldier.head,Vector3(0,.185,0),Vector3(.27,.33,.27),5,1,Vector2(.60,.55))
 	for chain: Array in soldier.legs:
-		var thigh := _segment(chain[0],Vector3.DOWN*.215,Vector3(.172,.44,.172),7,0)
-		var shin := _segment(chain[1],Vector3.DOWN*.195,Vector3(.145,.40,.145),4,thigh,true)
-		_segment(chain[2],Vector3(0,-.026,-.052),Vector3(.152,.115,.25),1.5,shin)
+		var thigh := _segment(chain[0],Vector3.DOWN*.215,Vector3(.172,.44,.172),7,0,Vector2(1.05,.35))
+		var shin := _segment(chain[1],Vector3.DOWN*.195,Vector3(.145,.40,.145),4,thigh,Vector2.ZERO,-1.0)
+		_segment(chain[2],Vector3(0,-.026,-.052),Vector3(.152,.115,.25),1.5,shin,Vector2(.55,.25))
 	for chain: Array in soldier.arms:
-		var upper := _segment(chain[0],Vector3.DOWN*.14,Vector3(.145,.30,.145),3,1)
-		var lower := _segment(chain[1],Vector3.DOWN*.12,Vector3(.115,.25,.115),2,upper,true)
-		_segment(chain[2],Vector3(0,-.021,-.019),Vector3(.089,.101,.099),.8,lower)
+		var upper := _segment(chain[0],Vector3.DOWN*.14,Vector3(.145,.30,.145),3,1,Vector2(1.35,.60))
+		var lower := _segment(chain[1],Vector3.DOWN*.12,Vector3(.115,.25,.115),2,upper,Vector2.ZERO,1.0)
+		_segment(chain[2],Vector3(0,-.021,-.019),Vector3(.089,.101,.099),.8,lower,Vector2(.70,.40))
 	if simulating:
 		var spin := Vector3.UP.cross(fall)*1.7
 		for i in segments.size():
@@ -36,7 +37,7 @@ func build(soldier: Soldier, speed: Vector3, fall: Vector3, poses: Array = []) -
 			segments[i].transform = poses[i]
 		targets = poses
 
-func _segment(joint: Node3D, center: Vector3, size: Vector3, mass: float, parent_index: int, hinge := false) -> int:
+func _segment(joint: Node3D, center: Vector3, size: Vector3, mass: float, parent_index: int, give := Vector2.ONE, hinge := 0.0) -> int:
 	var part: Node3D
 	if simulating:
 		var body := RigidBody3D.new()
@@ -61,30 +62,38 @@ func _segment(joint: Node3D, center: Vector3, size: Vector3, mass: float, parent
 		part = Node3D.new()
 	part.transform = joint.global_transform.translated_local(center)
 	add_child(part)
-	for original in joint.get_children():
-		if original is MeshInstance3D:
-			var armor := MeshInstance3D.new()
-			armor.mesh = original.mesh
-			armor.material_override = original.material_override
-			armor.transform = original.transform
-			armor.position -= center
-			part.add_child(armor)
+	# Plates carried on a joint's helper nodes fall as part of the same segment.
+	for source: Node3D in [joint]+joint.get_meta("with",[]):
+		var offset := joint.global_transform.affine_inverse()*source.global_transform
+		for original in source.get_children():
+			if original is MeshInstance3D:
+				var armor := MeshInstance3D.new()
+				armor.mesh = original.mesh
+				armor.material_override = original.material_override
+				armor.transform = Transform3D(Basis.IDENTITY,-center)*offset*original.transform
+				part.add_child(armor)
 	var index := segments.size()
 	segments.append(part)
 	if simulating and parent_index >= 0:
 		var constraint: Joint3D
-		if hinge:
+		if hinge != 0.0:
+			# Knees and elbows fold one way only. The limits count from the bend they died with.
+			var bent := joint.global_basis.y.angle_to(segments[parent_index].global_basis.y)
 			var elbow_or_knee := HingeJoint3D.new()
 			elbow_or_knee.set_flag(HingeJoint3D.FLAG_USE_LIMIT,true)
-			elbow_or_knee.set_param(HingeJoint3D.PARAM_LIMIT_LOWER,-1.25)
-			elbow_or_knee.set_param(HingeJoint3D.PARAM_LIMIT_UPPER,1.25)
+			var folded := 2.35-bent
+			var straight := .04-bent
+			elbow_or_knee.set_param(HingeJoint3D.PARAM_LIMIT_LOWER,minf(straight*FOLD_SIGN*hinge,folded*FOLD_SIGN*hinge))
+			elbow_or_knee.set_param(HingeJoint3D.PARAM_LIMIT_UPPER,maxf(straight*FOLD_SIGN*hinge,folded*FOLD_SIGN*hinge))
 			constraint = elbow_or_knee
 			constraint.transform = joint.global_transform * Transform3D(Basis(Vector3.UP,PI*.5),Vector3.ZERO)
 		else:
-			var socket := PinJoint3D.new()
-			socket.set_param(PinJoint3D.PARAM_BIAS,.19)
+			# Everything else swings inside a cone around the pose it died in, x: swing, y: twist.
+			var socket := ConeTwistJoint3D.new()
+			socket.set_param(ConeTwistJoint3D.PARAM_SWING_SPAN,give.x)
+			socket.set_param(ConeTwistJoint3D.PARAM_TWIST_SPAN,give.y)
 			constraint = socket
-			constraint.position = joint.global_position
+			constraint.transform = joint.global_transform * Transform3D(Basis(Vector3.BACK,PI*.5),Vector3.ZERO)
 		add_child(constraint)
 		constraint.node_a = constraint.get_path_to(segments[parent_index])
 		constraint.node_b = constraint.get_path_to(part)

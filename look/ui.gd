@@ -4,11 +4,11 @@ extends RefCounted
 
 const ICE := Color("#9be6ff")
 const GLOW := Color("#d8f8ff")
-const FILL := Color(.16, .42, .58, .30)
-const FILL_DARK := Color(.03, .08, .11, .62)
+const FILL := Color(.04, .13, .19, .60)
+const FILL_DARK := Color(.02, .06, .09, .70)
 const EDGE := Color(.62, .9, 1.0, .85)
-const DIM := Color("#5d8597")
-const EMPTY := Color(.35, .55, .65, .22)
+const DIM := Color("#86aebf")
+const EMPTY := Color(.45, .65, .75, .24)
 const ALERT := Color("#ff6a4a")
 const HEALTH := Color("#ffb35c")
 const RED_TEAM := Color("#ff9f86")
@@ -57,6 +57,16 @@ static func text(canvas: CanvasItem, pos: Vector2, value: String, size: int, col
 
 static func text_width(value: String, size: int, bold := false) -> float:
 	return font(bold).get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+
+## Bold capitals with extra room between letters. Returns the width drawn.
+static func spaced(canvas: CanvasItem, at: Vector2, value: String, size: int, color: Color, gap: float, centered := false) -> float:
+	var width := -gap
+	for letter in value: width += text_width(letter, size, true) + gap
+	var x := at.x - (width * .5 if centered else 0.0)
+	for letter in value:
+		text(canvas, Vector2(x, at.y), letter, size, color, HORIZONTAL_ALIGNMENT_LEFT, -1, true)
+		x += text_width(letter, size, true) + gap
+	return width
 
 ## A slanted bar segment, like a parallelogram cell in a meter.
 static func cell(canvas: CanvasItem, rect: Rect2, slant: float, color: Color) -> void:

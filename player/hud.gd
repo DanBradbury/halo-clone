@@ -13,6 +13,22 @@ var kill_feed: Array[Dictionary] = []
 var feed_top := 70.0
 ## The scoreboard takes over the screen while it is open.
 var board_open := false
+var game
+var medals := Medals.new()
+var medal_queue: Array[Dictionary] = []
+var victim_name := ""
+var victim_time := 0.0
+var killer_name := ""
+var killer_cause := ""
+var dead_for := 0.0
+# The part of the shield bar that was just lost lingers for a moment before it drains.
+var shield_ghost := 80.0
+var shield_seen := 80.0
+var charging := 0.0
+var vignette: ColorRect
+const Medals = preload("res://player/medals.gd")
+const MEDAL_SECONDS := 2.6
+const RESPAWN_SECONDS := 2.5
 const HitFeedback = preload("res://player/hit_feedback.gd")
 const DAMAGE_LIFETIME_MS := 850
 const FEED_LIMIT := 5
@@ -25,7 +41,7 @@ const FEED_ICON_CAUSES := ["br","pistol","shotgun","sniper","rocket","sword","fr
 const UI = preload("res://look/ui.gd")
 const MINT := UI.ICE
 const WHITE := Color("#effaff")
-const DIM := Color("#7fa3b3")
+const DIM := Color("#a9c8d4")
 const PANEL := UI.FILL_DARK
 const NAMES := {"br":"BATTLE RIFLE","pistol":"SIDEARM","shotgun":"SHOTGUN","sniper":"SNIPER RIFLE","rocket":"ROCKET LAUNCHER","sword":"SUPER SWORD","smg":"AUTO SIDEARM","repeater":"ENERGY REPEATER","crystal":"CRYSTAL SEEKER","turret":"SHRINE TURRET","gate":"PHASE GATE","camo":"CAMOUFLAGE","frags":"FRAG GRENADES"}
 
@@ -39,13 +55,62 @@ func add_kill(killer: String, victim: String, cause: String, killer_team: int, v
 		kill_feed.pop_back()
 	queue_redraw()
 
+## Every kill the server announces passes through here once.
+func note_kill(me: int, killer: int, victim: int, killer_label: String, victim_label: String, cause: String) -> void:
+	for medal: Array in medals.record(me,killer,victim,cause,Time.get_ticks_msec()):
+		medal_queue.append({"title": medal[0], "cause": medal[1], "badge": medal[2], "tint": medal[3], "age": 0.0})
+	while medal_queue.size() > 5: medal_queue.pop_front()
+	if victim == me:
+		killer_name = "" if killer == me else killer_label
+		killer_cause = cause
+	elif killer == me:
+		victim_name = victim_label
+		victim_time = 1.8
+
 func clear_kills() -> void:
 	kill_feed.clear()
+	medal_queue.clear()
+	medals.reset_round()
+	victim_time = 0.0
 	queue_redraw()
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	vignette = ColorRect.new()
+	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vignette.show_behind_parent = true
+	var edges := ShaderMaterial.new()
+	edges.shader = preload("res://look/vignette.gdshader")
+	vignette.material = edges
+	add_child(vignette)
+	vignette.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+func _tick_state(delta: float) -> void:
+	for medal in medal_queue: medal.age += delta
+	medal_queue = medal_queue.filter(func(medal): return medal.age < MEDAL_SECONDS)
+	victim_time = maxf(victim_time-delta,0)
+	dead_for = 0.0 if actor.alive else dead_for+delta
+	var rising: bool = actor.shield > shield_seen+.01 and actor.alive
+	charging = 1.0 if rising else move_toward(charging,0.0,delta*3.0)
+	shield_seen = actor.shield
+	shield_ghost = maxf(actor.shield,move_toward(shield_ghost,actor.shield,delta*70.0))
+	# Shield state is felt at the edges of the screen; the centre stays clear.
+	var level := 0.0
+	var tint := Color(1,.13,.07)
+	if actor.alive:
+		if actor.shield <= 0.0: level = .30+.10*sin(Time.get_ticks_msec()*.009)+(1.0-clampf(actor.health/40.0,0,1))*.22
+		elif charging > 0.0:
+			tint = Color(.30,.80,1.0)
+			level = .24*charging
+		if damage_time > 0:
+			var hurt := damage_time/.45*(.42 if actor.shield > 0 else .75)
+			if hurt > level:
+				level = hurt
+				tint = Color(1,.13,.07) if actor.shield <= 0 else Color(1,.50,.20)
+	var edges: ShaderMaterial = vignette.material
+	edges.set_shader_parameter("tint",tint)
+	edges.set_shader_parameter("level",level)
 
 func _process(delta: float) -> void:
 	var now := Time.get_ticks_msec()
@@ -57,6 +122,7 @@ func _process(delta: float) -> void:
 	hit_time = maxf(hit_time-delta,0)
 	damage_time = maxf(damage_time-delta,0)
 	toast_time = maxf(toast_time-delta,0)
+	if actor: _tick_state(delta)
 	visible = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not board_open
 	queue_redraw()
 
@@ -202,8 +268,10 @@ func draw_vitals(bottom: float) -> void:
 		var filled: float = clampf(actor.shield/80.0*cells - i,0.0,1.0)
 		var r := Rect2(x0+i*span/cells,bottom-38,span/cells-3,15)
 		UI.cell(self,r,4,UI.EMPTY)
+		var lost: float = clampf(shield_ghost/80.0*cells - i,0.0,1.0)
+		if lost > filled: UI.cell(self,Rect2(r.position,Vector2(r.size.x*lost,r.size.y)),4,Color(1,.62,.36,.85))
 		if filled > 0:
-			UI.cell(self,Rect2(r.position,Vector2(r.size.x*filled,r.size.y)),4,Color(UI.GLOW,.92))
+			UI.cell(self,Rect2(r.position,Vector2(r.size.x*filled,r.size.y)),4,Color(UI.GLOW.lerp(UI.ICE,charging*.8),.95))
 	# Health is a thin, warm underline that only matters once the shield is gone.
 	var hp: float = clampf(actor.health/40.0,0,1)
 	draw_rect(Rect2(x0,bottom-17,span-3,4),UI.EMPTY)
@@ -238,7 +306,7 @@ func draw_weapon(bounds: Vector2) -> void:
 	for other: String in actor.inventory:
 		if other != actor.weapon and not on_turret:
 			icon(other,Rect2(rect.position.x-62,rect.position.y+12,52,21),Color(UI.ICE,.55))
-	words(Vector2(rect.position.x,rect.end.y+44),NAMES.get(weapon,""),12,Color(DIM,.9),HORIZONTAL_ALIGNMENT_RIGHT,236)
+	words(Vector2(rect.position.x,rect.end.y+44),NAMES.get(weapon,""),13,Color(WHITE,.95),HORIZONTAL_ALIGNMENT_RIGHT,236)
 	if energy:
 		return
 	# Magazine pips: one per round, wrapping onto a second row for large magazines.
@@ -255,6 +323,7 @@ func draw_weapon(bounds: Vector2) -> void:
 		var p := Vector2(right - row_width + col*(pip.x+gap), rect.end.y+6+row*(pip.y+3))
 		var lit := i < mag
 		var tint := Color(UI.GLOW,.9) if lit else UI.EMPTY
+		draw_rect(Rect2(p-Vector2.ONE,pip+Vector2(2,2)),Color(0,.03,.05,.45))
 		draw_rect(Rect2(p+Vector2(0,pip.x*.5),Vector2(pip.x,pip.y-pip.x*.5)),tint)
 		draw_circle(p+Vector2(pip.x*.5,pip.x*.5),pip.x*.5,tint,true,-1,true)
 	if mag == 0 and actor.reload_left <= 0:
@@ -265,6 +334,82 @@ func prompt(center: Vector2, offset_y: float, value: String, tint: Color) -> voi
 	UI.panel(self,Rect2(center.x-width*.5,center.y+offset_y-17,width,24),Vector4(6,6,6,6),1.0,UI.FILL_DARK,Color(UI.EDGE,.45))
 	words(Vector2(center.x-width*.5,center.y+offset_y),value,14,tint,HORIZONTAL_ALIGNMENT_CENTER,width,true)
 
+## Score at a glance, bottom right. Oddball and Capture the Flag carry their own readouts.
+func draw_standing(bounds: Vector2, bottom: float) -> void:
+	if game == null or game.mode not in ["Death Match","Team Death Match","Slayer"]: return
+	var rows: Array = []
+	var goal := 50.0 if game.mode == "Team Death Match" else 25.0
+	var me: int = actor.peer_id
+	if game.mode == "Team Death Match":
+		var mine: int = maxi(actor.team,0)
+		for team: int in [mine,1-mine]:
+			rows.append([["RED","BLUE"][team],int(game.team_scores[team]),[UI.RED_TEAM,UI.BLUE_TEAM][team],team == mine])
+	else:
+		var rival := 0
+		var best := -1000
+		for id: int in game.scores:
+			if id != me and game.scores[id] > best:
+				best = game.scores[id]
+				rival = id
+		rows.append(["YOU",int(game.scores.get(me,0)),UI.GLOW,true])
+		if rival != 0: rows.append([String(game._player_name(rival)).to_upper(),best,Color("#ffc9a8"),false])
+		rows.sort_custom(func(a,b): return a[1] > b[1])
+	var width := 190.0
+	var left := bounds.x-27-width
+	var top := bottom-rows.size()*25.0
+	for row: Array in rows:
+		var rect := Rect2(left,top,width,22)
+		UI.panel(self,rect,Vector4(6,0,6,0),1.0,UI.FILL_DARK if not row[3] else UI.FILL,Color(row[2],.75 if row[3] else .28))
+		var fill: float = clampf(row[1]/goal,0,1)*(width-12)
+		if fill > 0: draw_rect(Rect2(left+6,top+17,fill,2.5),Color(row[2],.95))
+		words(Vector2(left+11,top+15),row[0],13,row[2],HORIZONTAL_ALIGNMENT_LEFT,width-60,true)
+		words(Vector2(left,top+16),str(row[1]),17,UI.GLOW,HORIZONTAL_ALIGNMENT_RIGHT,width-10,true)
+		top += 25.0
+
+func draw_medals(center: Vector2) -> void:
+	# Below the reticle and out of the fight: newest nearest the middle, each landing with a small punch.
+	var y := center.y+142.0
+	if victim_time > 0:
+		var fade := minf(1.0,victim_time*3.0)
+		var caption := "ELIMINATED  "
+		var wide := UI.text_width(caption,14)+UI.text_width(victim_name,15,true)
+		words(Vector2(center.x-wide*.5,center.y+112),caption,14,Color(UI.GLOW,.8*fade))
+		words(Vector2(center.x-wide*.5+UI.text_width(caption,14),center.y+112),victim_name,15,Color(UI.ALERT,fade),HORIZONTAL_ALIGNMENT_LEFT,-1,true)
+	for i in range(medal_queue.size()-1,-1,-1):
+		var medal := medal_queue[i]
+		var fade: float = smoothstep(0.0,.08,medal.age)*(1.0-smoothstep(MEDAL_SECONDS-.5,MEDAL_SECONDS,medal.age))
+		var punch: float = 1.0+.55*exp(-medal.age*16.0)
+		var tint: Color = medal.tint
+		var title: String = medal.title
+		var title_width := UI.text_width(title,18,true)+title.length()*1.5
+		var x := center.x-(title_width+42)*.5
+		var hub := Vector2(x+15,y)
+		var badge := PackedVector2Array()
+		var core := PackedVector2Array()
+		for corner in 6:
+			var ray := Vector2.from_angle(TAU*corner/6.0+PI/6.0)
+			badge.append(hub+ray*16.0*punch)
+			core.append(hub+ray*13.0*punch)
+		draw_colored_polygon(badge,Color(tint,.95*fade))
+		draw_colored_polygon(core,Color(.03,.08,.11,.95*fade))
+		if medal.cause.is_empty():
+			words(hub+Vector2(-15,6),medal.badge,15,Color(tint,fade),HORIZONTAL_ALIGNMENT_CENTER,30,true)
+		else:
+			icon(medal.cause,Rect2(hub-Vector2(11,5),Vector2(22,10)),Color(tint,fade))
+		UI.spaced(self,Vector2(x+42,y+6),title,18,Color(tint,fade),1.5)
+		y += 37.0
+
+func draw_death(center: Vector2) -> void:
+	var width := 300.0
+	var top := center.y+70.0
+	UI.panel(self,Rect2(center.x-width*.5,top,width,64),Vector4(12,12,12,12),1.0,UI.FILL_DARK,Color(UI.ALERT,.55))
+	UI.spaced(self,Vector2(center.x,top+22),"ELIMINATED BY" if not killer_name.is_empty() else "ELIMINATED",12,Color(UI.GLOW,.75),3,true)
+	if not killer_name.is_empty():
+		var label := "%s   %s" % [killer_name,NAMES.get(killer_cause,killer_cause.replace("_"," ").to_upper())]
+		words(Vector2(center.x-width*.5,top+43),label,17,UI.ALERT,HORIZONTAL_ALIGNMENT_CENTER,width,true)
+	draw_rect(Rect2(center.x-width*.5+16,top+52,width-32,3),UI.EMPTY)
+	draw_rect(Rect2(center.x-width*.5+16,top+52,(width-32)*clampf(dead_for/RESPAWN_SECONDS,0,1),3),UI.GLOW)
+
 func _draw() -> void:
 	if actor == null:
 		return
@@ -273,12 +418,14 @@ func _draw() -> void:
 	var bounds := size/scale_factor
 	var center := bounds*.5
 	var bottom := bounds.y-30
-	if damage_time > 0:
-		draw_rect(Rect2(Vector2.ZERO,bounds),Color(1,.16,.12,damage_time*.24))
 	draw_damage_bearings(bounds)
 	draw_kill_feed(bounds)
+	draw_standing(bounds,bottom)
+	draw_medals(center)
+	if ProjectSettings.get_setting("arena/show_fps",false):
+		words(Vector2(bounds.x-127,bottom-62),"%d FPS" % Engine.get_frames_per_second(),13,Color(UI.GLOW,.8),HORIZONTAL_ALIGNMENT_RIGHT,100)
 	if not actor.alive:
-		prompt(center,0,"RESPAWNING",UI.GLOW)
+		draw_death(center)
 		return
 	# While recoil throws the view, the reticle stays on the point a shot would actually hit.
 	draw_reticle(center+actor.feel.aim_offset()*center.x,bounds)

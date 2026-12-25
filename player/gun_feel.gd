@@ -5,6 +5,7 @@ extends Node
 ## so recoil never moves a shot, and the HUD draws the reticle at the real aim point while the view kicks.
 
 const GunFx = preload("res://player/gun_fx.gd")
+const Moves = preload("res://player/moves.gd")
 
 # back / lift: metres the gun jumps. pitch / roll / yaw: radians it twists. settle: seconds to come back down.
 # view: camera pitch, tilt: camera roll, fov: degrees the view widens, bloom: reticle spread.
@@ -74,7 +75,7 @@ func adopt(model: Node3D) -> void:
 	parts = {}
 	since = 10.0
 	ejected = true
-	for id: String in ["Slide", "Bolt", "Pump", "Eject", "Spikes"]:
+	for id: String in ["Slide", "Bolt", "Pump", "Eject", "Spikes", "Mag"]:
 		var node := model.find_child(id, true, false) as Node3D
 		if node: parts[id] = {"node": node, "rest": node.position}
 
@@ -158,6 +159,14 @@ func _work_parts() -> float:
 		# The off hand rides the pump. view_tick places the hand itself.
 		if is_instance_valid(actor.support_hand):
 			actor.support_hand.position = actor.support_pose + Vector3(0, 0, PUMP_TRAVEL * work)
+	var clock_in: float = actor.avatar.reload_clock
+	if clock_in > 0:
+		var handling := Moves.handling(weapon, clock_in)
+		Moves.feed(parts, handling, true)
+		if parts.has("Bolt"): parts.Bolt.node.position = parts.Bolt.rest + Vector3(0, 0, (.085 if weapon == "sniper" else .055) * handling.bolt)
+		# A slide that locked open on the last round stays back until it is released.
+		if parts.has("Slide"): parts.Slide.node.position = parts.Slide.rest + Vector3(0, 0, .062 * (handling.bolt if clock_in > .95 else 1.0))
+	else: Moves.feed(parts, {}, false)
 	if parts.has("Spikes"):
 		# Crystals are spent from the rear of the rack as the magazine empties.
 		var spikes: Array = parts.Spikes.node.get_children()

@@ -1,8 +1,6 @@
 extends "res://arena.gd"
 
-const Models = preload("res://player/models.gd")
-const STONE_SHADER = preload("res://shrines/stone.gdshader")
-const TINTS := [Color("#d0603f"),Color("#83a05e"),Color("#56afd2"),Color("#d9af52")]
+const TINTS := [Color("#ff5b2e"),Color("#7fd04a"),Color("#38b4ff"),Color("#ffc244")]
 const SHRINES := ["EMBER","ROOT","TIDE","DAWN"]
 var spawns: Array[Transform3D] = []
 var gates: Array[Vector3] = []
@@ -30,19 +28,20 @@ func _ready() -> void:
 	_static_body.name = "TempleStone"
 	add_child(_static_body)
 	_materials = {
-		"stone": Look.surface(Look.STONE, 1, {"alt": Look.STONE_ALT}),
-		"basalt": Look.surface(Look.SLATE, 1, {"alt": Look.SLATE_ALT, "moss_amount": .55}),
-		"bronze": Look.surface(Look.BRONZE, 2, {"metal": .55, "rough": .56, "moss_amount": .25, "bevel": .02, "carve": .55}),
-		"gold": Look.surface(Look.BRASS, 2, {"metal": .65, "rough": .46, "moss_amount": .08, "bevel": .015, "carve": .5}),
-		"moss": Look.surface(Look.MOSS, 0, {"moss": Color("#2c3a20"), "moss_amount": .9, "bevel": .01}),
-		"gate": Look.glow(Look.ENERGY, 2.2),
+		"stone": Look.surface(Look.STONE, 1, {"alt": Look.STONE_ALT, "wetness": .85, "rough": .74}),
+		"basalt": Look.surface(Look.SLATE, 1, {"alt": Look.SLATE_ALT, "moss_amount": .35, "wetness": .5, "rough": .62}),
+		"bronze": Look.surface(Look.BRONZE, 2, {"metal": .85, "rough": .42, "moss_amount": .18, "bevel": .015, "carve": .7}),
+		"gold": Look.surface(Look.BRASS, 2, {"metal": .95, "rough": .30, "moss_amount": .05, "bevel": .012, "carve": .6}),
+		"moss": Look.surface(Look.MOSS, 0, {"moss": Color("#4a6a2c"), "moss_amount": .9, "bevel": .03}),
+		"gate": Look.glow(Look.ENERGY, 3.0),
 	}
 	for i in 4:
-		_materials[SHRINES[i]] = Look.glow(TINTS[i], .5)
+		_materials[SHRINES[i]] = Look.glow(TINTS[i], .75)
 		# Painted stone in the shrine colour for large heraldic surfaces: colour without glare.
-		_materials[SHRINES[i]+"_paint"] = Look.surface(TINTS[i].darkened(.45).lerp(Look.SLATE,.2),0,{"moss_amount": .15,"stains": .6,"bevel": .02})
+		_materials[SHRINES[i]+"_paint"] = Look.surface(TINTS[i].darkened(.35).lerp(Look.SLATE,.2),4,{"moss_amount": .15,"stains": .6,"bevel": .02,"rough": .6})
 	var water := ShaderMaterial.new()
 	water.shader = preload("res://shrines/water.gdshader")
+	water.set_shader_parameter("detail_normal",Look.DETAIL_NORMAL)
 	_materials["water"] = water
 	for key: String in _materials:
 		_batches[key] = []
@@ -201,7 +200,7 @@ func _quadrant(q: int) -> void:
 		block(q,Vector3(29.22,6.9,z),Vector3(.16,4.85,.12),"bronze",false)
 	_glyph(q, Vector3(29.20,7.15,-22),ink)
 	_label(ink,turn(Vector3(29.11,5.36,-22),q),-PI/2+q*PI/2,.008,TINTS[q])
-	_light(turn(Vector3(28.95,6.4,-22),q),TINTS[q],5.5)
+	_light(turn(Vector3(27.6,6.6,-22),q),TINTS[q],9.0,4.2)
 	_turret(q)
 	var gate := turn(Vector3(29,0,0),q)
 	gates.append(gate)
@@ -218,7 +217,7 @@ func _quadrant(q: int) -> void:
 	threshold.transform = Transform3D(Basis(Vector3.UP,q*PI/2-PI/2),turn(Vector3(29.37,1.39,0),q))
 	threshold.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(threshold)
-	_light(gate+Vector3.UP*1.8,Color("#72dbcc"),3.5)
+	_light(gate-gate.normalized()*1.1+Vector3.UP*1.6,Color("#7ff0ff"),5.5,2.6)
 	# Offset buttresses screen the flags and split the circular ground lane.
 	block(q,Vector3(8.5,3.65,-12.6),Vector3(1.0,7.3,3.5),"stone")
 	block(q,Vector3(22.2,3.12,-15.80),Vector3(2.1,6.24,.64),"basalt")
@@ -260,7 +259,7 @@ func _quadrant(q: int) -> void:
 	standard.mesh = cloth
 	var weave := ShaderMaterial.new()
 	weave.shader = preload("res://shrines/standard.gdshader")
-	weave.set_shader_parameter("dye",TINTS[q].darkened(.3).lerp(Color("#3a3d33"),.25))
+	weave.set_shader_parameter("dye",TINTS[q].darkened(.25).lerp(Color("#3a3d33"),.15))
 	weave.set_shader_parameter("element",q)
 	standard.material_override = weave
 	standard.transform = Transform3D(Basis(Vector3.UP,q*PI/2-PI/2),turn(Vector3(7.88,5.19,-12.6),q))
@@ -387,23 +386,28 @@ func _vines(q: int) -> void:
 			y -= .42
 			z += .16*sin(i*.9+j)
 
-func _light(at: Vector3, tint: Color, reach: float) -> void:
+func _light(at: Vector3, tint: Color, reach: float, energy: float) -> void:
 	var lamp := OmniLight3D.new()
 	lamp.position = at
 	lamp.light_color = tint
-	lamp.light_energy = 1.8
+	lamp.light_energy = energy
+	lamp.omni_attenuation = 1.3
 	lamp.omni_range = reach
 	add_child(lamp)
 
 func _sky() -> void:
-	# The roof galleries keep the temple dim; light falls mostly through the central eye.
-	Look.world(self,Vector3(-64,-28,0),{"ambient": Color("#737f78"),"ambient_energy": .47,"key_energy": .74,
-		"fog": Color("#4e5954"),"fog_density": .014,"cover": .66})
+	# A storm is breaking: cold light falls through the central eye while each shrine burns in its own colour.
+	Look.world(self,Vector3(-58,-28,0),{"key": Color("#dbe8ff"),"key_energy": 1.7,"shafts": 1.8,
+		"ambient": Color("#8d9ca4"),"ambient_energy": 1.23,"fog": Color("#6f8490"),"fog_density": .0045,"air": .010,
+		"sky": {"cover": .92,"ring": .35,"ring_yaw": 2.4,"brightness": .62,
+			"zenith": Color("#25364a"),"horizon": Color("#8fa0a6"),"cloud_dark": Color("#3c4854"),"cloud_light": Color("#aebcc4"),"sun_tint": Color("#e8efff")}})
 
 func _finish_atmosphere() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	Look.motes(self,Vector3(0,5,0),Vector3(27,5,27),320)
+	Look.motes(self,Vector3(0,5,0),Vector3(27,5,27),200)
+	_light(Vector3(0,9.6,0),Look.ENERGY,14.0,2.4)
+	_probe(Vector3(0,6,0),Vector3(61,15,61))
 	# A few cyan sparks drift up from each gate.
 	for gate in gates:
 		Look.motes(self,gate+Vector3.UP*1.4-gate.normalized()*.4,Vector3(.5,1.2,.5),14,Color(.7,1,1,.9),.03,.35)
