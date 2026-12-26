@@ -10,6 +10,7 @@ const Kit = preload("res://temple_kit.gd")
 const Arena = preload("res://arena.gd")
 const Jungle = preload("res://overgrowth/overgrowth.gd")
 const Menu = preload("res://menu.gd")
+const Gamepad = preload("res://player/gamepad.gd")
 const Discovery = preload("res://discovery.gd")
 const BotBrain = preload("res://bots.gd")
 const UI = preload("res://look/ui.gd")
@@ -435,9 +436,9 @@ func _physics_process(_delta: float) -> void:
 				if not local.CAPACITY.has(kind): verb = "TAKE "+title
 				elif local.inventory.has(kind): verb = "TAKE %s AMMO" % title
 				else: verb = "SWAP %s FOR %s" % [local.hud.NAMES[local.weapon],title]
-			var bindings := InputMap.action_get_events("interact")
-			local.hud.weapon_hint = "%s   THROW FLAG" % bindings[0].as_text().trim_suffix(" (Physical)") if carrying and not bindings.is_empty() else ""
-			local.hud.interaction = ("%s   %s" % [bindings[0].as_text().trim_suffix(" (Physical)"),verb]) if not verb.is_empty() and not bindings.is_empty() else ""
+			var press := Gamepad.interact_hint()
+			local.hud.weapon_hint = "%s   THROW FLAG" % press if carrying and not press.is_empty() else ""
+			local.hud.interaction = ("%s   %s" % [press,verb]) if not verb.is_empty() and not press.is_empty() else ""
 	board.visible = active and (round_end > 0 or Input.is_action_pressed("scoreboard"))
 	oddball_hud.visible = active and objectives != null and not board.visible
 	markers.visible = oddball_hud.visible
@@ -447,7 +448,8 @@ func _physics_process(_delta: float) -> void:
 	if oddball_hud.visible: oddball_hud.update_status(self)
 	objective_label.visible = active and objectives != null and mode != "Oddball" and not board.visible
 	if objective_label.visible: objective_label.text = objectives.hud_text(self)
-	if active and Input.is_action_just_pressed("interact"):
+	var held := Gamepad.held_interact(_delta)
+	if active and (held or Input.is_action_just_pressed("interact")):
 		if multiplayer.is_server():
 			_take(1)
 		else:

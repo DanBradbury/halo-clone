@@ -39,6 +39,25 @@ Choose **Create match**, select the lobby size, select a map and mode, and start
 | Switch weapon / take nearby weapon | Q / E |
 | Scoreboard / settings | Tab / Esc |
 
+### Controller
+
+Plug one in and use it; menus and prompts follow whichever you touched last.
+
+| Action | Button |
+| --- | --- |
+| Move / look | Left stick / right stick |
+| Fire / zoom | Right trigger / left trigger |
+| Jump / crouch | A / click left stick |
+| Melee | B or right bumper |
+| Reload / pick up, take or throw a flag | X / hold X |
+| Switch weapon | Y |
+| Throw frag grenade | Left bumper |
+| Scoreboard / match menu | Back / Start |
+
+In menus, the D-pad or left stick moves, A selects, B goes back and the bumpers step through everything on the page. **Settings → Controller** has stick sensitivity, inverted look and the aim assist.
+
+The aim assist only works while a controller is in use. Near a visible enemy the look slows down, and while a stick is held the view follows part of their movement. It never bends a shot, turns the view by itself or reacts to cloaked enemies. Its strength and range are set at the top of `player/gamepad.gd`.
+
 Each life starts with a battle rifle, a pistol, and two frag grenades. Aim and press G to throw. Frags bounce off the arena before detonating. An exposed player with shield loses the shield and keeps their health. Against an unshielded player, damage falls off with distance. Solid cover blocks the blast. Pickups refill the acquired weapon and replace the second slot when needed. On The Arena, the shotgun sits beneath the central platform. Take a perimeter ramp for the sniper or sword, then jump the exposed gap to the rocket launcher. To climb the striped cover blocks directly, jump toward an edge and tuck your legs with Ctrl near the apex.
 
 The 36-round battle rifle fires three-round bursts at 15 rounds per second within each burst. There is a 0.35-second pause after the last shot before the next burst, averaging about 372 rounds per minute. The rifle has 2× zoom. Headshots deal 9 damage and body shots 7, so a fully shielded player falls to the second round of the fifth burst with perfect headshots (2.0 seconds) or to six bursts of body shots (2.55 seconds). A sniper headshot always kills, whatever the target's health and shield; a body shot deals 70 damage. A centred shotgun blast kills in one shot up to 4 metres. Beyond that its pellets fade as well as spread, down to a fifth of their damage at 14 metres: two blasts kill at 6 metres and four at 10. Every weapon's reticle turns red when it points at a visible enemy. Aim a rocket at the floor to trade some health for extra height.
@@ -105,6 +124,7 @@ After importing the project, run these checks from the repository root. Close an
 ```sh
 godot --headless --fixed-fps 60 --path . --script res://tests/battle_rifle.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/weapon_switch.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/gamepad.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/four_shrines.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/overgrowth.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/sword_lunge.gd

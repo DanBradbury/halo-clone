@@ -16,6 +16,7 @@ const MuzzleFlash = preload("res://player/muzzle_flash.gd")
 const RocketShell = preload("res://player/rocket_shell.gd")
 const Look = preload("res://look/look.gd")
 const Moves = preload("res://player/moves.gd")
+const Gamepad = preload("res://player/gamepad.gd")
 const Matches = preload("res://match_options.gd")
 # Where the off hand sits in the first-person models.
 const VIEW_SUPPORT := Vector3(-.068,-.065,-.235)
@@ -100,6 +101,8 @@ var kills := 0
 # The true line of sight and fire. The view is drawn through feel.lens, which recoil shakes.
 var camera := Camera3D.new()
 var feel := GunFeel.new()
+var gamepad := Gamepad.new()
+var had_controls := false
 var rocket_shells: Array[Node3D] = []
 var view_mount := Node3D.new()
 var ammo_counter: Label3D
@@ -366,17 +369,30 @@ func _unhandled_input(event: InputEvent) -> void:
 		rotation.y -= event.relative.x * float(ProjectSettings.get_setting("arena/sensitivity_x",5.0))*.00038*zoom_scale
 		pitch = clampf(pitch-event.relative.y*float(ProjectSettings.get_setting("arena/sensitivity_y",5.0))*.00038*zoom_scale,-1.54,1.54)
 
+## A stick turns the view every drawn frame, as the mouse does.
+func _process(delta: float) -> void:
+	if not local_player(): return
+	if not Gamepad.active or not accepting_controls():
+		gamepad.release()
+		return
+	var moving := Input.get_vector("move_left","move_right","move_forward","move_backward") != Vector2.ZERO
+	gamepad.look(self,Gamepad.look_stick(),moving,delta)
+	camera.rotation.x = pitch
+
 func collect_input() -> void:
 	wish = Vector2.ZERO
 	flags = 0
-	if accepting_controls():
+	# The button that closed a menu, or was held as a life began, is not also a jump or a blow.
+	var fresh := accepting_controls() and not had_controls
+	had_controls = accepting_controls()
+	if had_controls:
 		wish = Input.get_vector("move_left","move_right","move_forward","move_backward")
 		if Input.is_action_pressed("walk"): flags |= S_WALK
 		if Input.is_action_pressed("crouch"): flags |= S_CROUCH
 		if Input.is_action_pressed("zoom"): flags |= S_AIM
 		if Input.is_action_pressed("fire"): flags |= S_SHOOT
 		for action in ["jump","reload","swap_weapon","melee","fire","grenade"]:
-			if Input.is_action_just_pressed(action):
+			if not fresh and Input.is_action_just_pressed(action):
 				if multiplayer.is_server():
 					perform_action(action)
 				else:
@@ -683,12 +699,12 @@ func snapshot(p: Vector3, v: Vector3, yaw: float, tilt: float, low: bool, live: 
 		var frag := get_or_create_frag(serial)
 		frag.synchronize(state[0],state[1],state[2],state[3])
 
+func magnification() -> float:
+	return 4.0 if weapon=="sniper" else (2.0 if weapon=="br" else 1.35)
+
 func view_tick(delta: float) -> void:
 	var base := clampf(float(ProjectSettings.get_setting("arena/fov",100.0)),60,140)
-	var magnification := 1.0
-	if aiming:
-		magnification = 4.0 if weapon=="sniper" else (2.0 if weapon=="br" else 1.35)
-	var fov := rad_to_deg(2.0*atan(tan(deg_to_rad(base)*.5)/magnification))
+	var fov := rad_to_deg(2.0*atan(tan(deg_to_rad(base)*.5)/(magnification() if aiming else 1.0)))
 	camera.fov = lerpf(camera.fov,fov,minf(1,delta*16))
 	view_mount.visible = not (aiming and weapon in ["br","sniper"])
 	Look.shade_view(eye(),get_world_3d().direct_space_state,delta)
