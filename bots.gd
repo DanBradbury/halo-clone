@@ -199,6 +199,8 @@ func _plan() -> void:
 			goal = last_seen
 		elif _brawler():
 			goal = last_seen - direction * 3.0
+		elif actor.weapon == "shotgun" and distance > 8.0:
+			goal = last_seen - direction * 5.0
 		elif distance > (Player.Repeater.REACH-2.0 if actor.weapon=="repeater" else 15.0):
 			goal = last_seen - direction * 8.0
 		else:
@@ -313,6 +315,9 @@ func _attack() -> void:
 	if toward.normalized().dot(forward) < 0.996:
 		return
 	if actor.weapon=="repeater" and toward.length() > Player.Repeater.REACH:
+		return
+	# Past this a blast barely scratches, so the shells are saved for closer in.
+	if actor.weapon=="shotgun" and actor.ammo.shotgun > 0 and toward.length() > 12.0:
 		return
 	if actor.weapon=="sword" and toward.length() > 9.0:
 		return

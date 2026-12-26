@@ -27,6 +27,10 @@ const CAPACITY := {"br":36,"pistol":12,"shotgun":8,"rocket":2,"sniper":4,"sword"
 const BR_SHOT_INTERVAL := 1.0 / 15.0
 const BR_RECOVERY := 0.35
 const BR_BURST_INTERVAL := 2.0 * BR_SHOT_INTERVAL + BR_RECOVERY
+# A pellet does full damage up to SHOTGUN_CLOSE metres, then fades to SHOTGUN_FAINT of it at SHOTGUN_FAR.
+const SHOTGUN_CLOSE := 4.0
+const SHOTGUN_FAR := 14.0
+const SHOTGUN_FAINT := .2
 const INTERVAL := {"br":BR_BURST_INTERVAL,"pistol":.23,"shotgun":.88,"rocket":1.0,"sniper":.9,"sword":.8,"smg":.088,"repeater":.14,"crystal":.19}
 const HEIGHT := 1.90
 const CROUCH_HEIGHT := 1.14
@@ -924,7 +928,7 @@ func fire_round() -> void:
 			"br": damage = 9 if head else 7
 			"pistol": damage = 35 if head else 23
 			"sniper": damage = maxf(125,victim.shield+victim.health) if head else 70.0
-			_: damage = 12.5
+			_: damage = 12.5*clampf(remap(start.distance_to(impact.position),SHOTGUN_CLOSE,SHOTGUN_FAR,1.0,SHOTGUN_FAINT),SHOTGUN_FAINT,1.0)
 		victim.hurt(damage,peer_id,weapon,start)
 		hit_any = true
 		if not victim.alive: killed = true
