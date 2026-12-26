@@ -5,6 +5,7 @@ extends Node
 ## so recoil never moves a shot, and the HUD draws the reticle at the real aim point while the view kicks.
 
 const GunFx = preload("res://player/gun_fx.gd")
+const Moves = preload("res://player/moves.gd")
 
 # back / lift: metres the gun jumps. pitch / roll / yaw: radians it twists. settle: seconds to come back down.
 # view: camera pitch, tilt: camera roll, fov: degrees the view widens, bloom: reticle spread.
@@ -16,9 +17,9 @@ const PROFILE := {
 	"sniper": {"back": .190, "lift": .024, "pitch": .170, "yaw": .020, "roll": .040, "settle": .190, "view": .0560, "tilt": .014, "fov": 4.5, "bloom": .26},
 	"rocket": {"back": .190, "lift": .030, "pitch": .130, "yaw": .030, "roll": .060, "settle": .230, "view": .0400, "tilt": .022, "fov": 5.5, "bloom": .24},
 	"crystal": {"back": .036, "lift": .006, "pitch": .050, "yaw": .022, "roll": .060, "settle": .075, "view": .0060, "tilt": .006, "fov": .6, "bloom": .06},
-	"turret": {"back": 0.0, "lift": 0.0, "pitch": 0.0, "yaw": 0.0, "roll": 0.0, "settle": .090, "view": .0140, "tilt": .010, "fov": 1.8, "bloom": .10},
 	"sword": {"back": -.050, "lift": 0.0, "pitch": -.04, "yaw": 0.0, "roll": 0.0, "settle": .120, "view": -.0100, "tilt": .022, "fov": 2.0, "bloom": .04},
-	"melee": {"back": -.040, "lift": 0.0, "pitch": -.04, "yaw": 0.0, "roll": 0.0, "settle": .090, "view": -.0140, "tilt": .016, "fov": 1.0, "bloom": .04},
+	"melee": {"back": -.040, "lift": 0.0, "pitch": -.04, "yaw": 0.0, "roll": 0.0, "settle": .110, "view": -.0160, "tilt": .020, "fov": 3.5, "bloom": .04},
+	"smack": {"back": .070, "lift": .012, "pitch": .10, "yaw": .03, "roll": .12, "settle": .120, "view": -.0420, "tilt": .040, "fov": -4.0, "bloom": .06},
 }
 const STIFFNESS := 58.0
 const DAMPING := .58
@@ -74,7 +75,7 @@ func adopt(model: Node3D) -> void:
 	parts = {}
 	since = 10.0
 	ejected = true
-	for id: String in ["Slide", "Bolt", "Pump", "Eject", "Spikes"]:
+	for id: String in ["Slide", "Bolt", "Pump", "Eject", "Spikes", "Mag"]:
 		var node := model.find_child(id, true, false) as Node3D
 		if node: parts[id] = {"node": node, "rest": node.position}
 
@@ -94,7 +95,7 @@ func kick(id: String) -> void:
 	view_turn[2].x = clampf(view_turn[2].x, -.03, .07)
 	widen[2] = minf(widen[2] + p.fov, 7.0)
 	actor.kick = minf(actor.kick * .5 + p.bloom, .45)
-	if id in ["turret", "sword", "melee"]: return
+	if id in ["sword", "melee", "smack"]: return
 	since = 0.0
 	fired = id
 	ejected = id not in ["br", "pistol", "smg", "shotgun", "sniper"]
@@ -158,6 +159,14 @@ func _work_parts() -> float:
 		# The off hand rides the pump. view_tick places the hand itself.
 		if is_instance_valid(actor.support_hand):
 			actor.support_hand.position = actor.support_pose + Vector3(0, 0, PUMP_TRAVEL * work)
+	var clock_in: float = actor.avatar.reload_clock
+	if clock_in > 0:
+		var handling := Moves.handling(weapon, clock_in)
+		Moves.feed(parts, handling, true)
+		if parts.has("Bolt"): parts.Bolt.node.position = parts.Bolt.rest + Vector3(0, 0, (.085 if weapon == "sniper" else .055) * handling.bolt)
+		# A slide that locked open on the last round stays back until it is released.
+		if parts.has("Slide"): parts.Slide.node.position = parts.Slide.rest + Vector3(0, 0, .062 * (handling.bolt if clock_in > .95 else 1.0))
+	else: Moves.feed(parts, {}, false)
 	if parts.has("Spikes"):
 		# Crystals are spent from the rear of the rack as the magazine empties.
 		var spikes: Array = parts.Spikes.node.get_children()

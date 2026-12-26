@@ -11,13 +11,16 @@ signal refresh_requested
 signal leave_requested
 signal resume_requested
 
-const CHART = preload("res://menu/chart.gd")
+const Quality = preload("res://look/quality.gd")
+const VEIL = preload("res://look/veil.gdshader")
+const PREVIEWS := {"The Arena": "res://menu/the_arena.jpg", "Four Shrines": "res://menu/four_shrines.jpg", "Overgrowth": "res://menu/overgrowth.jpg"}
+const BLURB := {"The Arena": "Sunlit coastal platform. Power weapons on three exposed perches.", "Four Shrines": "Storm-lit temple. Four shrines, gates and lifts. 6 to 8 players, up to 16.", "Overgrowth": "Jungle ruin. Four grand districts on three floors. 6 to 8 players, up to 16."}
 const UI = preload("res://look/ui.gd")
-const BASE := Color("#0d1413")
-const PANEL := Color("#16211f")
-const BORDER := Color("#344a4d")
-const TEXT := Color("#e6f2f0")
-const MUTED := Color("#8ea6a5")
+const BASE := Color("#071016")
+const PANEL := Color(.055, .110, .145, .88)
+const BORDER := Color(.45, .72, .84, .34)
+const TEXT := Color("#eef8fa")
+const MUTED := Color("#9fbac4")
 # The accent keeps its historical name; it is now the shared white-cyan energy colour.
 const LIME := UI.ICE
 const SAVE := "user://controls.cfg"
@@ -81,18 +84,25 @@ func _ready() -> void:
 	var volume := clampf(float(config.get_value("general","volume",80.0)),0.0,100.0)
 	ProjectSettings.set_setting("arena/volume",volume)
 	_set_volume(volume)
+	Quality.restore(config,get_viewport())
+	ProjectSettings.set_setting("arena/show_fps",bool(config.get_value("video","show_fps",false)))
 	theme_ui.default_font_size = 16
 	theme_ui.default_font = UI.font()
 	for state in ["normal","hover","pressed","focus","disabled"]:
 		var color := PANEL
 		if state == "hover" or state == "focus":
-			color = Color("#1e3236")
+			color = Color(.12,.27,.35,.94)
 		elif state == "pressed":
-			color = Color("#284349")
-		theme_ui.set_stylebox(state,"Button",style(color,LIME if state == "focus" else BORDER))
-	theme_ui.set_stylebox("normal","LineEdit",style(BASE,BORDER))
+			color = Color(.18,.38,.48,.96)
+		elif state == "disabled":
+			color = Color(.04,.07,.09,.55)
+		theme_ui.set_stylebox(state,"Button",style(color,LIME if state in ["focus","hover"] else BORDER))
+	theme_ui.set_color("font_color","Button",TEXT)
+	theme_ui.set_color("font_hover_color","Button",Color.WHITE)
+	theme_ui.set_color("font_disabled_color","Button",Color(MUTED,.45))
+	theme_ui.set_stylebox("normal","LineEdit",style(Color(BASE,.8),BORDER))
 	theme_ui.set_stylebox("focus","LineEdit",style(BASE,LIME))
-	theme_ui.set_stylebox("panel","Tree",style(BASE,BORDER))
+	theme_ui.set_stylebox("panel","Tree",style(Color(BASE,.72),BORDER))
 	theme_ui.set_stylebox("selected","Tree",style(Color("#1c3940"),LIME))
 	theme_ui.set_stylebox("selected_focus","Tree",style(Color("#1c3940"),LIME))
 	theme_ui.set_constant("v_separation","Tree",12)
@@ -178,7 +188,13 @@ func _page(id: String, section: String) -> void:
 		remove_child(frame)
 		frame.queue_free()
 	frame = ColorRect.new()
-	frame.color = BASE
+	# Menus sit over the live scene. Home keeps the right side clear; the working pages dim all of it.
+	var veil := ShaderMaterial.new()
+	veil.shader = VEIL
+	if id != "home":
+		veil.set_shader_parameter("left",.93)
+		veil.set_shader_parameter("right",.86 if not in_match else .62)
+	frame.material = veil
 	frame.theme = theme_ui
 	add_child(frame)
 	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -186,9 +202,9 @@ func _page(id: String, section: String) -> void:
 	frame.add_child(margin)
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for edge in ["left","right"]:
-		margin.add_theme_constant_override("margin_"+edge,32)
+		margin.add_theme_constant_override("margin_"+edge,48)
 	for edge in ["top","bottom"]:
-		margin.add_theme_constant_override("margin_"+edge,20)
+		margin.add_theme_constant_override("margin_"+edge,30)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation",12)
 	margin.add_child(column)
@@ -197,7 +213,7 @@ func _page(id: String, section: String) -> void:
 	mark.color = LIME
 	mark.custom_minimum_size = Vector2(6,24)
 	header.add_child(mark)
-	label(header,"VECTOR FALL",20,TEXT)
+	label(header,"VECTOR FALL",20,TEXT).add_theme_font_override("font",UI.font(true))
 	spacer(header)
 	label(header,section.to_upper()+"    /    PLAYTEST",14,MUTED)
 	column.add_child(HSeparator.new())
@@ -213,6 +229,7 @@ func label(parent: Control, value: String, font_size: int = 16, color: Color = T
 	item.text = value
 	item.add_theme_font_size_override("font_size",font_size)
 	item.add_theme_color_override("font_color",color)
+	if font_size >= 22: item.add_theme_font_override("font",UI.font(true))
 	parent.add_child(item)
 	return item
 
@@ -244,35 +261,54 @@ func button(parent: Control, title: String, callback: Callable, primary: bool = 
 	parent.add_child(item)
 	return item
 
+## A wide home-screen entry with a line of explanation; it slides out a little under the pointer.
+func entry(parent: Control, title: String, note: String, callback: Callable, primary := false) -> Button:
+	var inset := MarginContainer.new()
+	parent.add_child(inset)
+	var item := button(inset,"",callback,primary)
+	item.custom_minimum_size = Vector2(380,58)
+	var texts := VBoxContainer.new()
+	texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texts.add_theme_constant_override("separation",-3)
+	texts.alignment = BoxContainer.ALIGNMENT_CENTER
+	item.add_child(texts)
+	texts.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	texts.offset_left = 20
+	var heading := label(texts,title,22,BASE if primary else TEXT)
+	var detail := label(texts,note,13,Color(BASE,.78) if primary else MUTED)
+	for line in [heading,detail]: line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var slide := func(to: int) -> void:
+		var tween := item.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tween.tween_method(func(v: float): inset.add_theme_constant_override("margin_left",roundi(v)),float(inset.get_theme_constant("margin_left")),float(to),.14)
+	item.mouse_entered.connect(slide.bind(14))
+	item.mouse_exited.connect(slide.bind(0))
+	return item
+
 func show_home() -> void:
 	in_match = false
 	_page("home","Main menu")
-	var hero := row(body)
-	hero.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var nav := VBoxContainer.new()
-	nav.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	nav.add_theme_constant_override("separation",12)
-	hero.add_child(nav)
+	nav.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	nav.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	nav.add_theme_constant_override("separation",9)
+	body.add_child(nav)
 	spacer(nav)
-	label(nav,"MULTIPLAYER   /   ARENA FPS",14,LIME)
-	var title := label(nav,"VECTOR\nFALL",clampi(roundi(get_viewport().get_visible_rect().size.y / 10),48,88))
-	title.add_theme_constant_override("line_spacing",-15)
-	button(nav,"Server browser",open_browser,true)
-	button(nav,"Create match",new_match)
-	button(nav,"Settings",show_settings)
-	button(nav,"Quit game",func(): get_tree().quit())
+	label(nav,"COMPETITIVE ARENA SHOOTER",15,LIME)
+	var title := label(nav,"VECTOR\nFALL",clampi(roundi(get_viewport().get_visible_rect().size.y / 6.4),64,150))
+	title.add_theme_constant_override("line_spacing",-roundi(title.get_theme_font_size("font_size")*.17))
+	var rule := ColorRect.new()
+	rule.color = LIME
+	rule.custom_minimum_size = Vector2(72,3)
+	rule.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	nav.add_child(rule)
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 10
+	nav.add_child(gap)
+	entry(nav,"PLAY","Find a match on your network",open_browser,true)
+	entry(nav,"CREATE MATCH","Host a lobby or fight bots",new_match)
+	entry(nav,"SETTINGS","Controls, video and audio",show_settings)
+	entry(nav,"QUIT","Leave the game",func(): get_tree().quit())
 	spacer(nav)
-	var feature := VBoxContainer.new()
-	feature.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	feature.size_flags_stretch_ratio = 1.55
-	hero.add_child(feature)
-	var chart := CHART.new()
-	chart.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	feature.add_child(chart)
-	var caption := row(feature)
-	label(caption,"THE ARENA",22)
-	spacer(caption)
-	label(caption,"2—10 PLAYERS",14,MUTED)
 
 func enter_match() -> void:
 	in_match = true
@@ -454,7 +490,7 @@ func create_page() -> void:
 	form.add_child(field)
 	label(form,"Lobby size",16,MUTED)
 	var sizes := row(form)
-	for count in [2,4,8,10]:
+	for count in Matches.SIZES:
 		var b := button(sizes,str(count),choose_size.bind(count),count == host_size)
 		b.custom_minimum_size.x = 70
 	if host_size > 0:
@@ -471,9 +507,8 @@ func create_page() -> void:
 		skill.add_child(difficulty_picker(host_difficulty,func(level: String): host_difficulty = level))
 	label(form,"Map",16,MUTED)
 	var maps := row(form)
-	for map_name in Matches.MAPS:
-		var b := button(maps,map_name,choose_map.bind(map_name),host_map == map_name)
-		b.disabled = host_size == 0 or (map_name == Matches.TEMPLE and host_size > 8)
+	for map_name: String in Matches.MAPS:
+		map_card(maps,map_name)
 	label(form,"Mode",16,MUTED)
 	var modes := row(form)
 	for mode in Matches.modes(host_map):
@@ -489,6 +524,37 @@ func create_page() -> void:
 		start.disabled = host_mode == "" or value.strip_edges().is_empty()
 	)
 
+## A picture of the map that doubles as its button.
+func map_card(parent: Control, map_name: String) -> void:
+	var chosen := host_map == map_name
+	var card := button(parent,"",choose_map.bind(map_name))
+	card.custom_minimum_size = Vector2(330,176)
+	card.clip_contents = true
+	card.disabled = host_size == 0 or host_size > Matches.ROOM[map_name]
+	if chosen:
+		for state in ["normal","hover","focus"]:
+			card.add_theme_stylebox_override(state,UI.box(Color(.12,.27,.35,.94),LIME,7,2))
+	var picture := TextureRect.new()
+	picture.texture = load(PREVIEWS[map_name])
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	picture.modulate = Color(1,1,1,.30) if card.disabled else (Color.WHITE if chosen else Color(.78,.82,.85))
+	card.add_child(picture)
+	picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT,Control.PRESET_MODE_MINSIZE,4)
+	picture.offset_bottom = -50
+	var texts := VBoxContainer.new()
+	texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texts.add_theme_constant_override("separation",-3)
+	card.add_child(texts)
+	texts.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	texts.offset_left = 12
+	texts.offset_top = -48
+	texts.offset_right = -8
+	label(texts,map_name.to_upper(),18,LIME if chosen else TEXT)
+	var blurb := label(texts,BLURB[map_name],11,MUTED)
+	blurb.clip_text = true
+
 func difficulty_picker(current: String, chosen: Callable) -> OptionButton:
 	var picker := OptionButton.new()
 	for level in Matches.BOT_DIFFICULTIES:
@@ -499,7 +565,7 @@ func difficulty_picker(current: String, chosen: Callable) -> OptionButton:
 
 func choose_size(value: int) -> void:
 	host_size = value
-	if host_map == Matches.TEMPLE and value > 8:
+	if host_map != "" and value > Matches.ROOM[host_map]:
 		host_map = ""
 		host_mode = ""
 	host_bots = mini(host_bots, value - 1)
@@ -551,8 +617,8 @@ func show_settings(tab: String = "General") -> void:
 				controls.add_child(bind)
 		"Audio":
 			slider(settings,"Master volume (%)","volume",0,100,1)
-		_:
-			label(settings,tab+" settings are in development.",16,MUTED)
+		"Video":
+			video_settings(settings)
 	var foot := row(body)
 	button(foot,"Back",func():
 		if in_match:
@@ -560,6 +626,68 @@ func show_settings(tab: String = "General") -> void:
 		else:
 			show_home()
 	)
+
+const PRESET_NOTES := {
+	"Competitive": "Highest frame rate. Clean image with no bloom, haze, ambient shading or dust.",
+	"Balanced": "Adds ambient shading and smoother edges.",
+	"High": "Adds volumetric light and softer shadows.",
+	"Cinematic": "Adds bounce light, reflections and the sharpest shadows."}
+
+func video_settings(parent: Control) -> void:
+	choice(parent,"Quality","preset",Quality.PRESETS,Quality.preset,func(id: String): Quality.choose(id,get_viewport()))
+	label(parent,PRESET_NOTES[Quality.preset],14,MUTED)
+	choice(parent,"Display mode","window",Quality.WINDOWS,str(config.get_value("video","window","Windowed")),Quality.window)
+	var caps := Quality.FRAME_CAPS.map(func(n): return "Unlimited" if n == 0 else str(n))
+	var cap := int(config.get_value("video","cap",0))
+	choice(parent,"Frame rate limit","cap",caps,"Unlimited" if cap == 0 else str(cap),func(id: String): Quality.frame_cap(int(id)),func(id: String): return int(id))
+	toggle(parent,"Vertical sync","vsync",true,Quality.vsync)
+	toggle(parent,"Show frame rate","show_fps",false,func(on: bool): ProjectSettings.set_setting("arena/show_fps",on))
+	var heading := row(parent)
+	label(heading,"Render scale (%)")
+	spacer(heading)
+	var scale := float(config.get_value("video","scale",100.0))
+	var readout := label(heading,str(int(scale)),18,LIME)
+	var control := HSlider.new()
+	control.min_value = 50
+	control.max_value = 100
+	control.step = 5
+	control.value = scale
+	control.custom_minimum_size.y = 30
+	parent.add_child(control)
+	control.value_changed.connect(func(value: float):
+		readout.text = str(int(value))
+		Quality.render_scale(value,get_viewport())
+		_save_video("scale",value))
+
+func _save_video(key: String, value: Variant) -> void:
+	config.set_value("video",key,value)
+	config.save(SAVE)
+
+func choice(parent: Control, title: String, key: String, options: Array, current: String, apply: Callable, stored := Callable()) -> void:
+	var line := row(parent)
+	label(line,title)
+	spacer(line)
+	var picker := OptionButton.new()
+	picker.custom_minimum_size = Vector2(190,38)
+	for option: String in options: picker.add_item(option)
+	picker.selected = maxi(0,options.find(current))
+	line.add_child(picker)
+	picker.item_selected.connect(func(index: int):
+		var id: String = options[index]
+		apply.call(id)
+		_save_video(key,stored.call(id) if stored.is_valid() else id)
+		if key == "preset": show_settings("Video"))
+
+func toggle(parent: Control, title: String, key: String, fallback: bool, apply: Callable) -> void:
+	var line := row(parent)
+	label(line,title)
+	spacer(line)
+	var control := CheckButton.new()
+	control.button_pressed = bool(config.get_value("video",key,fallback))
+	line.add_child(control)
+	control.toggled.connect(func(on: bool):
+		apply.call(on)
+		_save_video(key,on))
 
 func listen_for_key(action: String, control: Button) -> void:
 	awaiting = action

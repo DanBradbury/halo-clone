@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://ceyp6pn2fdig5"
-path="res://.godot/imported/turret_1.wav-eddd89cbf4628083fcd3653e29748ef7.sample"
+uid="uid://dcf7de8llr50h"
+path="res://.godot/imported/smack_2.wav-0b75d61a066420c773d87d04de24b8dc.sample"
 
 [deps]
 
-source_file="res://player/audio/turret_1.wav"
-dest_files=["res://.godot/imported/turret_1.wav-eddd89cbf4628083fcd3653e29748ef7.sample"]
+source_file="res://player/audio/smack_2.wav"
+dest_files=["res://.godot/imported/smack_2.wav-0b75d61a066420c773d87d04de24b8dc.sample"]
 
 [params]
 

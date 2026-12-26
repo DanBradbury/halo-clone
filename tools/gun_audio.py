@@ -255,23 +255,6 @@ def rocket(i):
     finish(k, f"rocket_{i + 1}", presence=0.9, drive=0.75)
 
 
-def turret(i):
-    """Shrine cannon: an electric bark folded into a heavy recoil thud."""
-    k = Take("turret", i, .75)
-    k.pressure(.0005, .004, 1.1)
-    k.body(260, 61, .03, .10, 1.25, drive=2.0)
-    k.gas([.6, .6, .35, .25, .18, .1], [.09, .05, .03, .018, .01, .006])
-    u = k.t
-    sweep = 2 * np.pi * k.tune * (170 * u + 1500 * .032 * (1 - np.exp(-u / .032)))
-    k.x += .75 * np.sin(sweep + 2.6 * np.exp(-u / .05) * np.sin(sweep * .503)) * k.env(.0005, .001, .075)
-    k.x += .28 * np.sign(np.sin(sweep * .5)) * k.env(.0005, .002, .045)
-    k.squash(1.2)
-    k.metal(.075, 390, .22, .03)
-    k.echoes([.035, .071, .12], .22)
-    k.tail(.09, .21, 1500)
-    finish(k, f"turret_{i + 1}", presence=1.3, drive=0.7)
-
-
 # --- Crystal seeker ---------------------------------------------------------
 
 def glass(k, at, base, gain, decay, modes=((1, 1), (1.47, .7), (2.09, .5), (2.83, .34), (4.2, .2))):
@@ -477,6 +460,30 @@ def sword(i):
 # --- Reloads ----------------------------------------------------------------
 # Each lasts the 1.45 seconds the game gives a magazine reload, with every part where a hand would put it.
 
+def melee(i):
+    """A heavy gun swung hard: air only, because the hit has its own sound."""
+    k = Take("melee", i, .42)
+    k.rush(140, 520, .035, .030, .060, .9)
+    k.rush(500, 1700, .050, .022, .038, .55)
+    k.rush(1700, 5200, .058, .016, .024, .20)
+    k.metal(.012, 900, .16, .010)
+    finish(k, f"melee_{i + 1}", floor=90, fade=.10, drive=.8, peak=.8)
+
+
+def smack(i):
+    """A gun butt into armour: chest thump, a dry crack and plates jolting."""
+    k = Take("smack", i, .60)
+    k.pressure(.001, .0035, 1.1)
+    k.body(210, 46, .028, .120, 1.5, drive=2.2)
+    k.rush(260, 900, .001, .0006, .030, 1.1)
+    k.rush(1100, 4200, .001, .0004, .011, .95)
+    k.metal(.003, 720, .9, .020)
+    k.metal(.030, 1250, .35, .012)
+    k.metal(.074, 980, .18, .012)
+    k.rush(90, 260, .012, .006, .080, .5)
+    finish(k, f"smack_{i + 1}", floor=36, fade=.14, drive=1.5, peak=.95)
+
+
 def magazine(k, out_at, in_at, size, metal_pitch):
     """Release, magazine drawn out, a new one slid home and latched."""
     k.metal(out_at - .045, metal_pitch * 1.6, .25, .006)
@@ -550,11 +557,11 @@ def reload_smg(i):
     finish(k, f"reload_smg_{i + 1}", floor=130, peak=.85)
 
 
-CUES = {br: 4, pistol: 3, smg: 4, shotgun: 3, sniper: 2, rocket: 2, turret: 3,
+CUES = {br: 4, pistol: 3, smg: 4, shotgun: 3, sniper: 2, rocket: 2,
         crystal_launch: 3, crystal_stick: 3, crystal_break: 3,
         repeater: 2, repeater_hum: 1, repeater_off: 1,
         rocket_fly: 1, rocket_blast: 2, blast: 2,
-        casing: 2, shell: 2, hit: 2, kill: 1, sword: 2,
+        casing: 2, shell: 2, hit: 2, kill: 1, sword: 2, melee: 2, smack: 3,
         reload_br: 2, reload_sniper: 2, reload_pistol: 2, reload_smg: 2}
 
 if __name__ == "__main__":

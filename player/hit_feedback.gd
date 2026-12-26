@@ -57,7 +57,7 @@ func record(shielded: bool, broken: bool, armored: bool, source := Vector3.INF) 
 	took_shield = took_shield or shielded
 	lost_shield = lost_shield or broken
 	took_health = took_health or armored
-	if source.is_finite() and get_parent().peer_id > 0:
+	if source.is_finite():
 		var offset := source - get_parent_node_3d().global_position
 		var planar := Vector2(offset.x, offset.z)
 		if not planar.is_zero_approx():
@@ -84,6 +84,13 @@ func _show_impact(shielded: bool, broken: bool, armored: bool, bearings: int) ->
 		get_parent().hud.show_damage(bearings)
 	if not field:
 		return
+	if bearings:
+		# The blow carries the body away from wherever it came from.
+		var away := Vector2.ZERO
+		for sector in BEARING_COUNT:
+			if bearings & (1 << sector): away -= Vector2.from_angle(sector * TAU / BEARING_COUNT)
+		var push: Vector3 = get_parent_node_3d().global_basis.inverse() * Vector3(away.x, 0, away.y)
+		get_parent().avatar.flinch(push, 1.0 if armored else (.8 if broken else .35))
 	# The flare plays over the armor itself: blue while the shield holds, orange as it
 	# collapses, and a short red flash when the hit reaches health.
 	if shielded or armored:
@@ -131,7 +138,7 @@ func _update_pose(delta: float) -> void:
 	flinch_time = maxf(0.0, flinch_time - delta)
 	var progress := 1.0 - flinch_time / FLINCH_DURATION
 	var recoil := (1.0 - progress) * (1.0 - progress)
-	upper.rotation = Vector3(0.23, flinch_side * 0.12, flinch_side * 0.25) * recoil
+	upper.rotation = Vector3(0.10, flinch_side * 0.08, flinch_side * 0.10) * recoil
 	for i in sparks.size():
 		var spark := sparks[i]
 		spark.visible = flinch_time > 0

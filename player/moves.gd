@@ -1,0 +1,98 @@
+extends RefCounted
+## Hand-keyed weapon handling shared by the third-person soldier and the first-person view model.
+## Everything is in gun space: metres and radians, -Z toward the muzzle. Presentation only; it follows
+## the timers the server already runs and never changes them.
+
+# Where the off hand's wrist sits while holding each gun.
+const SUPPORT := {
+	"br": Vector3(-.045,-.094,-.215), "sniper": Vector3(-.045,-.119,-.200), "shotgun": Vector3(-.045,-.112,-.320),
+	"smg": Vector3(-.045,-.084,-.130), "repeater": Vector3(-.045,-.128,-.185), "rocket": Vector3(-.045,-.133,-.185),
+	"crystal": Vector3(-.045,-.084,-.150), "pistol": Vector3(-.052,-.118,.052), "sword": Vector3(-.26,.02,-.02)}
+const GRIP := Vector3(.012,-.074,.070)
+# Centre of the part each gun reloads through.
+const FEED := {
+	"br": Vector3(0,-.134,.128), "sniper": Vector3(0,-.110,-.060), "smg": Vector3(-.120,-.012,-.140), "pistol": Vector3(0,-.135,.020),
+	"shotgun": Vector3(0,-.075,-.060), "rocket": Vector3(-.078,.020,.220), "crystal": Vector3(0,.075,-.170), "repeater": Vector3(0,0,.250)}
+const BOLT := {"br": Vector3(.050,.030,-.100), "sniper": Vector3(.080,.030,.050), "smg": Vector3(.062,.035,-.060), "pistol": Vector3(0,.065,-.030)}
+# From the feed to the wrist of a hand that is holding what goes in it.
+const HOLD := Vector3(-.030,-.050,.055)
+const POUCH := Vector3(-.170,-.400,.160)
+
+static func duration(id: String) -> float:
+	return 2.1 if id in ["shotgun","rocket"] else 1.45
+
+## Eases between [time, value] keys, coming to rest at each one.
+static func track(keys: Array, t: float) -> Vector3:
+	if t <= keys[0][0]: return keys[0][1]
+	for i in range(1,keys.size()):
+		if t < keys[i][0]:
+			return (keys[i-1][1] as Vector3).lerp(keys[i][1],smoothstep(0.0,1.0,(t-keys[i-1][0])/(keys[i][0]-keys[i-1][0])))
+	return keys[-1][1]
+
+static func bump(t: float, at: float, rise: float, fall: float) -> float:
+	return smoothstep(at-rise,at,t)*(1.0-smoothstep(at,at+fall,t))
+
+## `t` is seconds since the reload began. Returns:
+## move, turn: how the gun shifts. hand: wrist position. feed: how far the magazine is from its seat.
+## shown: whether the magazine (or the loose round) can be seen. bolt: 0 to 1.
+static func handling(id: String, t: float) -> Dictionary:
+	var rest: Vector3 = SUPPORT.get(id,SUPPORT.br)
+	var seat: Vector3 = FEED.get(id,FEED.br)
+	var hold := seat+HOLD
+	var out := {"move": Vector3.ZERO, "turn": Vector3.ZERO, "hand": rest, "feed": Vector3.ZERO, "shown": true, "bolt": 0.0}
+	if id in ["shotgun","rocket"]:
+		# Loose rounds: four shells into the gate, or a rocket into each tube.
+		var rounds := 4 if id == "shotgun" else 2
+		var beat := (1.94-.16)/rounds
+		var local := clampf(t-.16,0,beat*rounds-.001)
+		var index := int(local/beat)
+		var u := fmod(local,beat)/beat
+		if id == "rocket": hold.x += .156*index
+		var reach := hold+(Vector3(-.10,-.24,.20) if id == "shotgun" else Vector3(-.16,-.20,.30))
+		var cycle := track([[0.0,reach],[.18,reach],[.55,hold+Vector3(0,-.03,.05)],[.70,hold],[1.0,reach]],u)
+		var held := smoothstep(0.0,.16,t)*(1.0-smoothstep(1.90,2.10,t))
+		out.hand = rest.lerp(cycle,held)
+		out.feed = out.hand-hold+Vector3(.156*index if id == "rocket" else 0.0,0,0)
+		out.shown = held > .9 and u > .12 and u < .72
+		var press := bump(u,.70,.10,.25)*held
+		out.turn = Vector3(.34,.22,.42)*held+Vector3(.05,-.02,.03)*press if id == "shotgun" else Vector3(-.30,.20,-.10)*held+Vector3(-.05,0,0)*press
+		out.move = Vector3(-.02,-.03,.02)*held+Vector3(0,.010,-.012)*press
+		return out
+	var seated := .66 if id == "pistol" else .70
+	var rack := .98 if id == "pistol" else 1.10
+	var bolt: Vector3 = BOLT.get(id,seat)+Vector3(-.045,.020,.060)
+	var pull := smoothstep(rack-.03,rack+.03,t)*(1.0-smoothstep(rack+.07,rack+.12,t))
+	var yank := Vector3(0,-.05,.02)
+	if id == "smg": yank = Vector3(-.07,0,0)
+	if id == "crystal": yank = Vector3(0,.07,.02)
+	if id == "repeater": yank = Vector3(0,0,.07)
+	out.hand = track([[0.0,rest],[.16,hold],[.21,hold],[.29,hold+yank*1.3],[.42,POUCH],[.48,POUCH],[seated-.09,hold+yank],
+		[seated,hold],[seated+.10,hold+yank*.25],[rack-.05,bolt],[rack+.05,bolt+Vector3(0,0,.05)],[rack+.14,bolt+Vector3(-.03,.01,.03)],[1.42,rest]],t)
+	if t > .21 and t < seated: out.feed = out.hand-hold
+	out.shown = t < .36 or t > .46
+	out.bolt = pull
+	# The gun rolls its feed toward the off hand, jolts as the magazine seats, then rolls back over to be charged.
+	out.turn = track([[0.0,Vector3.ZERO],[.17,Vector3(.24,.12,-.42)],[.45,Vector3(.30,.16,-.50)],[seated,Vector3(.26,.12,-.44)],
+		[rack-.04,Vector3(.08,.10,.38)],[rack+.10,Vector3(.10,.08,.34)],[1.43,Vector3.ZERO]],t)
+	out.move = track([[0.0,Vector3.ZERO],[.18,Vector3(-.025,-.010,.035)],[seated,Vector3(-.025,-.012,.035)],[rack,Vector3(-.010,-.020,.030)],[1.43,Vector3.ZERO]],t)
+	var jolt := bump(t,seated+.02,.03,.16)
+	var tug := bump(t,.25,.04,.12)
+	out.turn += Vector3(.09,0,.03)*jolt+Vector3(-.07,0,0)*tug+Vector3(.05,-.02,0)*pull
+	out.move += Vector3(0,.022,0)*jolt+Vector3(0,-.012,0)*tug+Vector3(0,0,.014)*pull
+	return out
+
+## Moves a gun's magazine to match. `parts` maps marker names to {node, rest}.
+static func feed(parts: Dictionary, state: Dictionary, active: bool) -> void:
+	if not parts.has("Mag"): return
+	var node: Node3D = parts.Mag.node
+	if not is_instance_valid(node): return
+	var loose: bool = node.has_meta("loose")
+	node.visible = state.shown if active else not loose
+	node.position = parts.Mag.rest+(state.feed if active else Vector3.ZERO)
+
+static func parts_of(model: Node3D, ids: Array) -> Dictionary:
+	var found := {}
+	for id: String in ids:
+		var node := model.find_child(id,true,false) as Node3D
+		if node: found[id] = {"node": node, "rest": node.position}
+	return found

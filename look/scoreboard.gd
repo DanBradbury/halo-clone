@@ -3,9 +3,9 @@ extends Control
 ## and a roster table of team-tinted rows on the right.
 
 const UI = preload("res://look/ui.gd")
-const RED_ROW := Color("#8a3826")
-const BLUE_ROW := Color("#3a5f86")
-const FREE_ROW := Color("#2c4652")
+const RED_ROW := Color("#9c3a24")
+const BLUE_ROW := Color("#2f639c")
+const FREE_ROW := Color("#25475a")
 const COLUMNS := ["SCORE","KILLS","DEATHS","K/D"]
 const COLUMN_WIDTH := 86.0
 
@@ -84,7 +84,7 @@ func _draw() -> void:
 	var scale_factor := clampf(minf(size.x/1100.0,size.y/650.0),.70,1.65)
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*scale_factor)
 	var bounds := size/scale_factor
-	draw_rect(Rect2(Vector2.ZERO,bounds),Color(.01,.03,.04,.45))
+	draw_rect(Rect2(Vector2.ZERO,bounds),Color(.01,.03,.05,.72))
 	var me: int = game.multiplayer.get_unique_id()
 	var mode: String = game.mode
 	var finished: bool = game.round_end > 0

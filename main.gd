@@ -3,21 +3,27 @@ extends Node
 const Player = preload("res://player.gd")
 const Matches = preload("res://match_options.gd")
 const Objectives = preload("res://shrines/objectives.gd")
+const Markers = preload("res://shrines/objective_markers.gd")
 const OddballHUD = preload("res://shrines/oddball_hud.gd")
-const Temple = preload("res://four_shrines.gd")
+const Shrines = preload("res://four_shrines.gd")
+const Kit = preload("res://temple_kit.gd")
 const Arena = preload("res://arena.gd")
+const Jungle = preload("res://overgrowth/overgrowth.gd")
 const Menu = preload("res://menu.gd")
 const Discovery = preload("res://discovery.gd")
 const BotBrain = preload("res://bots.gd")
 const UI = preload("res://look/ui.gd")
+const Backdrop = preload("res://look/backdrop.gd")
 const GunFx = preload("res://player/gun_fx.gd")
 const PORT := 27660
 var menu = Menu.new()
 var discovery = Discovery.new()
 var arena
+var backdrop: Node3D
 var objectives: Objectives
 var objective_label := Label.new()
 var oddball_hud := OddballHUD.new()
+var markers := Markers.new()
 var announcer := AudioStreamPlayer.new()
 var round_announced := false
 var actors := Node3D.new()
@@ -26,6 +32,10 @@ var scores := {}
 var team_scores := [0, 0]
 var respawns := {}
 var cooldowns := {}
+## Guns lying on the ground, by key: what they are, where, the rounds left and the pad they came from.
+var dropped := {}
+var drop_serial := 0
+const DROP_LIMIT := 40
 var slot := 0
 var map_name := Matches.ORIGINAL
 var mode := ""
@@ -56,6 +66,8 @@ func _ready() -> void:
 	var overlay := CanvasLayer.new()
 	overlay.layer = 3
 	add_child(overlay)
+	markers.game = self
+	overlay.add_child(markers)
 	overlay.add_child(oddball_hud)
 	announcer.volume_db = -3.0
 	add_child(announcer)
@@ -90,9 +102,23 @@ func _ready() -> void:
 		_host("Test lobby",4,level,rules,3 if "--bots" in args else 0,skill)
 	elif "--loopback" in args:
 		_join("127.0.0.1", PORT)
+	if not connected: _show_backdrop()
+
+## The live scene behind the menu exists only while there is no match to show instead.
+func _show_backdrop() -> void:
+	if backdrop or DisplayServer.get_name() == "headless": return
+	backdrop = Backdrop.new()
+	add_child(backdrop)
+
+func _hide_backdrop() -> void:
+	if not backdrop: return
+	remove_child(backdrop)
+	backdrop.queue_free()
+	backdrop = null
 
 func _world() -> void:
-	arena = Temple.new() if map_name == Matches.TEMPLE else Arena.new()
+	_hide_backdrop()
+	arena = {Matches.TEMPLE: Shrines, Matches.JUNGLE: Jungle}.get(map_name,Arena).new()
 	arena.name = "Arena"
 	add_child(arena)
 	if mode in ["Capture the Flag","Oddball"]:
@@ -101,8 +127,7 @@ func _world() -> void:
 		arena.add_child(objectives)
 		objectives.configure(mode,actors)
 		objectives.point_scored.connect(_objective_point)
-		if mode == "Oddball":
-			objectives.objective_event.connect(_oddball_event)
+		objectives.objective_event.connect(_objective_event)
 
 func _host(title: String, size: int, map: String, rules: String, bot_count: int = 0, difficulty: String = "Normal") -> void:
 	if connected or joining:
@@ -161,6 +186,9 @@ func _request_entry() -> void:
 		_spawn.rpc_id(id,existing,teams[existing],p.transform)
 	for key in cooldowns:
 		_pickup_visible.rpc_id(id,key,false)
+	for key in dropped:
+		var gun: Dictionary = dropped[key]
+		_show_dropped.rpc_id(id,key,gun.kind,gun.at,gun.normal,gun.yaw,0.0)
 	_add_peer(id)
 	if objectives: objectives.sync_peer(id)
 	_score_update.rpc_id(id,scores,team_scores,round_end > 0,stats)
@@ -215,6 +243,7 @@ func _remove_bot() -> void:
 		return
 	for id in teams.keys():
 		if id < 0:
+			_leave_guns(id)
 			_remove.rpc(id)
 			_roster_changed()
 			_score_update.rpc(scores,team_scores,round_end > 0,stats)
@@ -231,6 +260,7 @@ func _spawn(id: int, team: int, start: Transform3D) -> void:
 	p.team = team
 	p.transform = start
 	actors.add_child(p)
+	if p.hud: p.hud.game = self
 	if multiplayer.is_server():
 		if id < 0:
 			var brain := BotBrain.new()
@@ -243,6 +273,7 @@ func _spawn(id: int, team: int, start: Transform3D) -> void:
 
 func _peer_left(id: int) -> void:
 	if connected and multiplayer.is_server() and teams.has(id):
+		_leave_guns(id)
 		_remove.rpc(id)
 		_roster_changed()
 		_score_update.rpc(scores,team_scores,round_end > 0,stats)
@@ -250,7 +281,7 @@ func _peer_left(id: int) -> void:
 @rpc("authority","call_local","reliable")
 func _remove(id: int) -> void:
 	if connected and multiplayer.is_server() and objectives: objectives.release(id)
-	if arena is Temple: arena.transit_locks.erase(id)
+	if arena is Kit: arena.transit_locks.erase(id)
 	var p = actors.get_node_or_null(str(id))
 	if p:
 		actors.remove_child(p)
@@ -264,6 +295,7 @@ func _died(id: int,killer: int) -> void:
 	if not teams.has(id):
 		return
 	if objectives: objectives.release(id)
+	_leave_guns(id,true)
 	respawns[id] = Time.get_ticks_msec() + 2500
 	if round_end:
 		return
@@ -308,10 +340,11 @@ func _show_kill(killer: int, victim: int, cause: String) -> void:
 	var local = actors.get_node_or_null(str(multiplayer.get_unique_id()))
 	if not local or not local.hud:
 		return
+	local.hud.note_kill(multiplayer.get_unique_id(), killer, victim, _player_name(killer), _player_name(victim), cause)
 	local.hud.add_kill(_player_name(killer), _player_name(victim), cause,
 			teams.get(killer,-1), teams.get(victim,-1))
 
-func _oddball_event(kind: String, actor_id: int, _team: int) -> void:
+func _objective_event(kind: String, actor_id: int, team: int) -> void:
 	var local := actor_id == multiplayer.get_unique_id()
 	var who := _player_name(actor_id) if actor_id != 0 else ""
 	match kind:
@@ -322,7 +355,16 @@ func _oddball_event(kind: String, actor_id: int, _team: int) -> void:
 			var message := "You lost possession" if local else "%s lost possession" % who
 			oddball_hud.show_event("SKULL DROPPED",message,OddballHUD.BONE)
 		"ball_returned":
-			oddball_hud.show_event("SKULL RETURNED","Back beneath the center deck",OddballHUD.BONE)
+			oddball_hud.show_event("SKULL RETURNED",arena.skull_place,OddballHUD.BONE)
+
+		_:
+			# Blue news is good, amber is bad: judged from the side of whoever is watching.
+			var ours: bool = teams.get(multiplayer.get_unique_id(),0) == team
+			var good: bool = ours == (kind == "flag_returned")
+			var flag := "Your flag" if ours else "Enemy flag"
+			var title: String = {"flag_taken": "FLAG TAKEN","flag_dropped": "FLAG DROPPED","flag_returned": "FLAG RETURNED","flag_captured": "FLAG CAPTURED"}[kind]
+			if kind == "flag_dropped": good = ours
+			oddball_hud.show_event(title,flag if who.is_empty() else "%s  /  %s" % [flag,who],OddballHUD.HUD.MINT if good else OddballHUD.OPPONENT)
 
 @rpc("authority","call_local","reliable")
 func _oddball_final_ten(id: int) -> void:
@@ -377,22 +419,29 @@ func _physics_process(_delta: float) -> void:
 	var active := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	if local:
 		local.controls_enabled = active and round_end == 0
-	if local and arena is Temple and local.hud:
+	if local and local.hud:
 		prompt_in -= _delta
 		if prompt_in <= 0:
 			prompt_in = .12
-			var verb: String = arena.station_prompt(local)
-			if verb.is_empty():
-				var key := _nearby_item(local)
-				if not key.is_empty():
-					var kind: String = arena.pickup_nodes[key].get_meta("weapon")
-					verb = "TAKE " + str(local.hud.NAMES.get(kind,kind.to_upper()))
+			var verb := ""
+			var carrying: bool = objectives != null and objectives.carries_flag(local.peer_id)
+			var key := "" if carrying else _nearby_item(local)
+			if not carrying and objectives and objectives.flag_near(local) >= 0:
+				verb = "TAKE FLAG"
+			elif not key.is_empty():
+				var kind: String = arena.pickup_nodes[key].get_meta("weapon")
+				var title := str(local.hud.NAMES.get(kind,kind.to_upper()))
+				if not local.CAPACITY.has(kind): verb = "TAKE "+title
+				elif local.inventory.has(kind): verb = "TAKE %s AMMO" % title
+				else: verb = "SWAP %s FOR %s" % [local.hud.NAMES[local.weapon],title]
 			var bindings := InputMap.action_get_events("interact")
-			local.hud.interaction = ("%s   %s" % [bindings[0].as_text(),verb]) if not verb.is_empty() and not bindings.is_empty() else ""
+			local.hud.weapon_hint = "%s   THROW FLAG" % bindings[0].as_text().trim_suffix(" (Physical)") if carrying and not bindings.is_empty() else ""
+			local.hud.interaction = ("%s   %s" % [bindings[0].as_text().trim_suffix(" (Physical)"),verb]) if not verb.is_empty() and not bindings.is_empty() else ""
 	board.visible = active and (round_end > 0 or Input.is_action_pressed("scoreboard"))
-	oddball_hud.visible = active and objectives != null and mode == "Oddball" and not board.visible
+	oddball_hud.visible = active and objectives != null and not board.visible
+	markers.visible = oddball_hud.visible
 	if local and local.hud:
-		local.hud.feed_top = 160.0 if oddball_hud.visible else 70.0
+		local.hud.feed_top = 160.0 if oddball_hud.visible and mode == "Oddball" else 70.0
 		local.hud.board_open = board.visible
 	if oddball_hud.visible: oddball_hud.update_status(self)
 	objective_label.visible = active and objectives != null and mode != "Oddball" and not board.visible
@@ -408,17 +457,19 @@ func _physics_process(_delta: float) -> void:
 		if id < 0:
 			actors.get_node(str(id)).controls_enabled = round_end == 0
 	if not round_end:
-		if arena is Temple: arena.transit_tick(get_tree().get_nodes_in_group("arena_players"),now)
+		if arena is Kit: arena.transit_tick(get_tree().get_nodes_in_group("arena_players"),now)
 		if objectives: objectives.tick(_delta)
+		_gather_frags()
 	if round_end and now >= round_end:
 		if objectives:
 			objectives.reset_state()
 			objectives.broadcast()
-		if arena is Temple: arena.transit_locks.clear()
+		if arena is Kit: arena.transit_locks.clear()
 		team_scores = [0,0]
 		for key in cooldowns:
 			_pickup_visible.rpc(key,true)
 		cooldowns.clear()
+		for key in dropped.keys(): _forget_dropped(key)
 		for id in teams:
 			scores[id] = 0
 			stats[id] = Vector2i.ZERO
@@ -433,6 +484,8 @@ func _physics_process(_delta: float) -> void:
 			respawns.erase(id)
 	for key in cooldowns.keys():
 		if now >= cooldowns[key]:
+			# A sword never runs out, so its pad waits until the last one is gone.
+			if arena.pickup_nodes[key].get_meta("weapon") == "sword" and _sword_about(): continue
 			cooldowns.erase(key)
 			_pickup_visible.rpc(key,true)
 
@@ -441,18 +494,98 @@ func _request_pickup() -> void:
 	if multiplayer.is_server():
 		_take(multiplayer.get_remote_sender_id())
 
-func _take(id: int, use_station := true) -> void:
+func _take(id: int) -> void:
 	if round_end or not teams.has(id) or respawns.has(id):
 		return
 	var p = actors.get_node(str(id))
 	if not p.alive: return
-	if use_station and arena is Temple and arena.interact_station(p): return
+	# With a flag in hand the key puts it down, and otherwise a flag comes before any gun.
+	if objectives:
+		if objectives.carries_flag(id):
+			if id > 0: objectives.release(id,true)
+			return
+		if objectives.grab(p): return
 	var nearest := _nearby_item(p)
 	if nearest.is_empty(): return
-	var item: Node3D = arena.pickup_nodes[nearest]
-	if p.take_item(item.get_meta("weapon")):
-		cooldowns[nearest] = Time.get_ticks_msec()+int(item.get_meta("respawn",18))*1000
-		_pickup_visible.rpc(nearest,false)
+	var kind: String = arena.pickup_nodes[nearest].get_meta("weapon")
+	var swapping: bool = p.CAPACITY.has(kind) and not p.inventory.has(kind)
+	# Bots hang on to their rifle and give up the sidearm.
+	if swapping and id < 0 and p.weapon == "br": p.equip(p.inventory[1] if p.inventory[0] == "br" else p.inventory[0])
+	var held: String = p.weapon
+	if dropped.has(nearest):
+		var left: int = p.take_dropped(kind,dropped[nearest].rounds)
+		if left < 0: return
+		if left > 0: dropped[nearest].rounds = left
+		else: _forget_dropped(nearest)
+	elif p.take_item(kind): _use_pad(nearest)
+	else: return
+	# The gun that was in hand is left in its place.
+	if swapping: _drop_gun(id,held)
+
+func _use_pad(key: String) -> void:
+	cooldowns[key] = Time.get_ticks_msec()+int(arena.pickup_nodes[key].get_meta("respawn",18))*1000
+	_pickup_visible.rpc(key,false)
+
+## Anyone short of grenades fills up just by running over some.
+func _gather_frags() -> void:
+	for p in actors.get_children():
+		if not p.is_in_group("arena_players") or not p.alive or p.grenades >= 2: continue
+		for key: String in arena.pickup_nodes:
+			var item: Node3D = arena.pickup_nodes[key]
+			if not item.visible or item.get_meta("weapon") != "frags": continue
+			var gap: Vector3 = item.position-p.position
+			if gap.y < -.3 or gap.y > 1.9 or Vector2(gap.x,gap.z).length() > 1.15: continue
+			if p.take_item("frags"):
+				_use_pad(key)
+				break
+
+## Everything special a player had stays where they died or left. Someone already dead has dropped it before.
+func _leave_guns(id: int, died := false) -> void:
+	var p = actors.get_node_or_null(str(id))
+	if not p or not (p.alive or died): return
+	var side := 0.0
+	for kind: String in p.droppable():
+		_drop_gun(id,kind,side)
+		side += .7
+
+## Leaves one gun on the ground under a player, with the rounds it has left. An empty one is gone.
+func _drop_gun(id: int, kind: String, side := 0.0) -> void:
+	var p = actors.get_node_or_null(str(id))
+	if not p or not arena or (kind != "sword" and p.rounds_left(kind) <= 0): return
+	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
+	var from: Vector3 = p.global_position+Vector3.UP*.9
+	var beside: Vector3 = from+p.global_basis.x*side
+	if side > 0 and space.intersect_ray(PhysicsRayQueryParameters3D.create(from,beside,1)).is_empty() \
+			and not space.intersect_ray(PhysicsRayQueryParameters3D.create(beside,beside+Vector3.DOWN*2,1)).is_empty(): from = beside
+	var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(from,from+Vector3.DOWN*40,1))
+	# Someone who fell off the map takes the gun with them.
+	if hit.is_empty(): return
+	# Far more than a match needs. It only stops an endless pile from slowing everyone down. Starting weapons go first.
+	while dropped.size() >= DROP_LIMIT:
+		var plain := dropped.keys().filter(func(gun): return not Player.special(dropped[gun].kind))
+		_forget_dropped((plain if not plain.is_empty() else dropped.keys())[0])
+	drop_serial += 1
+	var key := "dropped_%d" % drop_serial
+	var yaw: float = p.rotation.y+drop_serial*1.9
+	dropped[key] = {"kind": kind,"at": hit.position,"normal": hit.normal,"yaw": yaw,"rounds": p.rounds_left(kind)}
+	_show_dropped.rpc(key,kind,hit.position,hit.normal,yaw,from.distance_to(hit.position))
+
+func _forget_dropped(key: String) -> void:
+	dropped.erase(key)
+	_hide_dropped.rpc(key)
+
+func _sword_about() -> bool:
+	for gun: Dictionary in dropped.values():
+		if gun.kind == "sword": return true
+	return actors.get_children().any(func(p): return p.is_in_group("arena_players") and p.alive and p.inventory.has("sword"))
+
+@rpc("authority","call_local","reliable")
+func _show_dropped(key: String, kind: String, at: Vector3, normal: Vector3, yaw: float, fall: float) -> void:
+	if arena: arena.add_dropped(key,kind,at,normal,yaw,fall)
+
+@rpc("authority","call_local","reliable")
+func _hide_dropped(key: String) -> void:
+	if arena: arena.remove_dropped(key)
 
 func _nearby_item(p) -> String:
 	var nearest := ""
@@ -464,7 +597,13 @@ func _nearby_item(p) -> String:
 		if not item.visible or distance >= best: continue
 		var ray := PhysicsRayQueryParameters3D.create(center,item.position,1)
 		if not arena.get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): continue
-		if item.get_meta("weapon") == "frags" and p.grenades >= 2: continue
+		var kind: String = item.get_meta("weapon")
+		if kind == "frags" and p.grenades >= 2: continue
+		if p.inventory.has(kind):
+			# Nothing to gain from a gun that is already full.
+			if p.reserve[kind] >= p.CAPACITY[kind]*3 and (item.has_meta("dropped") or p.ammo[kind] >= p.CAPACITY[kind]): continue
+		# Bots keep a special gun until it is spent, or two of them on the ground would be swapped forever.
+		if p.peer_id < 0 and p.CAPACITY.has(kind) and (not Player.special(kind) or not p.droppable().is_empty()): continue
 		nearest = key
 		best = distance
 	return nearest
@@ -496,16 +635,19 @@ func _leave() -> void:
 	objectives = null
 	oddball_hud.clear_events()
 	oddball_hud.hide()
+	markers.hide()
 	announcer.stop()
 	round_announced = false
 	objective_label.hide()
 	scores.clear()
 	stats.clear()
 	cooldowns.clear()
+	dropped.clear()
 	respawns.clear()
 	team_scores = [0,0]
 	round_end = 0
 	slot = 0
 	next_bot_id = -1
 	board.hide()
+	_show_backdrop()
 	menu.show_home()

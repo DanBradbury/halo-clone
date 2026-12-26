@@ -71,7 +71,7 @@ func _bake_routes() -> void:
 	mesh.agent_height = 2.0
 	if temple:
 		mesh.cell_height = .125
-		mesh.cell_size = .125
+		mesh.cell_size = arena.nav_cell
 		mesh.agent_max_climb = .375
 		mesh.edge_max_error = .6
 	mesh.agent_radius = .375 if temple else .5
@@ -179,9 +179,12 @@ func _plan() -> void:
 	var objective_goal := Vector3.INF
 	if temple:
 		var objective = arena.get_node_or_null("Objectives")
-		if objective: objective_goal = objective.bot_goal(actor)
+		if objective:
+			objective_goal = objective.bot_goal(actor)
+			if is_instance_valid(target) and objective_goal.is_finite() and position.distance_to(target.position) < 16.0 and not objective.bot_hurries(actor,objective_goal):
+				objective_goal = Vector3.INF
 		var game = arena.get_parent()
-		if game.has_method("_take"): game._take(actor.peer_id,false)
+		if game.has_method("_take"): game._take(actor.peer_id)
 	if objective_goal.is_finite():
 		goal = objective_goal
 	elif is_instance_valid(target):
@@ -206,7 +209,8 @@ func _plan() -> void:
 		if patrol_left <= 0.0 or position.distance_squared_to(patrol_goal) < 3.0:
 			var patrol: Array = arena.patrol_points if temple else PATROL_POINTS
 			patrol_goal = patrol[rng.randi_range(0, patrol.size() - 1)]
-			patrol_left = rng.randf_range(8.0, 14.0)
+			# Crossing one of the large maps takes longer.
+			patrol_left = rng.randf_range(8.0, 14.0) * (1.9 if temple else 1.0)
 		goal = patrol_goal
 	route = NavigationServer3D.map_get_path(navigation_map, position, goal, true,3 if temple else 1)
 	waypoint = 1
@@ -237,7 +241,7 @@ func _follow_route() -> Vector3:
 				link_goal = link.to
 				link_kind = link.kind
 				link_entry = link.from
-				link_time = 1.35
+				link_time = 1.75 if link.kind == "lift" else 1.35
 				if link.kind == "jump":
 					link_time = _landing_time(Player.JUMP_SPEED,link_goal.y-actor.position.y) + .30
 					actor.perform_action("jump")
@@ -288,10 +292,14 @@ func _attack() -> void:
 		return
 	if actor.weapon=="repeater" and toward.length() > Player.Repeater.REACH:
 		return
-	if toward.length_squared() < 3.6:
+	if toward.length_squared() < 8.4 and actor.melee_rest <= 0 and hold_fire <= 0.0:
 		actor.perform_action("melee")
+		hold_fire = rng.randf_range(profile.pause.x, profile.pause.y)
+	elif actor.weapon == "flag":
+		return
 	elif actor.ammo[actor.weapon] == 0 and actor.reserve[actor.weapon] == 0:
-		if actor.weapon == "br":
+		var other: String = actor.inventory[1] if actor.weapon == actor.inventory[0] else actor.inventory[0]
+		if other == "sword" or actor.rounds_left(other) > 0:
 			actor.perform_action("swap_weapon")
 	elif hold_fire <= 0.0:
 		actor.flags |= actor.S_SHOOT

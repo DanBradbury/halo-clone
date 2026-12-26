@@ -1,6 +1,7 @@
-// Weathered temple stone and aged metal for every architectural box.
-// Boxes are unit cubes scaled by their instance transform, so the face-local position gives
-// distances to each edge in metres. That drives a painted chamfer, crevice grime and panel carving.
+// Every architectural surface: temple stone, composite panels, floors and aged metal.
+// Boxes come from Look.box_mesh(), a unit cube whose vertices are pulled in here by a fixed number
+// of metres, so each block has a true chamfer however it is scaled. Relief is a height function
+// sampled three times, which gives a proper normal and fades out before it can shimmer at range.
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
@@ -8,59 +9,179 @@ uniform vec4 base_color : source_color = vec4(.43, .45, .37, 1.);
 uniform vec4 alt_color : source_color = vec4(.31, .35, .34, 1.);
 uniform vec4 moss_color : source_color = vec4(.22, .27, .16, 1.);
 uniform float moss_amount = .45;
-// 0 plain block, 1 carved panels and floor tiles, 2 hexagonal trim, 3 worn metal plate
+// 0 plain, 1 temple blocks and slabs, 2 hexagonal trim, 3 riveted plate, 4 composite panels, 5 composite floor
 uniform int pattern = 1;
-uniform float bevel = .07;
+uniform float bevel = .05;
 uniform bool boxed = true;
 uniform float scale = 1.;
-uniform float rough = .88;
+uniform float rough = .8;
 uniform float metal = 0.;
 uniform float carve_depth = 1.;
 uniform float stains = 1.;
+uniform float wetness = 0.;
+uniform sampler2D detail : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D detail_normal : repeat_enable, filter_linear_mipmap_anisotropic;
 
 varying vec3 wpos;
 varying vec3 wnorm;
 varying vec3 lpos;
 varying vec3 lnorm;
-varying vec3 lscale;
-varying vec3 ax;
-varying vec3 ay;
-varying vec3 az;
+varying flat vec3 lscale;
+varying flat vec3 ax;
+varying flat vec3 ay;
+varying flat vec3 az;
 
-float hash3(vec3 p) {
-	p = fract(p * .31831 + vec3(.21, .47, .83));
-	p *= 17.;
-	return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
-}
 float hash2(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+	vec3 q = fract(vec3(p.xyx) * .1031);
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.x + q.y) * q.z);
 }
-float grain(vec3 p) {
-	vec3 i = floor(p), f = fract(p);
-	f = f * f * (3. - 2. * f);
-	return mix(mix(mix(hash3(i), hash3(i + vec3(1, 0, 0)), f.x), mix(hash3(i + vec3(0, 1, 0)), hash3(i + vec3(1, 1, 0)), f.x), f.y),
-		mix(mix(hash3(i + vec3(0, 0, 1)), hash3(i + vec3(1, 0, 1)), f.x), mix(hash3(i + vec3(0, 1, 1)), hash3(i + vec3(1)), f.x), f.y), f.z);
+
+// 0 at the bottom of a groove of width w, 1 outside it. Fades out once it is thinner than a pixel.
+float cut(float d, float w, float aa) {
+	return mix(1., smoothstep(w * .3 - aa, w + aa, d), clamp(w * 1.6 / max(aa, 1e-5), 0., 1.));
 }
-float fbm(vec3 p) {
-	return grain(p) * .5 + grain(p * 2.03) * .3 + grain(p * 4.1) * .2;
+
+float box_edge(vec2 p, vec2 half_size) {
+	vec2 q = half_size - abs(p);
+	return min(q.x, q.y);
 }
-// Height of a groove line of width w at distance d: 0 in the cut, 1 outside, with a short chamfer.
-float cut(float d, float w) {
-	return smoothstep(w * .45, w, d);
+
+// Distance inside a rectangle whose corners are clipped at 45 degrees.
+float clipped(vec2 p, vec2 half_size, float corner) {
+	vec2 q = half_size - abs(p);
+	return min(min(q.x, q.y), (q.x + q.y - corner) * .7071);
+}
+
+// x: height (0 groove, 1 surface). y: raised or recessed panel mask. z: a random value per panel.
+vec3 relief(vec2 uv, vec2 fl, vec2 fs, bool flat_face, float aa) {
+	float h = 1.;
+	float panel = 0.;
+	float id = .5;
+	if (pattern == 1 && flat_face) {
+		float t = 2.6 * scale;
+		vec2 cell = floor(uv / t);
+		vec2 f = (fract(uv / t) - .5) * t;
+		float e = box_edge(f, vec2(t * .5));
+		id = hash2(cell);
+		h = cut(e, .035, aa);
+		if (id < .38) {
+			h = min(h, mix(1., cut(abs(clipped(f, vec2(t * .5 - .36 * scale), .3)), .026, aa), .8));
+			panel = step(.36 * scale, e);
+		} else if (id < .58) {
+			vec2 g = id < .48 ? f.yx : f;
+			float steps = abs(g.y - (g.x < 0. ? -.45 : .45));
+			float riser = abs(g.x) + step(.45, abs(g.y)) * 10.;
+			h = min(h, mix(1., cut(min(steps, riser), .024, aa), .8));
+		}
+	} else if (pattern == 1) {
+		// Staggered masonry. Some courses carry an engraved stepped chevron.
+		vec2 c = vec2(2.7, 1.75) * scale;
+		vec2 q = uv / c;
+		q.x += .5 * mod(floor(q.y), 2.);
+		vec2 f = (fract(q) - .5) * c;
+		id = hash2(floor(q) + 7.1);
+		float e = clipped(f, c * .5, .06);
+		h = cut(e, .04, aa);
+		float inset = .22 * scale;
+		float recess = smoothstep(inset - .03 - aa, inset + .03 + aa, clipped(f, c * .5, .5));
+		h = min(h, 1. - .35 * recess * step(.3, id));
+		panel = recess * step(.3, id);
+		if (id > .74) {
+			float v = f.y + abs(f.x) * .9;
+			float lines = max(min(abs(v - .08), abs(v + .14)), abs(f.x) - .42 * scale);
+			h = min(h, mix(1., .3 + .7 * cut(lines, .03, aa), recess));
+		}
+	} else if (pattern == 2) {
+		// A hexagonal border chain along the long axis of the strip.
+		vec2 L = fs.x >= fs.y ? fl : fl.yx;
+		float H = min(fs.x, fs.y);
+		if (H > .04 && H < 3.) {
+			float period = H * 1.65;
+			vec2 g = vec2((fract(L.x / period) - .5) * period, L.y) / H;
+			float hexd = max(abs(g.y), abs(g.x) * .866 + abs(g.y) * .5);
+			float a = aa / H;
+			h = cut(abs(hexd - .3), .07, a) * cut(.5 - abs(g.y), .08, a);
+			panel = 1. - smoothstep(.3 - a, .3 + a, hexd);
+		}
+	} else if (pattern == 3) {
+		vec2 c = vec2(1.6, 1.2) * scale;
+		vec2 f = (fract(uv / c) - .5) * c;
+		id = hash2(floor(uv / c));
+		h = cut(clipped(f, c * .5, .05), .022, aa);
+		vec2 bolt = abs(f) - c * .5 + .11;
+		h = min(h, mix(1., cut(abs(length(bolt) - .028), .012, aa), .7));
+	} else if (pattern == 4) {
+		// Panels are fitted to each block, so none is ever cut off at a corner.
+		vec2 want = vec2(2.4, 1.6) * scale;
+		vec2 n = boxed ? max(round(fs / want), vec2(1.)) : vec2(1.);
+		vec2 c = boxed ? fs / n : want;
+		vec2 q = boxed ? (fl + fs * .5) / c : uv / c;
+		vec2 f = (fract(q) - .5) * c;
+		id = hash2(floor(q) + floor(fs * 3.7));
+		float m = min(c.x, c.y);
+		if (m > .3) {
+			float corner = min(.22, m * .22);
+			float e = clipped(f, c * .5, .02);
+			h = cut(e, .026, aa);
+			float rim = min(.13, m * .13);
+			float inner = clipped(f, c * .5 - rim, corner);
+			panel = smoothstep(-aa, .022 + aa, inner);
+			h = min(h, 1. - .45 * panel);
+			vec2 bolt = abs(f) - c * .5 + rim * .55;
+			if (m > .8) { h = min(h, mix(1., cut(abs(length(bolt) - .018), .010, aa), .6)); }
+			if (id > .72 && m > .9) {
+				// Louvred vent.
+				float slot = box_edge(f - vec2(0., -c.y * .1), vec2(c.x * .26, c.y * .17));
+				float blade = abs(fract(f.y / .075) - .5) * .075;
+				h = min(h, mix(1., .55 * cut(blade, .02, aa), smoothstep(0., .02 + aa, slot)));
+			} else if (id > .42 && m > .7) {
+				// A shallow stepped inlay line.
+				float y = f.y + (f.x > c.x * .12 ? -c.y * .14 : c.y * .1);
+				float joint = abs(f.x - c.x * .12) + step(c.y * .14, f.y) * 9. + step(f.y, -c.y * .1) * 9.;
+				h = min(h, mix(1., .55 * cut(min(abs(y), joint), .016, aa) + .1, panel));
+			}
+		}
+	} else if (pattern == 5) {
+		// Four-metre deck plates split into halves, quarters or a framed anti-slip pad.
+		vec2 t = vec2(4.) * scale;
+		vec2 cell = floor(uv / t);
+		float r = hash2(cell + 3.3);
+		if (r > .66) { t.x *= .5; }
+		else if (r > .33) { t.y *= .5; }
+		vec2 f = (fract(uv / t) - .5) * t;
+		id = hash2(floor(uv / t) + 11.7);
+		float e = clipped(f, t * .5, .05);
+		h = cut(e, .03, aa);
+		float inner = clipped(f, t * .5 - .26, .34);
+		h = min(h, mix(1., cut(abs(inner), .018, aa), .75));
+		panel = smoothstep(-aa, aa + .01, inner);
+		if (id > .6) {
+			vec2 g = mat2(vec2(.7071, .7071), vec2(-.7071, .7071)) * uv / .13;
+			vec2 stud = abs(fract(g) - .5);
+			float lug = smoothstep(.34, .2, max(stud.x, stud.y));
+			h = min(h, 1. - .22 * panel * (1. - lug) * clamp(1. - aa * 14., 0., 1.));
+		}
+	}
+	return vec3(mix(1., h, carve_depth), panel, id);
 }
 
 void vertex() {
-	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz;
-	wnorm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.)).xyz);
-	lpos = VERTEX;
+	mat4 m = MODEL_MATRIX;
+	lscale = vec3(length(m[0].xyz), length(m[1].xyz), length(m[2].xyz));
+	ax = m[0].xyz / lscale.x;
+	ay = m[1].xyz / lscale.y;
+	az = m[2].xyz / lscale.z;
 	lnorm = NORMAL;
-	ax = MODEL_MATRIX[0].xyz;
-	ay = MODEL_MATRIX[1].xyz;
-	az = MODEL_MATRIX[2].xyz;
-	lscale = vec3(length(ax), length(ay), length(az));
-	ax /= lscale.x;
-	ay /= lscale.y;
-	az /= lscale.z;
+	if (boxed) {
+		float b = min(bevel, .28 * min(lscale.x, min(lscale.y, lscale.z)));
+		VERTEX = sign(VERTEX) * (.5 - (1. - abs(NORMAL)) * b / lscale);
+		wnorm = ax * NORMAL.x + ay * NORMAL.y + az * NORMAL.z;
+	} else {
+		wnorm = normalize(ax * NORMAL.x / lscale.x + ay * NORMAL.y / lscale.y + az * NORMAL.z / lscale.z);
+	}
+	lpos = VERTEX;
+	wpos = (m * vec4(VERTEX, 1.)).xyz;
 }
 
 void fragment() {
@@ -68,148 +189,89 @@ void fragment() {
 	vec3 n = normalize(wnorm);
 	vec3 an = abs(n);
 	bool flat_face = an.y > .65;
-	vec2 wuv = flat_face ? p.xz : (an.x > an.z ? vec2(p.z, p.y) : vec2(p.x, p.y));
 
-	// Face-local coordinates in metres, centred on the face.
-	vec2 fl = wuv;
+	// World-aligned face coordinates, with the tangent frame that goes with them.
+	vec2 uv;
+	vec3 tu;
+	vec3 tv;
+	if (flat_face) { uv = p.xz; tu = vec3(1, 0, 0); tv = vec3(0, 0, 1); }
+	else if (an.x > an.z) { uv = p.zy; tu = vec3(0, 0, 1); tv = vec3(0, 1, 0); }
+	else { uv = p.xy; tu = vec3(1, 0, 0); tv = vec3(0, 1, 0); }
+
+	vec2 fl = uv;
 	vec2 fs = vec2(1e4);
 	float edge = 1e4;
 	float bottom = 1e4;
 	if (boxed) {
 		vec3 aln = abs(lnorm);
 		vec2 l;
-		vec3 ta;
-		vec3 tb;
-		if (aln.x > aln.y && aln.x > aln.z) { l = lpos.zy; fs = lscale.zy; ta = az; tb = ay; }
-		else if (aln.y > aln.z) { l = lpos.xz; fs = lscale.xz; ta = ax; tb = az; }
-		else { l = lpos.xy; fs = lscale.xy; ta = ax; tb = ay; }
+		if (aln.x > aln.y && aln.x > aln.z) { l = lpos.zy; fs = lscale.zy; tu = az; tv = ay; }
+		else if (aln.y > aln.z) { l = lpos.xz; fs = lscale.xz; tu = ax; tv = az; }
+		else { l = lpos.xy; fs = lscale.xy; tu = ax; tv = ay; }
 		fl = l * fs;
 		vec2 d = (.5 - abs(l)) * fs;
 		edge = min(d.x, d.y);
-		float bv = min(bevel, .3 * min(fs.x, fs.y));
-		vec2 w = 1. - smoothstep(0., bv, d);
-		// Tilting the normal near each edge reads as a lit chamfer without extra geometry.
-		n = normalize(n + (ta * sign(l.x) * w.x + tb * sign(l.y) * w.y) * 1.1);
-		if (!flat_face && ay.y > .9) {
-			bottom = (lpos.y + .5) * lscale.y;
-		}
+		if (!flat_face && ay.y > .9) { bottom = (lpos.y + .5) * lscale.y; }
+		// Measured along the block's own axes, so turned blocks and ramps keep their pattern square.
+		uv = vec2(dot(p, tu), dot(p, tv));
 	}
 
-	float h = 1.;      // carved height field, 1 = surface, 0 = bottom of a groove
-	float groove = 0.; // crevices collect dirt and moss
-	float panel = 0.;
-	if (pattern == 1) {
-		if (flat_face) {
-			// Heavy floor slabs with geometric inlays.
-			float t = 2.6 * scale;
-			vec2 cell = floor(wuv / t);
-			vec2 f = fract(wuv / t);
-			vec2 e2 = min(f, 1. - f) * t;
-			float e = min(e2.x, e2.y);
-			h = cut(e, .04);
-			float r = hash2(cell);
-			if (r < .38) {
-				float inset = abs(e - .4 * scale);
-				h = min(h, cut(inset, .024));
-				panel = step(.4 * scale, e);
-			} else if (r < .58) {
-				vec2 g = f - .5;
-				if (r < .48) g = g.yx;
-				float step_line = abs(g.y - (g.x < 0. ? -.18 : .18)) * t;
-				float riser = abs(g.x) * t + step(.18, abs(g.y)) * 10.;
-				h = min(h, cut(min(step_line, riser), .022));
-			}
-		} else {
-			// Staggered recessed wall panels; some carry an engraved stepped chevron.
-			vec2 c = vec2(2.7, 1.75) * scale;
-			vec2 q = wuv / c;
-			float row = floor(q.y);
-			q.x += .5 * mod(row, 2.);
-			vec2 cell = floor(q);
-			vec2 f = fract(q);
-			vec2 e2 = min(f, 1. - f) * c;
-			float e = min(e2.x, e2.y);
-			h = cut(e, .04);
-			float inset = .24 * scale;
-			float recess = smoothstep(inset - .04, inset + .04, e);
-			h = min(h, 1. - .3 * recess);
-			panel = recess;
-			float r = hash2(cell + 7.1);
-			if (r > .74) {
-				vec2 g = (f - .5) * c;
-				float v = g.y + abs(g.x) * .9;
-				float lines = min(abs(v - .08), abs(v + .14));
-				lines = max(lines, abs(g.x) - .42 * scale);
-				h = min(h, mix(1., .45 + .55 * cut(lines, .028), recess));
-			}
-		}
-	} else if (pattern == 2) {
-		// Hexagonal border chain running along the long axis of the strip.
-		vec2 L = fs.x >= fs.y ? fl : fl.yx;
-		float H = min(fs.x, fs.y);
-		if (H > .04 && H < 3.) {
-			float period = H * 1.65;
-			vec2 g = vec2((fract(L.x / period) - .5) * period, L.y) / H;
-			float hexd = max(abs(g.y), abs(g.x) * .866 + abs(g.y) * .5);
-			h = cut(abs(hexd - .3), .06) * cut(.5 - abs(g.y), .08);
-			panel = 1. - step(.3, hexd);
-		}
-	} else if (pattern == 3) {
-		float plate = 1.2 * scale;
-		vec2 f = fract(wuv / plate);
-		float e = min(min(f.x, 1. - f.x), min(f.y, 1. - f.y)) * plate;
-		h = cut(e, .02);
-	}
-	h = mix(1., h, carve_depth);
-	groove = 1. - h;
+	vec2 px = fwidth(uv);
+	float aa = max(px.x, px.y) * .5;
+	vec3 r = relief(uv, fl, fs, flat_face, aa);
+	float e = max(.004, aa * 1.2);
+	vec2 dh = vec2(relief(uv + vec2(e, 0.), fl + vec2(e, 0.), fs, flat_face, aa).x,
+		relief(uv + vec2(0., e), fl + vec2(0., e), fs, flat_face, aa).x) - r.x;
+	float groove = 1. - r.x;
+	float panel = r.y;
 
-	// Painted colour: low-frequency drift between olive and slate, then grime on top.
-	float drift = fbm(p * .19);
-	float weather = fbm(p * .7);
-	float speck = grain(p * 23.);
-	vec3 col = mix(base_color.rgb, alt_color.rgb, smoothstep(.3, .75, drift));
-	col *= .78 + weather * .38 + (speck - .5) * .1;
-	col *= mix(.92, 1.1, panel * .5);
-	// Floors lean toward the cooler slate; walls keep the olive.
-	if (flat_face && n.y > 0.) {
-		col = mix(col, alt_color.rgb * (.8 + weather * .4), .45);
-	}
+	vec4 broad = texture(detail, uv * .031);
+	vec4 mid = texture(detail, uv * .137 + .31);
+	vec4 fine = texture(detail, uv * .71);
+	vec3 bump = texture(detail_normal, uv * .62).xyz * 2. - 1.;
+	vec3 bump2 = texture(detail_normal, uv * .17 + .4).xyz * 2. - 1.;
 
-	// Moss grows on upward faces and inside carving.
-	float moss = smoothstep(.6, .8, weather + .12 * (grain(p * 9.) - .5) + .06 * n.y + groove * .3);
-	col = mix(col, moss_color.rgb * (.8 + speck * .35), moss * moss_amount);
+	n = normalize(n - (tu * dh.x + tv * dh.y) / e * .020 + (tu * bump.x - tv * bump.y) * .16 + (tu * bump2.x - tv * bump2.y) * .20);
 
-	// Water streaks run down walls; dark blotches stain floors.
+	// Paint: broad drift between the two tones, a slight shift per panel, then dirt.
+	vec3 col = mix(base_color.rgb, alt_color.rgb, smoothstep(.34, .70, broad.r));
+	col *= .90 + .20 * r.z;
+	col *= .80 + mid.r * .26 + fine.g * .18;
+	col *= mix(1., .90, panel);
+	if (flat_face && n.y > 0.) { col = mix(col, alt_color.rgb * (.7 + mid.r * .6), .3); }
+
+	float up = max(n.y, 0.);
+	float moss = smoothstep(.60, .74, broad.g * .25 + mid.r * .75 + groove * .22 + up * .05) * moss_amount;
+	col = mix(col, moss_color.rgb * (.65 + fine.g * .7), moss);
+
+	// Rain streaks on walls, dull patches on floors.
 	if (!flat_face) {
-		float streak = fbm(vec3(wuv.x * 3.1, wuv.y * .22, p.x * .1 + p.z * .1));
-		col *= 1. - smoothstep(.5, .85, streak) * .35 * stains;
-	} else if (n.y > 0.) {
-		float blot = fbm(p * .45 + 3.7);
-		float stain = smoothstep(.62, .74, blot) * stains;
-		col = mix(col, col * vec3(.42, .36, .32), stain * .7);
+		float streak = texture(detail, vec2(uv.x * .33, uv.y * .022)).r * .7 + texture(detail, vec2(uv.x * 1.3, uv.y * .05)).g * .3;
+		col *= 1. - smoothstep(.50, .74, streak) * .38 * stains;
+	} else {
+		col = mix(col, col * vec3(.58, .55, .52), smoothstep(.56, .70, mid.r * .5 + broad.r * .5) * stains * .6);
 	}
 
-	// Crevice and chamfer read: dark grooves, a lighter worn rim along each bevel.
-	float rim = boxed ? 1. - smoothstep(0., min(bevel, .3 * min(fs.x, fs.y)), edge) : 0.;
-	float wear = smoothstep(.35, .7, grain(p * 6.5));
-	col = mix(col, col * 1.32 + .015, rim * wear * .55);
-	col *= 1. - groove * .45;
-	// Contact shadow at the foot of upright blocks.
-	col *= mix(.5, 1., smoothstep(0., .75, bottom));
+	// Edges lose their paint first. Chips and scratches show brighter material beneath.
+	float rim = boxed ? 1. - smoothstep(bevel * .7, bevel * 2.2 + .02, edge) : 0.;
+	float worn = rim * smoothstep(.36, .62, fine.r * .5 + mid.g * .5);
+	float scratch = fine.b * smoothstep(.45, .65, mid.r) * (1. - groove);
+	col = mix(col, col * 1.45 + .03, clamp(worn * .75 + scratch * .35, 0., 1.));
+	col *= 1. - groove * .55;
+	col *= 1. - fine.a * .18;
+	col *= mix(.55, 1., smoothstep(0., .5, bottom + mid.r * .25));
 
-	// Bump the carving from screen-space height derivatives.
-	vec3 nv = normalize((VIEW_MATRIX * vec4(n, 0.)).xyz);
-	float hb = h * .03;
-	vec3 dpx = dFdx(VERTEX);
-	vec3 dpy = dFdy(VERTEX);
-	vec3 r1 = cross(dpy, nv);
-	vec3 r2 = cross(nv, dpx);
-	float det = dot(dpx, r1);
-	vec3 grad = sign(det) * (dFdx(hb) * r1 + dFdy(hb) * r2);
-	NORMAL = normalize(abs(det) * nv - grad);
+	float gloss = rough + (fine.g - .5) * .18 + groove * .12 - worn * .22 * (metal + .25) - scratch * .15;
+	float puddle = wetness * up * smoothstep(.50, .62, broad.r * .55 + mid.r * .45 + groove * .12);
+	col *= 1. - puddle * .45;
+	gloss = mix(gloss, .06, puddle);
+	n = normalize(mix(n, normalize(wnorm), puddle * .85));
 
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.)).xyz);
 	ALBEDO = col;
-	ROUGHNESS = clamp(rough + groove * .1 - rim * wear * .15 * metal, 0., 1.);
-	METALLIC = metal * (1. - groove * .5);
-	SPECULAR = mix(.28, .5, metal);
+	ROUGHNESS = clamp(gloss, .04, 1.);
+	METALLIC = clamp(metal * (1. - groove * .6) * (1. - moss) + worn * .12, 0., 1.);
+	SPECULAR = mix(.42, .55, metal);
+	AO = 1. - groove * .6;
+	AO_LIGHT_AFFECT = .35;
 }
