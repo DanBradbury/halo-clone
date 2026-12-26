@@ -16,13 +16,21 @@ const MuzzleFlash = preload("res://player/muzzle_flash.gd")
 const RocketShell = preload("res://player/rocket_shell.gd")
 const Look = preload("res://look/look.gd")
 const Moves = preload("res://player/moves.gd")
+const Matches = preload("res://match_options.gd")
 # Where the off hand sits in the first-person models.
 const VIEW_SUPPORT := Vector3(-.068,-.065,-.235)
 const FRAG_RADIUS := 6.0
+# The helmet, measured from the neck joint. A sniper round through it always kills.
+const HEAD_CENTER := Vector3(0,.17,0)
+const HEAD_RADIUS := .18
 const CAPACITY := {"br":36,"pistol":12,"shotgun":8,"rocket":2,"sniper":4,"sword":0,"smg":32,"repeater":26,"crystal":18}
 const BR_SHOT_INTERVAL := 1.0 / 15.0
 const BR_RECOVERY := 0.35
 const BR_BURST_INTERVAL := 2.0 * BR_SHOT_INTERVAL + BR_RECOVERY
+# A pellet does full damage up to SHOTGUN_CLOSE metres, then fades to SHOTGUN_FAINT of it at SHOTGUN_FAR.
+const SHOTGUN_CLOSE := 4.0
+const SHOTGUN_FAR := 14.0
+const SHOTGUN_FAINT := .2
 const INTERVAL := {"br":BR_BURST_INTERVAL,"pistol":.23,"shotgun":.88,"rocket":1.0,"sniper":.9,"sword":.8,"smg":.088,"repeater":.14,"crystal":.19}
 const HEIGHT := 1.90
 const CROUCH_HEIGHT := 1.14
@@ -42,6 +50,9 @@ const MELEE_DAMAGE := 70
 const MELEE_CLOSE := 2.5
 const MELEE_RANGE := 4.2
 const MELEE_REST := .70
+const MELEE_SWING := .60
+# How long a gun takes to come up before it can fire.
+const DRAW_TIME := .25
 const WALK := 3.0
 const CROUCH_SPEED := 1.9
 const S_WALK := 1
@@ -73,6 +84,8 @@ var last_detonated := 0
 var active_grenades := {}
 var tether := Repeater.new()
 var hit_feedback := HitFeedback.new()
+## What each life starts with. Set by the match before the player enters the tree.
+var loadout: Dictionary = Matches.STANDARD
 var weapon := "br"
 var inventory := ["br","pistol"]
 ## The gun a flag carrier goes back to once their hands are free.
@@ -104,6 +117,9 @@ var crouched := false
 var air_tucked := false
 var jump_queued := false
 var cooldown := 0.0
+# What was left of a gun's recovery when it was put away, so switching back and forth never fires it faster.
+var gun_rest := {}
+var swap_wanted := false
 var br_fire_queued := false
 var burst_left := 0
 var burst_clock := 0.0
@@ -204,22 +220,24 @@ func _ready_for_snapshots() -> void:
 	if ragdoll: _show_death.rpc_id(id,travel_revision,ragdoll.pose())
 
 func reset_loadout() -> void:
-	grenades = 2
+	grenades = loadout.grenades
 	grenade_cooldown = 0.0
-	inventory = ["br","pistol"]
+	inventory = loadout.guns.duplicate()
 	# A carried flag is held like a weapon, but never has rounds.
 	ammo["flag"] = 0
 	reserve["flag"] = 0
+	gun_rest.clear()
 	for id in CAPACITY:
 		ammo[id] = CAPACITY[id]
 		reserve[id] = CAPACITY[id]*3
-	equip("br")
+	equip(inventory[0])
 
 func equip(id: String) -> void:
 	tether.stop()
 	if id == "flag" and weapon != "flag": stowed = weapon
 	weapon = id
 	reload_left = 0
+	swap_wanted = false
 	br_fire_queued = false
 	burst_left = 0
 	for child in world_mount.get_children():
@@ -271,9 +289,10 @@ static func special(id: String) -> bool:
 func rounds_left(id: String) -> int:
 	return ammo[id]+reserve[id]
 
-## The special guns this player would leave behind. Spent ones are gone; a sword never is.
+## The special guns this player would leave behind. Spent ones are gone; a sword never is,
+## but nobody needs one off the ground when everyone spawns with it.
 func droppable() -> Array:
-	return inventory.filter(func(id): return special(id) and (id == "sword" or rounds_left(id) > 0))
+	return inventory.filter(func(id): return special(id) and (not loadout.guns.has("sword") if id == "sword" else rounds_left(id) > 0))
 
 ## Takes a dropped gun with exactly the rounds left in it. Returns the rounds that would not fit, or -1 if none were taken.
 func take_dropped(id: String, rounds: int) -> int:
@@ -396,12 +415,19 @@ func perform_action(action: String) -> void:
 					trigger()
 		"reload": start_reload()
 		"swap_weapon":
-			if cooldown<=0 and weapon!="flag":
-				equip(inventory[1] if weapon==inventory[0] else inventory[0])
-				cooldown = .25
+			# Remembered until the shot or swing under way is over, so one press is always enough.
+			swap_wanted = weapon!="flag"
+			_try_swap()
 		"melee":
 			# Remembered briefly, so a press just before the last blow has recovered still counts.
 			melee_wanted = .22
+
+## Only a burst, a lunge or a melee swing holds a switch up. A gun recovers from its last shot in its holster.
+func _try_swap() -> void:
+	if not swap_wanted or burst_left>0 or dash_left>0 or melee_rest>MELEE_REST-MELEE_SWING+.000001: return
+	gun_rest[weapon] = cooldown
+	equip(inventory[1] if weapon==inventory[0] else inventory[0])
+	cooldown = maxf(DRAW_TIME,gun_rest.get(weapon,0.0))
 
 func start_reload() -> void:
 	if weapon!="sword" and reload_left<=0 and burst_left==0 and ammo[weapon]<CAPACITY.get(weapon,0) and reserve[weapon]>0:
@@ -474,7 +500,7 @@ func simulate(delta: float) -> void:
 func _melee() -> void:
 	melee_wanted = 0
 	melee_rest = MELEE_REST
-	cooldown = maxf(cooldown,.60)
+	cooldown = maxf(cooldown,MELEE_SWING)
 	tether.stop()
 	set_cloak(0)
 	reload_left = 0
@@ -751,6 +777,24 @@ func ray(start: Vector3, end: Vector3, ignored: Array[RID]) -> Dictionary:
 	var query := PhysicsRayQueryParameters3D.create(start,end,3,ignored)
 	return get_world_3d().direct_space_state.intersect_ray(query)
 
+## The nearest enemy head on a shot's path, unless `impact` shows something else was in the way first.
+## The body capsule alone is not enough: from below a shot enters it at the chest, and a leaning head pokes out of it.
+func head_in_line(start: Vector3, end: Vector3, impact: Dictionary) -> Dictionary:
+	var found := {}
+	var best := INF
+	for actor in get_tree().get_nodes_in_group("arena_players"):
+		if not enemy(actor): continue
+		var limit := INF
+		if not impact.is_empty() and impact.collider != actor: limit = start.distance_to(impact.position)
+		var center: Vector3 = actor.avatar.head.global_transform*HEAD_CENTER
+		var touch := Geometry3D.segment_intersects_sphere(start,end,center,HEAD_RADIUS)
+		if touch.is_empty(): continue
+		var distance := start.distance_to(touch[0])
+		if distance >= minf(best,limit): continue
+		best = distance
+		found = {"position": touch[0],"normal": touch[1],"collider": actor}
+	return found
+
 func enemy(actor) -> bool:
 	return actor != self and actor.is_in_group("arena_players") and actor.alive and (team<0 or team!=actor.team)
 
@@ -776,6 +820,7 @@ func weapons_tick(delta: float) -> void:
 	if recovery<=0:
 		shield = minf(80,shield+delta*20)
 	cooldown = maxf(0,cooldown-delta)
+	for id in gun_rest: gun_rest[id] = maxf(0,gun_rest[id]-delta)
 	melee_rest = maxf(0,melee_rest-delta)
 	melee_wanted = maxf(0,melee_wanted-delta)
 	if melee_wanted>0 and melee_rest<=0 and dash_left<=0 and not (weapon=="sword" and cooldown>0): _melee()
@@ -793,6 +838,7 @@ func weapons_tick(delta: float) -> void:
 			burst_clock += BR_SHOT_INTERVAL
 			fire_round()
 			if burst_left == 0: cooldown = BR_RECOVERY
+	_try_swap()
 	if weapon=="repeater":
 		if (flags & S_SHOOT)!=0 and controls_enabled and reload_left<=0:
 			trigger()
@@ -867,20 +913,22 @@ func fire_round() -> void:
 			direction = (forward+camera.global_basis.x*cos(angle)*radius+camera.global_basis.y*sin(angle)*radius).normalized()
 		var reach := 28.0 if weapon=="shotgun" else 128.0
 		var impact := ray(start,start+direction*reach,[get_rid()])
+		var skull := head_in_line(start,start+direction*reach,impact) if weapon=="sniper" else {}
+		if not skull.is_empty(): impact = skull
 		ends.append(impact.get("position",start+direction*reach))
 		normals.append(impact.get("normal",Vector3.ZERO))
 		kinds.append(surface_of(impact))
 		if impact.is_empty(): continue
 		var victim = impact.collider
 		if not enemy(victim): continue
-		var head: bool = impact.position.y-victim.global_position.y>victim.capsule.height*.80
+		var head: bool = not skull.is_empty() or impact.position.y-victim.global_position.y>victim.capsule.height*.80
 		var damage: float
 		match weapon:
 			"smg": damage = 10 if head else 7
 			"br": damage = 9 if head else 7
 			"pistol": damage = 35 if head else 23
-			"sniper": damage = 125 if head else 70
-			_: damage = 12.5
+			"sniper": damage = maxf(125,victim.shield+victim.health) if head else 70.0
+			_: damage = 12.5*clampf(remap(start.distance_to(impact.position),SHOTGUN_CLOSE,SHOTGUN_FAR,1.0,SHOTGUN_FAINT),SHOTGUN_FAINT,1.0)
 		victim.hurt(damage,peer_id,weapon,start)
 		hit_any = true
 		if not victim.alive: killed = true

@@ -2,6 +2,8 @@ extends Node3D
 
 # Coordinates are in metres. A spawn transform places a player's feet above the deck.
 var pickup_nodes: Dictionary = {}
+## Set before entering the tree to leave out every weapon and grenade.
+var bare := false
 var _materials: Dictionary = {}
 var _batches: Dictionary = {}
 var _static_body := StaticBody3D.new()
@@ -352,6 +354,7 @@ func _label(caption: String, pos: Vector3, yaw: float, scale_per_pixel: float, t
 	add_child(label)
 
 func _pickup(id: String, pos: Vector3) -> void:
+	if bare: return
 	var anchor := Node3D.new()
 	anchor.name = id.capitalize()
 	anchor.position = pos

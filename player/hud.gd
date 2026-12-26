@@ -346,7 +346,7 @@ func prompt(center: Vector2, offset_y: float, value: String, tint: Color) -> voi
 
 ## Score at a glance, bottom right. Oddball and Capture the Flag carry their own readouts.
 func draw_standing(bounds: Vector2, bottom: float) -> void:
-	if game == null or game.mode not in ["Death Match","Team Death Match","Slayer"]: return
+	if game == null or (game.mode != "Team Death Match" and game.mode not in game.Matches.FREE_FOR_ALL): return
 	var rows: Array = []
 	var goal := 50.0 if game.mode == "Team Death Match" else 25.0
 	var me: int = actor.peer_id

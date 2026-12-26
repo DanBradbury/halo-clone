@@ -120,6 +120,7 @@ func _world() -> void:
 	_hide_backdrop()
 	arena = {Matches.TEMPLE: Shrines, Matches.JUNGLE: Jungle}.get(map_name,Arena).new()
 	arena.name = "Arena"
+	arena.bare = Matches.LOADOUTS.has(mode)
 	add_child(arena)
 	if mode in ["Capture the Flag","Oddball"]:
 		objectives = Objectives.new()
@@ -259,6 +260,7 @@ func _spawn(id: int, team: int, start: Transform3D) -> void:
 	p.peer_id = id
 	p.team = team
 	p.transform = start
+	p.loadout = Matches.LOADOUTS.get(mode,Matches.STANDARD)
 	actors.add_child(p)
 	if p.hud: p.hud.game = self
 	if multiplayer.is_server():
@@ -313,7 +315,7 @@ func _died(id: int,killer: int) -> void:
 	scores[killer] += point
 	if teams[killer] >= 0:
 		team_scores[teams[killer]] += point
-	if (mode in ["Death Match","Slayer"] and scores[killer] >= 25) or team_scores.max() >= 50:
+	if (mode in Matches.FREE_FOR_ALL and scores[killer] >= 25) or team_scores.max() >= 50:
 		round_end = Time.get_ticks_msec() + 6000
 	_score_update.rpc(scores,team_scores,round_end > 0,stats)
 
@@ -374,8 +376,7 @@ func _oddball_final_ten(id: int) -> void:
 
 func _announce_round() -> void:
 	round_announced = true
-	var filename := mode.to_lower().replace(" ","_")
-	announcer.stream = load("res://player/audio/announcer/%s.wav" % filename)
+	announcer.stream = load(Matches.announcement(mode))
 	announcer.play()
 
 var summary := ""

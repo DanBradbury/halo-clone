@@ -265,6 +265,7 @@ func _arms(items: Array) -> void:
 		_stock("%s_%d" % [item[0],number],item[0],at+Vector3.UP*(.68 if item[0] != "sword" else .95),at.y,item[2])
 
 func _stock(key: String, kind: String, at: Vector3, floor_y: float, seconds: int) -> void:
+	if bare and kind != "camo": return
 	var anchor := Node3D.new()
 	anchor.name = key
 	anchor.position = turn(at,_quarter)

@@ -1,6 +1,6 @@
 # Vector Fall
 
-A Godot 4.5 multiplayer arena FPS with three maps. The Arena hosts 2, 4, 6, 8, or 10 players for Death Match (25 kills) or Team Death Match (50 team kills). Four Shrines hosts up to 16 players for Slayer, Oddball, or Capture the Flag. Overgrowth hosts up to 16 players for Death Match, Team Death Match, Oddball, or Capture the Flag. Both are built for 6 to 8. After six seconds the next round starts in the same lobby.
+A Godot 4.5 multiplayer arena FPS with three maps. The Arena hosts 2, 4, 6, 8, or 10 players for Death Match (25 kills) or Team Death Match (50 team kills). Four Shrines hosts up to 16 players for Slayer, Oddball, or Capture the Flag. Overgrowth hosts up to 16 players for Death Match, Team Death Match, Oddball, or Capture the Flag. Both are built for 6 to 8. Every map also has Shotty/Sniper and Shotties & Swords. After six seconds the next round starts in the same lobby.
 
 ## Run from source
 
@@ -41,7 +41,9 @@ Choose **Create match**, select the lobby size, select a map and mode, and start
 
 Each life starts with a battle rifle, a pistol, and two frag grenades. Aim and press G to throw. Frags bounce off the arena before detonating. An exposed player with shield loses the shield and keeps their health. Against an unshielded player, damage falls off with distance. Solid cover blocks the blast. Pickups refill the acquired weapon and replace the second slot when needed. On The Arena, the shotgun sits beneath the central platform. Take a perimeter ramp for the sniper or sword, then jump the exposed gap to the rocket launcher. To climb the striped cover blocks directly, jump toward an edge and tuck your legs with Ctrl near the apex.
 
-The 36-round battle rifle fires three-round bursts at 15 rounds per second within each burst. There is a 0.35-second pause after the last shot before the next burst, averaging about 372 rounds per minute. The rifle has 2× zoom. Headshots deal 9 damage and body shots 7, so a fully shielded player falls to the second round of the fifth burst with perfect headshots (2.0 seconds) or to six bursts of body shots (2.55 seconds). A close-range shotgun blast can kill in one shot. Every weapon's reticle turns red when it points at a visible enemy. Aim a rocket at the floor to trade some health for extra height.
+The 36-round battle rifle fires three-round bursts at 15 rounds per second within each burst. There is a 0.35-second pause after the last shot before the next burst, averaging about 372 rounds per minute. The rifle has 2× zoom. Headshots deal 9 damage and body shots 7, so a fully shielded player falls to the second round of the fifth burst with perfect headshots (2.0 seconds) or to six bursts of body shots (2.55 seconds). A sniper headshot always kills, whatever the target's health and shield; a body shot deals 70 damage. A centred shotgun blast kills in one shot up to 4 metres. Beyond that its pellets fade as well as spread, down to a fifth of their damage at 14 metres: two blasts kill at 6 metres and four at 10. Every weapon's reticle turns red when it points at a visible enemy. Aim a rocket at the floor to trade some health for extra height.
+
+Press Q once to switch, even in the middle of a burst or a melee swing: the switch happens as soon as that is over, without waiting for the gun to recover. The new gun is ready a quarter of a second later. A gun keeps recovering while it is away, so switching back and forth does not make it fire faster.
 
 ## Weapons and grenades on the ground
 
@@ -50,6 +52,16 @@ Press E to pick up a gun. It replaces the one in your hands, which is left on th
 Special guns are never lost with their owner. When someone dies, theirs drop where they stood and stay until taken. Only an empty gun disappears. Up to 40 guns can lie on a map at once; past that the oldest goes, starting weapons first. The sword never runs out, so its pad waits until the last one is gone. Everything resets between rounds.
 
 Run over grenades to fill up to two. There is no need to press anything.
+
+## Shotty/Sniper
+
+A free-for-all to 25 kills, on every map. Everyone spawns with a sniper rifle and a shotgun, and no grenades. The map holds no weapons or grenades. The only guns on the ground are those of the fallen, which refill your ammunition. Camouflage stays where a map has it.
+
+## Shotties & Swords
+
+A free-for-all to 25 kills, on every map. Everyone spawns with a shotgun, a sword and two frag grenades. The map holds no weapons or grenades, so the two frags have to last a whole life. The fallen leave their shotguns, which refill your ammunition, but not their swords. Bots shoot on the way in. Up close some draw the sword, and others stay with the shotgun until it is empty.
+
+Custom modes are defined in `LOADOUTS` in `match_options.gd`.
 
 ## Melee
 
@@ -92,12 +104,17 @@ After importing the project, run these checks from the repository root. Close an
 
 ```sh
 godot --headless --fixed-fps 60 --path . --script res://tests/battle_rifle.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/weapon_switch.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/four_shrines.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/overgrowth.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/sword_lunge.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/melee.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/sniper.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/shotgun.gd
 godot --headless --path . --script res://tests/objectives.gd
 godot --headless --path . --script res://tests/pickups.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/shotty_sniper.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/shotties_swords.gd
 godot --headless --path . --script res://tests/match_presentation.gd
 ```
 
