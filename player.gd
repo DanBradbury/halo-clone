@@ -20,6 +20,9 @@ const Matches = preload("res://match_options.gd")
 # Where the off hand sits in the first-person models.
 const VIEW_SUPPORT := Vector3(-.068,-.065,-.235)
 const FRAG_RADIUS := 6.0
+# The helmet, measured from the neck joint. A sniper round through it always kills.
+const HEAD_CENTER := Vector3(0,.17,0)
+const HEAD_RADIUS := .18
 const CAPACITY := {"br":36,"pistol":12,"shotgun":8,"rocket":2,"sniper":4,"sword":0,"smg":32,"repeater":26,"crystal":18}
 const BR_SHOT_INTERVAL := 1.0 / 15.0
 const BR_RECOVERY := 0.35
@@ -754,6 +757,24 @@ func ray(start: Vector3, end: Vector3, ignored: Array[RID]) -> Dictionary:
 	var query := PhysicsRayQueryParameters3D.create(start,end,3,ignored)
 	return get_world_3d().direct_space_state.intersect_ray(query)
 
+## The nearest enemy head on a shot's path, unless `impact` shows something else was in the way first.
+## The body capsule alone is not enough: from below a shot enters it at the chest, and a leaning head pokes out of it.
+func head_in_line(start: Vector3, end: Vector3, impact: Dictionary) -> Dictionary:
+	var found := {}
+	var best := INF
+	for actor in get_tree().get_nodes_in_group("arena_players"):
+		if not enemy(actor): continue
+		var limit := INF
+		if not impact.is_empty() and impact.collider != actor: limit = start.distance_to(impact.position)
+		var center: Vector3 = actor.avatar.head.global_transform*HEAD_CENTER
+		var touch := Geometry3D.segment_intersects_sphere(start,end,center,HEAD_RADIUS)
+		if touch.is_empty(): continue
+		var distance := start.distance_to(touch[0])
+		if distance >= minf(best,limit): continue
+		best = distance
+		found = {"position": touch[0],"normal": touch[1],"collider": actor}
+	return found
+
 func enemy(actor) -> bool:
 	return actor != self and actor.is_in_group("arena_players") and actor.alive and (team<0 or team!=actor.team)
 
@@ -870,19 +891,21 @@ func fire_round() -> void:
 			direction = (forward+camera.global_basis.x*cos(angle)*radius+camera.global_basis.y*sin(angle)*radius).normalized()
 		var reach := 28.0 if weapon=="shotgun" else 128.0
 		var impact := ray(start,start+direction*reach,[get_rid()])
+		var skull := head_in_line(start,start+direction*reach,impact) if weapon=="sniper" else {}
+		if not skull.is_empty(): impact = skull
 		ends.append(impact.get("position",start+direction*reach))
 		normals.append(impact.get("normal",Vector3.ZERO))
 		kinds.append(surface_of(impact))
 		if impact.is_empty(): continue
 		var victim = impact.collider
 		if not enemy(victim): continue
-		var head: bool = impact.position.y-victim.global_position.y>victim.capsule.height*.80
+		var head: bool = not skull.is_empty() or impact.position.y-victim.global_position.y>victim.capsule.height*.80
 		var damage: float
 		match weapon:
 			"smg": damage = 10 if head else 7
 			"br": damage = 9 if head else 7
 			"pistol": damage = 35 if head else 23
-			"sniper": damage = 125 if head else 70
+			"sniper": damage = maxf(125,victim.shield+victim.health) if head else 70.0
 			_: damage = 12.5
 		victim.hurt(damage,peer_id,weapon,start)
 		hit_any = true
