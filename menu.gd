@@ -11,6 +11,7 @@ signal refresh_requested
 signal leave_requested
 signal resume_requested
 
+const Gamepad = preload("res://player/gamepad.gd")
 const Quality = preload("res://look/quality.gd")
 const VEIL = preload("res://look/veil.gdshader")
 const PREVIEWS := {"The Arena": "res://menu/the_arena.jpg", "Four Shrines": "res://menu/four_shrines.jpg", "Overgrowth": "res://menu/overgrowth.jpg"}
@@ -76,7 +77,11 @@ func _ready() -> void:
 		var saved := int(config.get_value("secondary",action,0))
 		if saved != 0:
 			add_binding(action,saved)
-	for setting in ["fov","sensitivity_x","sensitivity_y"]:
+	Gamepad.bind_actions()
+	Input.joy_connection_changed.connect(_pad_changed)
+	ProjectSettings.set_setting("arena/pad_assist",bool(config.get_value("general","pad_assist",true)))
+	ProjectSettings.set_setting("arena/pad_invert",bool(config.get_value("general","pad_invert",false)))
+	for setting in ["fov","sensitivity_x","sensitivity_y","pad_x","pad_y"]:
 		var default_value := 100.0 if setting == "fov" else 5.0
 		var min_value := 60.0 if setting == "fov" else 0.0
 		var max_value := 140.0 if setting == "fov" else 20.0
@@ -138,9 +143,22 @@ func key_name(code: int) -> String:
 		return OS.get_keycode_string(code)
 	return OS.get_keycode_string(DisplayServer.keyboard_get_keycode_from_physical(code))
 
+## A controller that drops out mid-match should not leave its pilot standing there.
+func _pad_changed(device: int, connected: bool) -> void:
+	if connected or not Gamepad.active or device != Gamepad.device: return
+	Gamepad.active = false
+	if in_match and not visible: show_pause()
+
 func _input(event: InputEvent) -> void:
+	Gamepad.note(event)
 	if awaiting != "":
 		var code := 0
+		if event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_B,JOY_BUTTON_START]:
+			bind_button.text = key_name(int(config.get_value("secondary",awaiting,0)))
+			awaiting = ""
+			set_status("")
+			get_viewport().set_input_as_handled()
+			return
 		if event is InputEventKey and event.pressed and not event.echo:
 			if event.keycode == KEY_ESCAPE:
 				bind_button.text = key_name(int(config.get_value("secondary",awaiting,0)))
@@ -166,6 +184,19 @@ func _input(event: InputEvent) -> void:
 			awaiting = ""
 			set_status("")
 		return
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_START and in_match:
+			get_viewport().set_input_as_handled()
+			if visible: resume_game()
+			else: show_pause()
+			return
+		# In play every other button belongs to the pilot, B included.
+		if not visible: return
+		if Gamepad.active and get_viewport().gui_get_focus_owner() == null:
+			_focus_first()
+			if not event.is_action_pressed("ui_cancel"):
+				get_viewport().set_input_as_handled()
+				return
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		if not visible and in_match:
@@ -179,7 +210,30 @@ func _input(event: InputEvent) -> void:
 		elif not in_match:
 			show_home()
 
+func _focusable() -> Array:
+	return frame.find_children("*","Control",true,false).filter(func(item: Control):
+		return item.focus_mode == Control.FOCUS_ALL and item.is_visible_in_tree() and not (item is BaseButton and item.disabled))
+
+## Where a controller starts on a page. Pages are rebuilt whenever a choice changes, so it stays on that choice.
+func _focus_first(index := -1, text := "") -> void:
+	var items := _focusable()
+	if items.is_empty(): return
+	var pick: Control = items[clampi(index,0,items.size()-1)]
+	if not text.is_empty() and not (pick is Button and pick.text == text):
+		for item in items:
+			if item is Button and item.text == text:
+				pick = item
+				break
+	pick.grab_focus()
+
 func _page(id: String, section: String) -> void:
+	var index := -1
+	var text := ""
+	if id == screen and is_instance_valid(frame):
+		var chosen := get_viewport().gui_get_focus_owner()
+		index = _focusable().find(chosen)
+		if chosen is Button: text = chosen.text
+	if Gamepad.active: _focus_first.call_deferred(index,text)
 	screen = id
 	awaiting = ""
 	visible = true
@@ -312,6 +366,7 @@ func show_home() -> void:
 
 func enter_match() -> void:
 	in_match = true
+	get_viewport().gui_release_focus()
 	visible = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -477,6 +532,7 @@ func create_page() -> void:
 	_page("create","Match setup")
 	label(body,"Create match",36)
 	var scroll := ScrollContainer.new()
+	scroll.follow_focus = true
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(scroll)
 	var form := VBoxContainer.new()
@@ -585,9 +641,10 @@ func show_settings(tab: String = "General") -> void:
 	_page("settings","Preferences")
 	label(body,"Settings",36)
 	var tabs := row(body)
-	for title in ["General","Key bindings","Video","Audio"]:
+	for title in ["General","Key bindings","Controller","Video","Audio"]:
 		button(tabs,title,show_settings.bind(title),tab == title)
 	var scroll := ScrollContainer.new()
+	scroll.follow_focus = true
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(scroll)
 	var settings := VBoxContainer.new()
@@ -615,6 +672,16 @@ func show_settings(tab: String = "General") -> void:
 				bind.text = key_name(int(config.get_value("secondary",action,0)))
 				bind.pressed.connect(listen_for_key.bind(action,bind))
 				controls.add_child(bind)
+		"Controller":
+			slider(settings,"Horizontal stick sensitivity","pad_x",0,20,0.1)
+			slider(settings,"Vertical stick sensitivity","pad_y",0,20,0.1)
+			toggle(settings,"Aim assist","pad_assist",true,func(on: bool): ProjectSettings.set_setting("arena/pad_assist",on),"general")
+			toggle(settings,"Invert vertical look","pad_invert",false,func(on: bool): ProjectSettings.set_setting("arena/pad_invert",on),"general")
+			label(settings,"LAYOUT",14,MUTED)
+			for line in Gamepad.LAYOUT:
+				var entries_row := row(settings)
+				label(entries_row,line[0]).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				label(entries_row,line[1],16,MUTED).custom_minimum_size.x = 200
 		"Audio":
 			slider(settings,"Master volume (%)","volume",0,100,1)
 		"Video":
@@ -659,8 +726,8 @@ func video_settings(parent: Control) -> void:
 		Quality.render_scale(value,get_viewport())
 		_save_video("scale",value))
 
-func _save_video(key: String, value: Variant) -> void:
-	config.set_value("video",key,value)
+func _save_video(key: String, value: Variant, section := "video") -> void:
+	config.set_value(section,key,value)
 	config.save(SAVE)
 
 func choice(parent: Control, title: String, key: String, options: Array, current: String, apply: Callable, stored := Callable()) -> void:
@@ -678,16 +745,16 @@ func choice(parent: Control, title: String, key: String, options: Array, current
 		_save_video(key,stored.call(id) if stored.is_valid() else id)
 		if key == "preset": show_settings("Video"))
 
-func toggle(parent: Control, title: String, key: String, fallback: bool, apply: Callable) -> void:
+func toggle(parent: Control, title: String, key: String, fallback: bool, apply: Callable, section := "video") -> void:
 	var line := row(parent)
 	label(line,title)
 	spacer(line)
 	var control := CheckButton.new()
-	control.button_pressed = bool(config.get_value("video",key,fallback))
+	control.button_pressed = bool(config.get_value(section,key,fallback))
 	line.add_child(control)
 	control.toggled.connect(func(on: bool):
 		apply.call(on)
-		_save_video(key,on))
+		_save_video(key,on,section))
 
 func listen_for_key(action: String, control: Button) -> void:
 	awaiting = action
@@ -699,6 +766,16 @@ func _set_volume(percent: float) -> void:
 	AudioServer.set_bus_mute(0,percent <= 0)
 	if percent > 0:
 		AudioServer.set_bus_volume_db(0,linear_to_db(percent / 100.0))
+
+## Sliders move in fine steps for the mouse. A controller gets forty across.
+func _pad_steps(control: HSlider) -> void:
+	control.gui_input.connect(func(event: InputEvent):
+		if not (event is InputEventJoypadButton or event is InputEventJoypadMotion): return
+		for way in {"ui_left": -1.0,"ui_right": 1.0}:
+			# A stick reports every little movement, but only counts once each time it is pushed over.
+			if event.is_action(way) and Input.is_action_just_pressed(way):
+				control.value += maxf(control.step,(control.max_value-control.min_value)/40.0)*(-1.0 if way == "ui_left" else 1.0)
+				control.accept_event())
 
 func slider(parent: Control, title: String, key: String, low: float, high: float, step_size: float) -> void:
 	var heading := row(parent)
@@ -713,6 +790,7 @@ func slider(parent: Control, title: String, key: String, low: float, high: float
 	control.value = value
 	control.custom_minimum_size.y = 30
 	parent.add_child(control)
+	_pad_steps(control)
 	control.value_changed.connect(func(new_value: float):
 		readout.text = str(int(new_value)) if step_size == 1 else "%.2f" % new_value
 		ProjectSettings.set_setting("arena/"+key,new_value)
