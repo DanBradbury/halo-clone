@@ -5,12 +5,15 @@ const TEMPLE := "Four Shrines"
 const JUNGLE := "Overgrowth"
 const MAPS := [ORIGINAL, TEMPLE, JUNGLE]
 const SHOTTY_SNIPER := "Shotty/Sniper"
+const SHOTTIES_SWORDS := "Shotties & Swords"
 ## Modes that change what everyone carries. Their maps hold no weapons or grenades of their own.
 ## The first gun is the one in hand at spawn.
-const LOADOUTS := {SHOTTY_SNIPER: {"guns": ["sniper","shotgun"], "grenades": 0}}
+const LOADOUTS := {
+	SHOTTY_SNIPER: {"guns": ["sniper","shotgun"], "grenades": 0},
+	SHOTTIES_SWORDS: {"guns": ["shotgun","sword"], "grenades": 2}}
 const STANDARD := {"guns": ["br","pistol"], "grenades": 2}
 ## Every player for themselves, first to 25 kills.
-const FREE_FOR_ALL := ["Death Match","Slayer",SHOTTY_SNIPER]
+const FREE_FOR_ALL := ["Death Match","Slayer",SHOTTY_SNIPER,SHOTTIES_SWORDS]
 const SIZES := [2, 4, 6, 8, 10, 12, 16]
 # The most players each map has room for.
 const ROOM := {ORIGINAL: 10, TEMPLE: 16, JUNGLE: 16}
@@ -19,9 +22,9 @@ const BOT_DIFFICULTIES := ["Easy", "Normal", "Heroic", "Insane"]
 
 static func modes(map_name: String) -> Array:
 	match map_name:
-		TEMPLE: return ["Slayer","Oddball","Capture the Flag",SHOTTY_SNIPER]
-		JUNGLE: return ["Death Match","Team Death Match","Oddball","Capture the Flag",SHOTTY_SNIPER]
-	return ["Death Match","Team Death Match",SHOTTY_SNIPER]
+		TEMPLE: return ["Slayer","Oddball","Capture the Flag",SHOTTY_SNIPER,SHOTTIES_SWORDS]
+		JUNGLE: return ["Death Match","Team Death Match","Oddball","Capture the Flag",SHOTTY_SNIPER,SHOTTIES_SWORDS]
+	return ["Death Match","Team Death Match",SHOTTY_SNIPER,SHOTTIES_SWORDS]
 
 ## The recorded call that opens a round. Custom modes have none of their own and use Slayer's.
 static func announcement(mode: String) -> String:

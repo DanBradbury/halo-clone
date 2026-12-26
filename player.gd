@@ -285,9 +285,10 @@ static func special(id: String) -> bool:
 func rounds_left(id: String) -> int:
 	return ammo[id]+reserve[id]
 
-## The special guns this player would leave behind. Spent ones are gone; a sword never is.
+## The special guns this player would leave behind. Spent ones are gone; a sword never is,
+## but nobody needs one off the ground when everyone spawns with it.
 func droppable() -> Array:
-	return inventory.filter(func(id): return special(id) and (id == "sword" or rounds_left(id) > 0))
+	return inventory.filter(func(id): return special(id) and (not loadout.guns.has("sword") if id == "sword" else rounds_left(id) > 0))
 
 ## Takes a dropped gun with exactly the rounds left in it. Returns the rounds that would not fit, or -1 if none were taken.
 func take_dropped(id: String, rounds: int) -> int:

@@ -1,6 +1,6 @@
 # Vector Fall
 
-A Godot 4.5 multiplayer arena FPS with three maps. The Arena hosts 2, 4, 6, 8, or 10 players for Death Match (25 kills) or Team Death Match (50 team kills). Four Shrines hosts up to 16 players for Slayer, Oddball, or Capture the Flag. Overgrowth hosts up to 16 players for Death Match, Team Death Match, Oddball, or Capture the Flag. Both are built for 6 to 8. Every map also has Shotty/Sniper. After six seconds the next round starts in the same lobby.
+A Godot 4.5 multiplayer arena FPS with three maps. The Arena hosts 2, 4, 6, 8, or 10 players for Death Match (25 kills) or Team Death Match (50 team kills). Four Shrines hosts up to 16 players for Slayer, Oddball, or Capture the Flag. Overgrowth hosts up to 16 players for Death Match, Team Death Match, Oddball, or Capture the Flag. Both are built for 6 to 8. Every map also has Shotty/Sniper and Shotties & Swords. After six seconds the next round starts in the same lobby.
 
 ## Run from source
 
@@ -57,6 +57,10 @@ Run over grenades to fill up to two. There is no need to press anything.
 
 A free-for-all to 25 kills, on every map. Everyone spawns with a sniper rifle and a shotgun, and no grenades. The map holds no weapons or grenades. The only guns on the ground are those of the fallen, which refill your ammunition. Camouflage stays where a map has it.
 
+## Shotties & Swords
+
+A free-for-all to 25 kills, on every map. Everyone spawns with a shotgun, a sword and two frag grenades. The map holds no weapons or grenades, so the two frags have to last a whole life. The fallen leave their shotguns, which refill your ammunition, but not their swords. Bots shoot on the way in. Up close some draw the sword, and others stay with the shotgun until it is empty.
+
 Custom modes are defined in `LOADOUTS` in `match_options.gd`.
 
 ## Melee
@@ -109,6 +113,7 @@ godot --headless --fixed-fps 60 --path . --script res://tests/sniper.gd
 godot --headless --path . --script res://tests/objectives.gd
 godot --headless --path . --script res://tests/pickups.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/shotty_sniper.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/shotties_swords.gd
 godot --headless --path . --script res://tests/match_presentation.gd
 ```
 

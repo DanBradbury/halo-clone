@@ -52,6 +52,8 @@ var profile: Dictionary = PROFILES.Insane
 var aim_point := Vector3.INF
 var hold_fire := 0.0
 var last_ammo := -1
+# Chosen anew each life: whether a bot with both draws its sword up close, or only when the shotgun is empty.
+var likes_sword := true
 
 func _ready() -> void:
 	actor = get_parent()
@@ -92,6 +94,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if waiting_for_spawn:
 		waiting_for_spawn = false
+		likes_sword = rng.randf() < 0.5
 		target = null
 		memory = 0.0
 		scan_in = 0.0
@@ -192,8 +195,10 @@ func _plan() -> void:
 		toward.y = 0
 		var distance := toward.length()
 		var direction := toward.normalized()
-		if actor.inventory.all(func(id): return actor.rounds_left(id) == 0):
+		if actor.weapon == "sword" or actor.inventory.all(func(id): return actor.rounds_left(id) == 0):
 			goal = last_seen
+		elif _brawler():
+			goal = last_seen - direction * 3.0
 		elif distance > (Player.Repeater.REACH-2.0 if actor.weapon=="repeater" else 15.0):
 			goal = last_seen - direction * 8.0
 		else:
@@ -275,8 +280,17 @@ func set_difficulty(level: String) -> void:
 	difficulty = level if PROFILES.has(level) else "Insane"
 	profile = PROFILES[difficulty]
 
+## A shotgun and a sword are both for close quarters, so whoever has the two closes in.
+func _brawler() -> bool:
+	return actor.inventory.has("shotgun") and actor.inventory.has("sword")
+
 ## With a sniper and a shotgun to choose from, the distance decides. The gap between the two limits stops dithering.
 func _pick_gun(distance: float) -> void:
+	if _brawler():
+		var near: bool = distance < 5.0 and (likes_sword or actor.ammo.shotgun == 0)
+		var pick := "sword" if near or actor.rounds_left("shotgun") == 0 else ("shotgun" if distance > 8.0 else actor.weapon)
+		if actor.weapon != pick: actor.perform_action("swap_weapon")
+		return
 	if not (actor.inventory.has("sniper") and actor.inventory.has("shotgun")): return
 	var wanted := "shotgun" if distance < 9.0 else ("sniper" if distance > 13.0 else actor.weapon)
 	if actor.weapon in ["sniper","shotgun"] and actor.weapon != wanted and actor.rounds_left(wanted) > 0:
@@ -300,12 +314,14 @@ func _attack() -> void:
 		return
 	if actor.weapon=="repeater" and toward.length() > Player.Repeater.REACH:
 		return
-	if toward.length_squared() < 8.4 and actor.melee_rest <= 0 and hold_fire <= 0.0:
+	if actor.weapon=="sword" and toward.length() > 9.0:
+		return
+	if actor.weapon != "sword" and toward.length_squared() < 8.4 and actor.melee_rest <= 0 and hold_fire <= 0.0:
 		actor.perform_action("melee")
 		hold_fire = rng.randf_range(profile.pause.x, profile.pause.y)
 	elif actor.weapon == "flag":
 		return
-	elif actor.ammo[actor.weapon] == 0 and actor.reserve[actor.weapon] == 0:
+	elif not _brawler() and actor.ammo[actor.weapon] == 0 and actor.reserve[actor.weapon] == 0:
 		var other: String = actor.inventory[1] if actor.weapon == actor.inventory[0] else actor.inventory[0]
 		if other == "sword" or actor.rounds_left(other) > 0:
 			actor.perform_action("swap_weapon")
