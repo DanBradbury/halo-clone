@@ -19,7 +19,7 @@ func run() -> void:
 			game._host("Presentation test",2,map_name,mode)
 			expect(game.connected,"Host failed")
 			if not game.connected: break
-			var path := "res://player/audio/announcer/%s.wav" % str(mode).to_lower().replace(" ","_")
+			var path := Matches.announcement(mode)
 			expect(game.announcer.playing and game.announcer.stream == load(path),"Missing start call for "+mode)
 			game.announcer.stop()
 			game._score_update(game.scores,game.team_scores,false)

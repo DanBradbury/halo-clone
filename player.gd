@@ -16,6 +16,7 @@ const MuzzleFlash = preload("res://player/muzzle_flash.gd")
 const RocketShell = preload("res://player/rocket_shell.gd")
 const Look = preload("res://look/look.gd")
 const Moves = preload("res://player/moves.gd")
+const Matches = preload("res://match_options.gd")
 # Where the off hand sits in the first-person models.
 const VIEW_SUPPORT := Vector3(-.068,-.065,-.235)
 const FRAG_RADIUS := 6.0
@@ -73,6 +74,8 @@ var last_detonated := 0
 var active_grenades := {}
 var tether := Repeater.new()
 var hit_feedback := HitFeedback.new()
+## What each life starts with. Set by the match before the player enters the tree.
+var loadout: Dictionary = Matches.STANDARD
 var weapon := "br"
 var inventory := ["br","pistol"]
 ## The gun a flag carrier goes back to once their hands are free.
@@ -204,16 +207,16 @@ func _ready_for_snapshots() -> void:
 	if ragdoll: _show_death.rpc_id(id,travel_revision,ragdoll.pose())
 
 func reset_loadout() -> void:
-	grenades = 2
+	grenades = loadout.grenades
 	grenade_cooldown = 0.0
-	inventory = ["br","pistol"]
+	inventory = loadout.guns.duplicate()
 	# A carried flag is held like a weapon, but never has rounds.
 	ammo["flag"] = 0
 	reserve["flag"] = 0
 	for id in CAPACITY:
 		ammo[id] = CAPACITY[id]
 		reserve[id] = CAPACITY[id]*3
-	equip("br")
+	equip(inventory[0])
 
 func equip(id: String) -> void:
 	tether.stop()

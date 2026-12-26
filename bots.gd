@@ -192,7 +192,7 @@ func _plan() -> void:
 		toward.y = 0
 		var distance := toward.length()
 		var direction := toward.normalized()
-		if actor.weapon == "pistol" and actor.ammo["pistol"] + actor.reserve["pistol"] == 0:
+		if actor.inventory.all(func(id): return actor.rounds_left(id) == 0):
 			goal = last_seen
 		elif distance > (Player.Repeater.REACH-2.0 if actor.weapon=="repeater" else 15.0):
 			goal = last_seen - direction * 8.0
@@ -275,7 +275,15 @@ func set_difficulty(level: String) -> void:
 	difficulty = level if PROFILES.has(level) else "Insane"
 	profile = PROFILES[difficulty]
 
+## With a sniper and a shotgun to choose from, the distance decides. The gap between the two limits stops dithering.
+func _pick_gun(distance: float) -> void:
+	if not (actor.inventory.has("sniper") and actor.inventory.has("shotgun")): return
+	var wanted := "shotgun" if distance < 9.0 else ("sniper" if distance > 13.0 else actor.weapon)
+	if actor.weapon in ["sniper","shotgun"] and actor.weapon != wanted and actor.rounds_left(wanted) > 0:
+		actor.perform_action("swap_weapon")
+
 func _attack() -> void:
+	_pick_gun(actor.global_position.distance_to(target.global_position))
 	# Lower difficulties let go of the trigger for a moment after each shot.
 	var rounds: int = actor.ammo[actor.weapon]
 	if last_ammo >= 0 and rounds < last_ammo and actor.burst_left == 0:
