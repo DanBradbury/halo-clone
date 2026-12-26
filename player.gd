@@ -46,6 +46,9 @@ const MELEE_DAMAGE := 70
 const MELEE_CLOSE := 2.5
 const MELEE_RANGE := 4.2
 const MELEE_REST := .70
+const MELEE_SWING := .60
+# How long a gun takes to come up before it can fire.
+const DRAW_TIME := .25
 const WALK := 3.0
 const CROUCH_SPEED := 1.9
 const S_WALK := 1
@@ -110,6 +113,9 @@ var crouched := false
 var air_tucked := false
 var jump_queued := false
 var cooldown := 0.0
+# What was left of a gun's recovery when it was put away, so switching back and forth never fires it faster.
+var gun_rest := {}
+var swap_wanted := false
 var br_fire_queued := false
 var burst_left := 0
 var burst_clock := 0.0
@@ -216,6 +222,7 @@ func reset_loadout() -> void:
 	# A carried flag is held like a weapon, but never has rounds.
 	ammo["flag"] = 0
 	reserve["flag"] = 0
+	gun_rest.clear()
 	for id in CAPACITY:
 		ammo[id] = CAPACITY[id]
 		reserve[id] = CAPACITY[id]*3
@@ -226,6 +233,7 @@ func equip(id: String) -> void:
 	if id == "flag" and weapon != "flag": stowed = weapon
 	weapon = id
 	reload_left = 0
+	swap_wanted = false
 	br_fire_queued = false
 	burst_left = 0
 	for child in world_mount.get_children():
@@ -402,12 +410,19 @@ func perform_action(action: String) -> void:
 					trigger()
 		"reload": start_reload()
 		"swap_weapon":
-			if cooldown<=0 and weapon!="flag":
-				equip(inventory[1] if weapon==inventory[0] else inventory[0])
-				cooldown = .25
+			# Remembered until the shot or swing under way is over, so one press is always enough.
+			swap_wanted = weapon!="flag"
+			_try_swap()
 		"melee":
 			# Remembered briefly, so a press just before the last blow has recovered still counts.
 			melee_wanted = .22
+
+## Only a burst, a lunge or a melee swing holds a switch up. A gun recovers from its last shot in its holster.
+func _try_swap() -> void:
+	if not swap_wanted or burst_left>0 or dash_left>0 or melee_rest>MELEE_REST-MELEE_SWING+.000001: return
+	gun_rest[weapon] = cooldown
+	equip(inventory[1] if weapon==inventory[0] else inventory[0])
+	cooldown = maxf(DRAW_TIME,gun_rest.get(weapon,0.0))
 
 func start_reload() -> void:
 	if weapon!="sword" and reload_left<=0 and burst_left==0 and ammo[weapon]<CAPACITY.get(weapon,0) and reserve[weapon]>0:
@@ -480,7 +495,7 @@ func simulate(delta: float) -> void:
 func _melee() -> void:
 	melee_wanted = 0
 	melee_rest = MELEE_REST
-	cooldown = maxf(cooldown,.60)
+	cooldown = maxf(cooldown,MELEE_SWING)
 	tether.stop()
 	set_cloak(0)
 	reload_left = 0
@@ -800,6 +815,7 @@ func weapons_tick(delta: float) -> void:
 	if recovery<=0:
 		shield = minf(80,shield+delta*20)
 	cooldown = maxf(0,cooldown-delta)
+	for id in gun_rest: gun_rest[id] = maxf(0,gun_rest[id]-delta)
 	melee_rest = maxf(0,melee_rest-delta)
 	melee_wanted = maxf(0,melee_wanted-delta)
 	if melee_wanted>0 and melee_rest<=0 and dash_left<=0 and not (weapon=="sword" and cooldown>0): _melee()
@@ -817,6 +833,7 @@ func weapons_tick(delta: float) -> void:
 			burst_clock += BR_SHOT_INTERVAL
 			fire_round()
 			if burst_left == 0: cooldown = BR_RECOVERY
+	_try_swap()
 	if weapon=="repeater":
 		if (flags & S_SHOOT)!=0 and controls_enabled and reload_left<=0:
 			trigger()

@@ -43,6 +43,8 @@ Each life starts with a battle rifle, a pistol, and two frag grenades. Aim and p
 
 The 36-round battle rifle fires three-round bursts at 15 rounds per second within each burst. There is a 0.35-second pause after the last shot before the next burst, averaging about 372 rounds per minute. The rifle has 2× zoom. Headshots deal 9 damage and body shots 7, so a fully shielded player falls to the second round of the fifth burst with perfect headshots (2.0 seconds) or to six bursts of body shots (2.55 seconds). A sniper headshot always kills, whatever the target's health and shield; a body shot deals 70 damage. A close-range shotgun blast can kill in one shot. Every weapon's reticle turns red when it points at a visible enemy. Aim a rocket at the floor to trade some health for extra height.
 
+Press Q once to switch, even in the middle of a burst or a melee swing: the switch happens as soon as that is over, without waiting for the gun to recover. The new gun is ready a quarter of a second later. A gun keeps recovering while it is away, so switching back and forth does not make it fire faster.
+
 ## Weapons and grenades on the ground
 
 Press E to pick up a gun. It replaces the one in your hands, which is left on the ground with the rounds it had, so you can swap back. To keep your rifle, hold the sidearm first. If you already carry that kind of gun, its rounds go into your reserve instead.
@@ -98,6 +100,7 @@ After importing the project, run these checks from the repository root. Close an
 
 ```sh
 godot --headless --fixed-fps 60 --path . --script res://tests/battle_rifle.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/weapon_switch.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/four_shrines.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/overgrowth.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/sword_lunge.gd
