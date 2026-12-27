@@ -448,8 +448,10 @@ func _physics_process(_delta: float) -> void:
 	if oddball_hud.visible: oddball_hud.update_status(self)
 	objective_label.visible = active and objectives != null and mode != "Oddball" and not board.visible
 	if objective_label.visible: objective_label.text = objectives.hud_text(self)
-	var held := Gamepad.held_interact(_delta)
-	if active and (held or Input.is_action_just_pressed("interact")):
+	# Not the press that closed a menu, nor one made while it was open.
+	var playing: bool = active and local != null and local.had_controls
+	var held := Gamepad.held_interact(playing,_delta)
+	if playing and (held or Input.is_action_just_pressed("interact")):
 		if multiplayer.is_server():
 			_take(1)
 		else:

@@ -24,7 +24,7 @@ const TEXT := Color("#eef8fa")
 const MUTED := Color("#9fbac4")
 # The accent keeps its historical name; it is now the shared white-cyan energy colour.
 const LIME := UI.ICE
-const SAVE := "user://controls.cfg"
+var save_file := "user://controls.cfg"
 var actions := {
 	"move_forward": ["Move forward",KEY_W], "move_backward": ["Move backward",KEY_S],
 	"move_left": ["Move left",KEY_A], "move_right": ["Move right",KEY_D],
@@ -54,12 +54,15 @@ var host_mode := ""
 var host_name := "Arena lobby"
 var awaiting := ""
 var bind_button: Button
+# Which place on the controller page is waiting for a button, or -1 when it is a key that is awaited.
+var pad_slot := -1
+var pad_buttons := {}
 var theme_ui := Theme.new()
 
 func _ready() -> void:
 	layer = 50
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	config.load(SAVE)
+	config.load(save_file)
 	# Honor secondary bindings saved before frag grenades were introduced.
 	var occupied := []
 	for action in actions:
@@ -77,6 +80,9 @@ func _ready() -> void:
 		var saved := int(config.get_value("secondary",action,0))
 		if saved != 0:
 			add_binding(action,saved)
+	var saved_pad := {}
+	for action in Gamepad.DEFAULTS: saved_pad[action] = config.get_value("pad",action,[])
+	Gamepad.restore(saved_pad)
 	Gamepad.bind_actions()
 	Input.joy_connection_changed.connect(_pad_changed)
 	ProjectSettings.set_setting("arena/pad_assist",bool(config.get_value("general","pad_assist",true)))
@@ -151,6 +157,9 @@ func _pad_changed(device: int, connected: bool) -> void:
 
 func _input(event: InputEvent) -> void:
 	Gamepad.note(event)
+	if awaiting != "" and pad_slot >= 0:
+		_hear_pad(event)
+		return
 	if awaiting != "":
 		var code := 0
 		if event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_B,JOY_BUTTON_START]:
@@ -179,7 +188,7 @@ func _input(event: InputEvent) -> void:
 				InputMap.action_erase_event(awaiting,event_from_code(old))
 			add_binding(awaiting,code)
 			config.set_value("secondary",awaiting,code)
-			config.save(SAVE)
+			config.save(save_file)
 			bind_button.text = key_name(code)
 			awaiting = ""
 			set_status("")
@@ -236,6 +245,8 @@ func _page(id: String, section: String) -> void:
 	if Gamepad.active: _focus_first.call_deferred(index,text)
 	screen = id
 	awaiting = ""
+	pad_slot = -1
+	pad_buttons.clear()
 	visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if is_instance_valid(frame):
@@ -366,6 +377,8 @@ func show_home() -> void:
 
 func enter_match() -> void:
 	in_match = true
+	awaiting = ""
+	pad_slot = -1
 	get_viewport().gui_release_focus()
 	visible = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -677,11 +690,7 @@ func show_settings(tab: String = "General") -> void:
 			slider(settings,"Vertical stick sensitivity","pad_y",0,20,0.1)
 			toggle(settings,"Aim assist","pad_assist",true,func(on: bool): ProjectSettings.set_setting("arena/pad_assist",on),"general")
 			toggle(settings,"Invert vertical look","pad_invert",false,func(on: bool): ProjectSettings.set_setting("arena/pad_invert",on),"general")
-			label(settings,"LAYOUT",14,MUTED)
-			for line in Gamepad.LAYOUT:
-				var entries_row := row(settings)
-				label(entries_row,line[0]).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				label(entries_row,line[1],16,MUTED).custom_minimum_size.x = 200
+			pad_page(settings)
 		"Audio":
 			slider(settings,"Master volume (%)","volume",0,100,1)
 		"Video":
@@ -728,7 +737,7 @@ func video_settings(parent: Control) -> void:
 
 func _save_video(key: String, value: Variant, section := "video") -> void:
 	config.set_value(section,key,value)
-	config.save(SAVE)
+	config.save(save_file)
 
 func choice(parent: Control, title: String, key: String, options: Array, current: String, apply: Callable, stored := Callable()) -> void:
 	var line := row(parent)
@@ -755,6 +764,76 @@ func toggle(parent: Control, title: String, key: String, fallback: bool, apply: 
 	control.toggled.connect(func(on: bool):
 		apply.call(on)
 		_save_video(key,on,section))
+
+## Every action with its two buttons. Moving, looking and the match menu cannot be changed.
+func pad_page(parent: Control) -> void:
+	var header := row(parent)
+	label(header,"BUTTONS",14,MUTED).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label(header,"FIRST",14,MUTED).custom_minimum_size.x = 210
+	label(header,"SECOND",14,MUTED).custom_minimum_size.x = 210
+	for action in Gamepad.buttons:
+		var line := row(parent)
+		label(line,Gamepad.TITLES[action]).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pad_buttons[action] = []
+		for slot in 2:
+			var bind := Button.new()
+			bind.custom_minimum_size = Vector2(210,36)
+			bind.pressed.connect(listen_for_pad.bind(action,slot))
+			line.add_child(bind)
+			pad_buttons[action].append(bind)
+	for line in [["Move","Left stick"],["Look","Right stick"],["Match menu",Gamepad.title(JOY_BUTTON_START)]]:
+		var fixed := row(parent)
+		label(fixed,line[0]).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		label(fixed,line[1],16,MUTED).custom_minimum_size.x = 210
+		label(fixed,"").custom_minimum_size.x = 210
+	button(parent,"Reset buttons",func():
+		Gamepad.reset()
+		if config.has_section("pad"): config.erase_section("pad")
+		config.save(save_file)
+		_end_pad("Buttons are back to the defaults."))
+	_end_pad()
+
+func listen_for_pad(action: String, slot: int) -> void:
+	_end_pad()
+	awaiting = action
+	pad_slot = slot
+	pad_buttons[action][slot].text = "Press a button…"
+	var note := "Press a controller button or trigger. %s or Esc cancels." % Gamepad.title(JOY_BUTTON_START)
+	if Gamepad.buttons[action][1] != Gamepad.NONE: note += " Press the current one to remove it."
+	if action == "interact": note += " On the reload button, pick up becomes a hold."
+	set_status(note)
+	_keep_in_view(pad_buttons[action][slot])
+
+## The status line takes its room from the list, which can push the button being set out of sight.
+func _keep_in_view(control: Control) -> void:
+	for i in 2: await get_tree().process_frame
+	if not is_instance_valid(control): return
+	var up: Node = control.get_parent()
+	while up != null and not up is ScrollContainer: up = up.get_parent()
+	if up != null: up.ensure_control_visible(control)
+
+func _end_pad(status := "") -> void:
+	awaiting = ""
+	pad_slot = -1
+	for action in pad_buttons:
+		for slot in 2: pad_buttons[action][slot].text = Gamepad.slot_title(action,slot)
+	set_status(status)
+
+func _hear_pad(event: InputEvent) -> void:
+	# A click elsewhere calls it off and still counts as a click.
+	if event is InputEventMouseButton and event.pressed: _end_pad()
+	if event is InputEventMouse: return
+	get_viewport().set_input_as_handled()
+	if (event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE) or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_START):
+		_end_pad()
+		return
+	var code := Gamepad.code_of(event)
+	if code == Gamepad.NONE: return
+	var problem := Gamepad.assign(awaiting,pad_slot,code)
+	if problem.is_empty():
+		for action in Gamepad.buttons: config.set_value("pad",action,Gamepad.buttons[action])
+		config.save(save_file)
+	_end_pad(problem)
 
 func listen_for_key(action: String, control: Button) -> void:
 	awaiting = action
@@ -797,5 +876,5 @@ func slider(parent: Control, title: String, key: String, low: float, high: float
 		if key == "volume":
 			_set_volume(new_value)
 		config.set_value("general",key,new_value)
-		config.save(SAVE)
+		config.save(save_file)
 	)

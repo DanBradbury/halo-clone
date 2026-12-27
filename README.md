@@ -43,7 +43,7 @@ Choose **Create match**, select the lobby size, select a map and mode, and start
 
 Plug one in and use it; menus and prompts follow whichever you touched last.
 
-| Action | Button |
+| Action | Default button |
 | --- | --- |
 | Move / look | Left stick / right stick |
 | Fire / zoom | Right trigger / left trigger |
@@ -54,7 +54,9 @@ Plug one in and use it; menus and prompts follow whichever you touched last.
 | Throw frag grenade | Left bumper |
 | Scoreboard / match menu | Back / Start |
 
-In menus, the D-pad or left stick moves, A selects, B goes back and the bumpers step through everything on the page. **Settings → Controller** has stick sensitivity, inverted look and the aim assist.
+In menus, the D-pad or left stick moves, A selects, B goes back and the bumpers step through everything on the page. **Settings → Controller** has stick sensitivity, inverted look, the aim assist and the buttons.
+
+Each action there takes up to two buttons or triggers. Select one and press what it should be. If another action was using that button, the two trade places. Reload and pick up can share a button, and then picking up is a hold; on a button of its own it is a press. Pressing the button an action already has removes it, if the action has another. Names follow the controller, so a PlayStation one reads Cross rather than A. **Reset buttons** restores the defaults. The sticks, Start and the menu buttons are fixed.
 
 The aim assist only works while a controller is in use. Near a visible enemy the look slows down, and while a stick is held the view follows part of their movement. It never bends a shot, turns the view by itself or reacts to cloaked enemies. Its strength and range are set at the top of `player/gamepad.gd`.
 
