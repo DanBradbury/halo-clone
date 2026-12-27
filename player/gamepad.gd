@@ -22,12 +22,33 @@ const FOLLOW := Vector2(.5,.3)
 const REACH := {"sword": 10.0, "flag": 4.0, "shotgun": 14.0, "repeater": 15.0, "sniper": 90.0}
 const DEFAULT_REACH := 45.0
 
-const BUTTONS := {
-	"jump": [JOY_BUTTON_A], "melee": [JOY_BUTTON_B,JOY_BUTTON_RIGHT_SHOULDER], "reload": [JOY_BUTTON_X], "swap_weapon": [JOY_BUTTON_Y],
-	"grenade": [JOY_BUTTON_LEFT_SHOULDER], "crouch": [JOY_BUTTON_LEFT_STICK], "scoreboard": [JOY_BUTTON_BACK]}
+## A button is known by its number, a trigger by TRIGGER plus its axis.
+const TRIGGER := 100
+const NONE := -1
+const PULL := .35
+const LEFT_TRIGGER := TRIGGER+JOY_AXIS_TRIGGER_LEFT
+const RIGHT_TRIGGER := TRIGGER+JOY_AXIS_TRIGGER_RIGHT
+## Two places per action, the second usually empty. Start, the sticks and the menus stay as they are.
+const DEFAULTS := {
+	"fire": [RIGHT_TRIGGER,NONE], "zoom": [LEFT_TRIGGER,NONE], "jump": [JOY_BUTTON_A,NONE], "melee": [JOY_BUTTON_B,JOY_BUTTON_RIGHT_SHOULDER],
+	"reload": [JOY_BUTTON_X,NONE], "interact": [JOY_BUTTON_X,NONE], "swap_weapon": [JOY_BUTTON_Y,NONE], "grenade": [JOY_BUTTON_LEFT_SHOULDER,NONE],
+	"crouch": [JOY_BUTTON_LEFT_STICK,NONE], "scoreboard": [JOY_BUTTON_BACK,NONE]}
+const TITLES := {
+	"fire": "Fire", "zoom": "Zoom", "jump": "Jump", "melee": "Melee", "reload": "Reload", "interact": "Pick up weapon, take or throw flag",
+	"swap_weapon": "Switch weapon", "grenade": "Throw frag", "crouch": "Crouch", "scoreboard": "Scoreboard"}
+const NAMES := {
+	JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y", JOY_BUTTON_BACK: "Back", JOY_BUTTON_START: "Start",
+	JOY_BUTTON_LEFT_STICK: "Click left stick", JOY_BUTTON_RIGHT_STICK: "Click right stick",
+	JOY_BUTTON_LEFT_SHOULDER: "Left bumper", JOY_BUTTON_RIGHT_SHOULDER: "Right bumper",
+	JOY_BUTTON_DPAD_UP: "D-pad up", JOY_BUTTON_DPAD_DOWN: "D-pad down", JOY_BUTTON_DPAD_LEFT: "D-pad left", JOY_BUTTON_DPAD_RIGHT: "D-pad right",
+	LEFT_TRIGGER: "Left trigger", RIGHT_TRIGGER: "Right trigger"}
+## What is printed on a PlayStation controller instead.
+const PLAYSTATION := {
+	JOY_BUTTON_A: "Cross", JOY_BUTTON_B: "Circle", JOY_BUTTON_X: "Square", JOY_BUTTON_Y: "Triangle", JOY_BUTTON_BACK: "Create", JOY_BUTTON_START: "Options",
+	JOY_BUTTON_LEFT_STICK: "L3", JOY_BUTTON_RIGHT_STICK: "R3", JOY_BUTTON_LEFT_SHOULDER: "L1", JOY_BUTTON_RIGHT_SHOULDER: "R1",
+	JOY_BUTTON_TOUCHPAD: "Touchpad", LEFT_TRIGGER: "L2", RIGHT_TRIGGER: "R2"}
 const AXES := {
-	"move_left": [JOY_AXIS_LEFT_X,-1.0], "move_right": [JOY_AXIS_LEFT_X,1.0], "move_forward": [JOY_AXIS_LEFT_Y,-1.0], "move_backward": [JOY_AXIS_LEFT_Y,1.0],
-	"zoom": [JOY_AXIS_TRIGGER_LEFT,1.0], "fire": [JOY_AXIS_TRIGGER_RIGHT,1.0]}
+	"move_left": [JOY_AXIS_LEFT_X,-1.0], "move_right": [JOY_AXIS_LEFT_X,1.0], "move_forward": [JOY_AXIS_LEFT_Y,-1.0], "move_backward": [JOY_AXIS_LEFT_Y,1.0]}
 ## Menus. Not all of these are on a controller by default. The shoulder buttons step through a page,
 ## which gets out of lists and fields that keep the stick to themselves.
 const MENU_BUTTONS := {
@@ -35,26 +56,112 @@ const MENU_BUTTONS := {
 	"ui_up": JOY_BUTTON_DPAD_UP, "ui_down": JOY_BUTTON_DPAD_DOWN, "ui_left": JOY_BUTTON_DPAD_LEFT, "ui_right": JOY_BUTTON_DPAD_RIGHT}
 const MENU_AXES := {
 	"ui_left": [JOY_AXIS_LEFT_X,-1.0], "ui_right": [JOY_AXIS_LEFT_X,1.0], "ui_up": [JOY_AXIS_LEFT_Y,-1.0], "ui_down": [JOY_AXIS_LEFT_Y,1.0]}
-## What the settings page shows, in order.
-const LAYOUT := [["Move","Left stick"],["Look","Right stick"],["Fire","Right trigger"],["Zoom","Left trigger"],["Jump","A"],["Melee","B or right bumper"],
-	["Reload","X"],["Pick up weapon, take or throw flag","Hold X"],["Switch weapon","Y"],["Throw frag","Left bumper"],["Crouch","Click left stick"],["Scoreboard","Back"],["Match menu","Start"]]
-
 ## Whether the last thing touched was a controller, and which one.
 static var active := false
 static var device := 0
 static var held := 0.0
+static var buttons := DEFAULTS.duplicate(true)
 
 var target
 var last_seen := Vector2.ZERO
 
 static func bind_actions() -> void:
-	for action in BUTTONS:
-		for button in BUTTONS[action]: _bind(action,_button(button))
-	for action in AXES:
-		_bind(action,_axis(AXES[action]))
-	for action in ["fire","zoom"]: InputMap.action_set_deadzone(action,.35)
+	apply()
+	for action in AXES: _bind(action,_axis(AXES[action]))
 	for action in MENU_BUTTONS: _bind(action,_button(MENU_BUTTONS[action]))
 	for action in MENU_AXES: _bind(action,_axis(MENU_AXES[action]))
+
+## Puts the current buttons to work in place of whatever was there.
+static func apply() -> void:
+	for action in buttons:
+		InputMap.action_set_deadzone(action,PULL)
+		for event in InputMap.action_get_events(action):
+			if event is InputEventJoypadButton or event is InputEventJoypadMotion: InputMap.action_erase_event(action,event)
+		for code in buttons[action]:
+			# A button shared with reload has to be held to pick up, which held_interact() looks after.
+			if code == NONE or (action == "interact" and code in buttons.reload): continue
+			_bind(action,_axis([code-TRIGGER,1.0]) if code >= TRIGGER else _button(code))
+
+static func bindable(code: Variant) -> bool:
+	if not code is int: return false
+	if code >= TRIGGER: return code in [LEFT_TRIGGER,RIGHT_TRIGGER]
+	return code >= 0 and code < JOY_BUTTON_SDL_MAX and code not in [JOY_BUTTON_START,JOY_BUTTON_GUIDE]
+
+## The button or trigger an event presses, or NONE.
+static func code_of(event: InputEvent) -> int:
+	var code := NONE
+	if event is InputEventJoypadButton and event.pressed: code = event.button_index
+	elif event is InputEventJoypadMotion and event.axis_value > .5: code = TRIGGER+event.axis
+	return code if bindable(code) else NONE
+
+static func playstation(joy_name: String) -> bool:
+	for word in ["dualsense","dualshock","playstation","sony","ps3","ps4","ps5"]:
+		if joy_name.to_lower().contains(word): return true
+	return false
+
+static func title(code: int, joy_name := Input.get_joy_name(device)) -> String:
+	if code == NONE: return "Assign"
+	if playstation(joy_name) and PLAYSTATION.has(code): return PLAYSTATION[code]
+	return NAMES.get(code,"Button %d" % code)
+
+## What a place on the settings page reads.
+static func slot_title(action: String, slot: int) -> String:
+	var code: int = buttons[action][slot]
+	var hold: bool = action == "interact" and code != NONE and code in buttons.reload
+	return "Hold "+title(code) if hold else title(code)
+
+## Gives an action a button. An action that had it gets the old one in return, so nothing is left without a button.
+## Only reload and pick up may share. Returns why not, or nothing when it is done.
+static func assign(action: String, slot: int, code: int) -> String:
+	var next := buttons.duplicate(true)
+	var old: int = next[action][slot]
+	var partner: String = {"reload": "interact","interact": "reload"}.get(action,"")
+	if old == code:
+		# Pressing what is already there takes it off again, as long as another is left.
+		if next[action][1-slot] == NONE: return ""
+		next[action][slot] = NONE
+	else:
+		next[action][slot] = code
+		if next[action][1-slot] == code: next[action][1-slot] = old
+		var gift := old
+		if old != NONE and not partner.is_empty() and old in next[partner]:
+			# Pick up goes along with reload. The other way round, reload keeps the button.
+			if action == "reload" and code not in next.interact: next.interact[next.interact.find(old)] = code
+			else: gift = NONE
+		for other in next:
+			if other == action or other == partner or code not in next[other]: continue
+			next[other][next[other].find(code)] = gift
+			if next[other][0] == NONE and next[other][1] == NONE:
+				return "%s is the only button for %s. Give that another one first." % [title(code),TITLES[other].to_lower()]
+	for each in next:
+		if next[each][0] == NONE: next[each].reverse()
+	buttons = next
+	apply()
+	return ""
+
+static func reset() -> void:
+	buttons = DEFAULTS.duplicate(true)
+	apply()
+
+## Takes saved buttons, or the defaults if anything about them does not add up.
+static func restore(saved: Dictionary) -> void:
+	buttons = DEFAULTS.duplicate(true)
+	for action in buttons:
+		var pair = saved.get(action)
+		if pair is Array and pair.size() == 2: buttons[action] = pair.duplicate()
+	var owner := {}
+	for action in buttons:
+		var pair: Array = buttons[action]
+		var fine: bool = bindable(pair[0]) and (pair[1] is int and pair[1] == NONE or bindable(pair[1])) and pair[0] != pair[1]
+		for code in pair:
+			if not fine: break
+			if code == NONE: continue
+			var before: String = owner.get(code,"")
+			if not before.is_empty() and not (before == "reload" and action == "interact"): fine = false
+			owner[code] = action
+		if not fine:
+			buttons = DEFAULTS.duplicate(true)
+			return
 
 static func _button(index: int) -> InputEventJoypadButton:
 	var press := InputEventJoypadButton.new()
@@ -79,19 +186,25 @@ static func note(event: InputEvent) -> void:
 	elif event is InputEventKey or event is InputEventMouseButton or (event is InputEventMouseMotion and event.relative.length() > 2.0):
 		active = false
 
-## True once when X has been held long enough to mean "pick up" rather than "reload".
-static func held_interact(delta: float) -> bool:
-	if not active or not Input.is_joy_button_pressed(device,JOY_BUTTON_X):
+static func _down(code: int) -> bool:
+	if code >= TRIGGER: return Input.get_joy_axis(device,code-TRIGGER) > PULL
+	return Input.is_joy_button_pressed(device,code)
+
+## True once when a button shared with reload has been held long enough to mean "pick up".
+## A button already down when play resumes counts for nothing until it is let go.
+static func held_interact(playing: bool, delta: float) -> bool:
+	if not active or not buttons.interact.any(func(code): return code != NONE and code in buttons.reload and _down(code)):
 		held = 0.0
 		return false
 	var before := held
-	held += delta
-	return before < HOLD_TIME and held >= HOLD_TIME
+	held = held+delta if playing else HOLD_TIME
+	return before < HOLD_TIME and held >= HOLD_TIME and playing
 
 static func interact_hint() -> String:
-	if active: return "HOLD X"
-	var bindings := InputMap.action_get_events("interact")
-	return bindings[0].as_text().trim_suffix(" (Physical)") if not bindings.is_empty() else ""
+	if active: return slot_title("interact",0).to_upper()
+	for event in InputMap.action_get_events("interact"):
+		if event is InputEventKey or event is InputEventMouseButton: return event.as_text().trim_suffix(" (Physical)")
+	return ""
 
 static func setting(key: String, fallback: Variant) -> Variant:
 	return ProjectSettings.get_setting("arena/"+key,fallback)
