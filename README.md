@@ -27,6 +27,12 @@ For the Windows playtest, extract the entire zip and run **VectorFall.exe** besi
 
 Choose **Create match**, select the lobby size, select a map and mode, and start. Set **Starting bots** after choosing the size to play alone or fill out teams. Choose **Bot difficulty** (Easy, Normal, Heroic or Insane) to set how well bots aim. Lower levels react later, track a strafing target with a lag and pause between bursts. Insane bots aim almost perfectly. The host can add or remove bots and change their difficulty from the Esc menu during play. Each bot occupies one slot and a joining human can replace a bot in a full match. A second player on the same LAN can open **Server browser**, refresh, select the host, and join. Hosts must allow inbound UDP 27660 for the game and UDP 27661 for LAN discovery. Internet players can use **Direct connect** with a reachable host address and UDP 27660. Home hosts behind NAT may need port forwarding. LAN discovery does not provide a global Steam lobby list.
 
+### With Steam
+
+When the game runs under Steam, **Create match** also asks who can join: anyone, friends only, or the local network. Public matches appear in everyone's server browser, and **Invite friends** in the match menu opens the Steam overlay. Traffic goes through Valve's relay, so no ports need opening. Players on a different version are told which one the host runs.
+
+Running from the editor uses Valve's sample app (480) until `steam/app_id` is set in `project.godot`. An exported build started outside Steam needs `-- --steam-sample` for that, and `-- --no-steam` turns Steam off. The lobby code is in `steam.gd`; without Steam the game falls back to the local network.
+
 ## Controls
 
 | Action | Default |
@@ -138,6 +144,7 @@ godot --headless --path . --script res://tests/pickups.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/shotty_sniper.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/shotties_swords.gd
 godot --headless --path . --script res://tests/match_presentation.gd
+godot --headless --path . --script res://tests/steam_lobby.gd
 ```
 
 To test a local connection, run `godot --headless -- --host` in one terminal and `godot --headless -- --loopback` in another. Add `--bots` to the host command for three bots and `--bot-difficulty=Heroic` to pick their level. The default is Normal. To host Four Shrines headlessly, run `godot --headless -- --host "--map=Four Shrines" "--mode=Oddball"`.

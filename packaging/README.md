@@ -12,7 +12,11 @@ To rebuild one platform, append `--platform windows`, `--platform linux`, or `--
 
 The **Build Vector Fall playtest** manual GitHub Actions workflow downloads the matching official editor and templates, exports all three platforms, and boots each client headlessly on its native OS. Download the `vector-fall-depots` artifact after all launch jobs pass. Extract its tarball into the checkout's `build` directory to restore the depot layout and permissions.
 
+Raise `config/version` in `project.godot` for every build you give to players. Only matching versions can play together. Each depot carries the Steam libraries and `Third-party-licenses.txt`; the export fails if a Steam library is missing.
+
 ## Configure the Steam Playtest
+
+Set `app_id` under `[steam]` in `project.godot` to the child Playtest application's ID. Steam also supplies it when it launches the game.
 
 In the base game's **Associated Packages & DLC**, create the child Playtest application. In its Steamworks settings, create three OS-filtered depots and include them in the developer and playtester packages. Publish the configuration. Under **Installation → General Installation**, create these OS-specific launch entries. The executable path is relative to the installed game directory. [Steam Playtest setup](https://partner.steamgames.com/doc/features/playtest) · [SteamPipe app and depot configuration](https://partner.steamgames.com/doc/sdk/uploading)
 
@@ -28,7 +32,7 @@ Generate the SteamPipe scripts using the actual numeric IDs from the child Playt
 python packaging/build.py manifests --app <playtest-app-id> --windows <windows-depot-id> --linux <linux-depot-id> --macos <macos-depot-id>
 ```
 
-The generator checks for the three launchers and their game packs. It writes a local `build/steam/preview.vdf`, an uploadable `build/steam/app.vdf`, and one mapping per depot. Using the Steamworks SDK ContentBuilder's SteamCMD, log in with the build account. Run these in the interactive SteamCMD prompt, substituting full paths on the upload host.
+Leave out the option for any platform you are not releasing yet. The generator checks for each chosen launcher and its game pack. It writes a local `build/steam/preview.vdf`, an uploadable `build/steam/app.vdf`, and one mapping per depot. Using the Steamworks SDK ContentBuilder's SteamCMD, log in with the build account. Run these in the interactive SteamCMD prompt, substituting full paths on the upload host.
 
 ```text
 login BUILD_ACCOUNT

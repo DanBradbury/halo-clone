@@ -2,11 +2,13 @@ extends CanvasLayer
 
 const Matches = preload("res://match_options.gd")
 
-signal host_requested(server_name: String, size: int, map: String, mode: String, bots: int, difficulty: String)
+signal host_requested(server_name: String, size: int, map: String, mode: String, bots: int, difficulty: String, access: String)
 signal bot_difficulty_changed(difficulty: String)
 signal add_bot_requested
 signal remove_bot_requested
 signal join_requested(address: String, port: int)
+signal lobby_requested(lobby: int)
+signal invite_requested
 signal refresh_requested
 signal leave_requested
 signal resume_requested
@@ -52,6 +54,10 @@ var host_size := 0
 var host_map := ""
 var host_mode := ""
 var host_name := "Arena lobby"
+var host_access := "Public"
+## Whether Steam is there to host and find matches, and whether this match is in one of its lobbies.
+var online := false
+var in_lobby := false
 var awaiting := ""
 var bind_button: Button
 # Which place on the controller page is waiting for a button, or -1 when it is a key that is awaited.
@@ -280,7 +286,7 @@ func _page(id: String, section: String) -> void:
 	header.add_child(mark)
 	label(header,"VECTOR FALL",20,TEXT).add_theme_font_override("font",UI.font(true))
 	spacer(header)
-	label(header,section.to_upper()+"    /    PLAYTEST",14,MUTED)
+	label(header,section.to_upper()+"    /    PLAYTEST "+str(ProjectSettings.get_setting("application/config/version","")),14,MUTED)
 	column.add_child(HSeparator.new())
 	body = VBoxContainer.new()
 	body.add_theme_constant_override("separation",12)
@@ -369,7 +375,7 @@ func show_home() -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 10
 	nav.add_child(gap)
-	entry(nav,"PLAY","Find a match on your network",open_browser,true)
+	entry(nav,"PLAY","Find a match online or on your network" if online else "Find a match on your network",open_browser,true)
 	entry(nav,"CREATE MATCH","Host a lobby or fight bots",new_match)
 	entry(nav,"SETTINGS","Controls, video and audio",show_settings)
 	entry(nav,"QUIT","Leave the game",func(): get_tree().quit())
@@ -399,6 +405,7 @@ func show_pause() -> void:
 	spacer(body)
 	label(body,"Match menu",38)
 	button(body,"Resume game",resume_game,true)
+	if in_lobby: button(body,"Invite friends",func(): invite_requested.emit())
 	if multiplayer.is_server():
 		var bots := row(body)
 		label(bots,"Bots in match   %d" % match_bots)
@@ -433,7 +440,7 @@ func show_browser() -> void:
 	spacer(heading)
 	button(heading,"Create match",new_match,true)
 	var filters := row(body)
-	label(filters,"LOCAL NETWORK",14,LIME)
+	label(filters,"STEAM AND LOCAL NETWORK" if online else "LOCAL NETWORK",14,LIME)
 	spacer(filters)
 	button(filters,"Direct connect",show_direct)
 	button(filters,"Refresh",func(): refresh_requested.emit())
@@ -458,7 +465,7 @@ func show_browser() -> void:
 	server_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	server_empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	server_empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	server_empty.text = "No local lobbies found.\nCreate a match or connect by address."
+	server_empty.text = "No matches found.\nCreate one and invite friends." if online else "No local lobbies found.\nCreate a match or connect by address."
 	server_empty.modulate = MUTED
 	var foot := row(body)
 	button(foot,"Back",show_home)
@@ -483,7 +490,7 @@ func set_servers(value: Array) -> void:
 	var selected := server_table.get_selected()
 	if selected:
 		var previous_data: Dictionary = selected.get_metadata(0)
-		previous = "%s:%s" % [previous_data.get("address",""),previous_data.get("port",27660)]
+		previous = entry_key(previous_data)
 	server_table.clear()
 	var root := server_table.create_item()
 	join_button.disabled = true
@@ -497,16 +504,20 @@ func set_servers(value: Array) -> void:
 			fields[3] += " (%d AI)" % bot_count
 		for i in range(5):
 			line.set_text(i,str(fields[i]))
-		if previous == "%s:%s" % [item.get("address",""),item.get("port",27660)]:
+		if previous == entry_key(item):
 			line.select(0)
 	server_empty.visible = entries.is_empty()
 	join_button.disabled = not can_join_selected()
+
+func entry_key(item: Dictionary) -> String:
+	return "%s:%s:%s" % [item.get("lobby",0),item.get("address",""),item.get("port",27660)]
 
 func join_selected() -> void:
 	if not can_join_selected():
 		return
 	var item: Dictionary = server_table.get_selected().get_metadata(0)
-	join_requested.emit(str(item.address),int(item.get("port",27660)))
+	if item.has("lobby"): lobby_requested.emit(int(item.lobby))
+	else: join_requested.emit(str(item.address),int(item.get("port",27660)))
 
 func show_direct() -> void:
 	_page("direct","Multiplayer")
@@ -557,6 +568,11 @@ func create_page() -> void:
 	field.max_length = 48
 	field.text = host_name
 	form.add_child(field)
+	if online:
+		label(form,"Who can join",16,MUTED)
+		var doors := row(form)
+		for access in ["Public","Friends only","LAN"]:
+			button(doors,access,choose_access.bind(access),host_access == access)
 	label(form,"Lobby size",16,MUTED)
 	var sizes := row(form)
 	for count in Matches.SIZES:
@@ -586,7 +602,7 @@ func create_page() -> void:
 	var foot := row(body)
 	button(foot,"Back",show_browser)
 	spacer(foot)
-	var start := button(foot,"Start game",func(): host_requested.emit(host_name.strip_edges(),host_size,host_map,host_mode,host_bots,host_difficulty),true)
+	var start := button(foot,"Start game",func(): host_requested.emit(host_name.strip_edges(),host_size,host_map,host_mode,host_bots,host_difficulty,host_access if online else "LAN"),true)
 	start.disabled = host_mode == "" or host_name.strip_edges().is_empty()
 	field.text_changed.connect(func(value: String):
 		host_name = value
@@ -631,6 +647,10 @@ func difficulty_picker(current: String, chosen: Callable) -> OptionButton:
 	picker.selected = maxi(0,Matches.BOT_DIFFICULTIES.find(current))
 	picker.item_selected.connect(func(index: int): chosen.call(Matches.BOT_DIFFICULTIES[index]))
 	return picker
+
+func choose_access(value: String) -> void:
+	host_access = value
+	create_page()
 
 func choose_size(value: int) -> void:
 	host_size = value

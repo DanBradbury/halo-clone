@@ -12,6 +12,7 @@ const Jungle = preload("res://overgrowth/overgrowth.gd")
 const Menu = preload("res://menu.gd")
 const Gamepad = preload("res://player/gamepad.gd")
 const Discovery = preload("res://discovery.gd")
+const SteamLobby = preload("res://steam.gd")
 const BotBrain = preload("res://bots.gd")
 const UI = preload("res://look/ui.gd")
 const Backdrop = preload("res://look/backdrop.gd")
@@ -19,6 +20,13 @@ const GunFx = preload("res://player/gun_fx.gd")
 const PORT := 27660
 var menu = Menu.new()
 var discovery = Discovery.new()
+var steam := SteamLobby.new()
+var local_servers: Array = []
+var online_servers: Array = []
+## The match waiting for Steam to open its lobby.
+var pending := {}
+## Names by peer, for pilots who have one.
+var names := {}
 var arena
 var backdrop: Node3D
 var objectives: Objectives
@@ -55,14 +63,29 @@ func _ready() -> void:
 	actors.name = "Players"
 	add_child(actors)
 	add_child(discovery)
+	add_child(steam)
 	menu.host_requested.connect(_host)
 	menu.add_bot_requested.connect(_add_bot)
 	menu.remove_bot_requested.connect(_remove_bot)
 	menu.bot_difficulty_changed.connect(_set_bot_difficulty)
 	menu.join_requested.connect(_join)
-	menu.refresh_requested.connect(discovery.refresh)
+	menu.refresh_requested.connect(_refresh_servers)
+	menu.lobby_requested.connect(_join_lobby)
+	menu.invite_requested.connect(steam.invite)
 	menu.leave_requested.connect(_leave)
-	discovery.servers_changed.connect(menu.set_servers)
+	discovery.servers_changed.connect(func(found: Array):
+		local_servers = found
+		menu.set_servers(online_servers + local_servers))
+	steam.lobbies_changed.connect(func(found: Array):
+		online_servers = found
+		menu.set_servers(online_servers + local_servers))
+	steam.lobby_hosted.connect(_lobby_hosted)
+	steam.lobby_entered.connect(_lobby_entered)
+	steam.lobby_failed.connect(_failed)
+	steam.invited.connect(_invited)
+	steam.overlay_opened.connect(func(): if menu.in_match and not menu.visible: menu.show_pause())
+	steam.start()
+	menu.online = steam.ready_to_use
 	add_child(menu)
 	var overlay := CanvasLayer.new()
 	overlay.layer = 3
@@ -89,6 +112,10 @@ func _ready() -> void:
 	multiplayer.connection_failed.connect(_failed)
 	multiplayer.server_disconnected.connect(_failed)
 	multiplayer.peer_disconnected.connect(_peer_left)
+	# Both sides compare versions before any game traffic, since builds that differ cannot read each other's.
+	multiplayer.auth_callback = _check_version
+	multiplayer.auth_timeout = 8.0
+	multiplayer.peer_authenticating.connect(func(id: int): multiplayer.send_auth(id,SteamLobby.version().to_utf8_buffer()))
 	var args := OS.get_cmdline_user_args()
 	if "--host" in args:
 		var level := Matches.ORIGINAL
@@ -103,6 +130,9 @@ func _ready() -> void:
 		_host("Test lobby",4,level,rules,3 if "--bots" in args else 0,skill)
 	elif "--loopback" in args:
 		_join("127.0.0.1", PORT)
+	elif steam.ready_to_use:
+		var invite := SteamLobby.launch_lobby(OS.get_cmdline_args() + args)
+		if invite: _join_lobby(invite)
 	if not connected: _show_backdrop()
 
 ## The live scene behind the menu exists only while there is no match to show instead.
@@ -131,16 +161,39 @@ func _world() -> void:
 		objectives.point_scored.connect(_objective_point)
 		objectives.objective_event.connect(_objective_event)
 
-func _host(title: String, size: int, map: String, rules: String, bot_count: int = 0, difficulty: String = "Normal") -> void:
+func _host(title: String, size: int, map: String, rules: String, bot_count: int = 0, difficulty: String = "Normal", access: String = "LAN") -> void:
 	if connected or joining:
 		return
 	if not Matches.valid(map,rules,size):
 		menu.set_status("Choose a supported map, mode and lobby size.")
 		return
+	if access != "LAN":
+		if not steam.ready_to_use:
+			menu.set_status("Steam is not running. Start it, or host on the local network.")
+			return
+		pending = {"title": title, "size": size, "map": map, "rules": rules, "bots": bot_count, "difficulty": difficulty}
+		joining = Time.get_ticks_msec() + 15000
+		menu.set_status("Opening a Steam lobby…")
+		steam.host({"name": title, "map": map, "mode": rules, "players": 1, "bots": 0, "capacity": size},access)
+		return
 	var peer := ENetMultiplayerPeer.new()
 	if peer.create_server(PORT, size - 1) != OK:
 		menu.set_status("Could not open UDP port %d." % PORT)
 		return
+	discovery.advertise({"name": title, "map": map, "mode": rules, "players": 1, "capacity": size, "port": PORT})
+	_open_match(peer,size,map,rules,bot_count,difficulty)
+
+func _lobby_hosted() -> void:
+	var plan := pending
+	pending = {}
+	var peer := steam.make_peer()
+	if not peer:
+		_failed("Steam could not open the match.")
+		return
+	joining = 0
+	_open_match(peer,plan.size,plan.map,plan.rules,plan.bots,plan.difficulty)
+
+func _open_match(peer: MultiplayerPeer, size: int, map: String, rules: String, bot_count: int, difficulty: String) -> void:
 	multiplayer.multiplayer_peer = peer
 	connected = true
 	mode = rules
@@ -149,10 +202,10 @@ func _host(title: String, size: int, map: String, rules: String, bot_count: int 
 	bot_difficulty = difficulty if difficulty in BotBrain.DIFFICULTIES else "Normal"
 	menu.host_difficulty = bot_difficulty
 	_world()
-	discovery.advertise({"name": title, "map": map, "mode": rules, "players": 1, "capacity": size, "port": PORT})
-	_add_peer(1)
+	_add_peer(1,steam.my_name())
 	for i in clampi(bot_count, 0, capacity - 1):
 		_add_bot()
+	menu.in_lobby = steam.lobby != 0
 	menu.enter_match()
 	print("Hosted ", mode)
 
@@ -167,11 +220,39 @@ func _join(address: String, port: int) -> void:
 	joining = Time.get_ticks_msec() + 9000
 	menu.set_status("Connecting to %s…" % address)
 
+func _refresh_servers() -> void:
+	online_servers = []
+	discovery.refresh()
+	steam.refresh()
+
+func _join_lobby(lobby: int) -> void:
+	if connected or joining: return
+	joining = Time.get_ticks_msec() + 25000
+	menu.set_status("Joining the lobby…")
+	steam.join(lobby)
+
+func _lobby_entered() -> void:
+	var peer := steam.make_peer()
+	if peer: multiplayer.multiplayer_peer = peer
+	else: _failed("Steam could not reach the host.")
+
+## An accepted invite replaces whatever the player was doing.
+func _invited(lobby: int) -> void:
+	if lobby == steam.lobby: return
+	if connected or joining: _leave()
+	_join_lobby(lobby)
+
+func _check_version(id: int, data: PackedByteArray) -> void:
+	var theirs := data.slice(0,64).get_string_from_utf8()
+	if theirs == SteamLobby.version(): multiplayer.complete_auth(id)
+	# The host lets a mismatch time out, which leaves the other side time to read why.
+	elif id == 1: _failed.call_deferred(SteamLobby.mismatch(theirs))
+
 func _client_connected() -> void:
-	_request_entry.rpc_id(1)
+	_request_entry.rpc_id(1,steam.my_name())
 
 @rpc("any_peer", "call_remote", "reliable")
-func _request_entry() -> void:
+func _request_entry(title := "") -> void:
 	if not multiplayer.is_server():
 		return
 	var id := multiplayer.get_remote_sender_id()
@@ -185,13 +266,14 @@ func _request_entry() -> void:
 	_match_info.rpc_id(id, mode, map_name)
 	for existing in teams:
 		var p = actors.get_node(str(existing))
-		_spawn.rpc_id(id,existing,teams[existing],p.transform)
+		_spawn.rpc_id(id,existing,teams[existing],p.transform,names.get(existing,""))
 	for key in cooldowns:
 		_pickup_visible.rpc_id(id,key,false)
 	for key in dropped:
 		var gun: Dictionary = dropped[key]
 		_show_dropped.rpc_id(id,key,gun.kind,gun.at,gun.normal,gun.yaw,0.0)
-	_add_peer(id)
+	var known := steam.name_of(multiplayer.multiplayer_peer,id)
+	_add_peer(id,SteamLobby.clean(title,24) if known.is_empty() else known)
 	if objectives: objectives.sync_peer(id)
 	_score_update.rpc_id(id,scores,team_scores,round_end > 0,stats)
 
@@ -203,15 +285,16 @@ func _match_info(rules: String, level_name: String) -> void:
 	print("Loaded ",map_name," / ",mode)
 	connected = true
 	joining = 0
+	menu.in_lobby = steam.lobby != 0
 	menu.enter_match()
 
-func _add_peer(id: int) -> void:
+func _add_peer(id: int, title := "") -> void:
 	var team := -1
 	if mode in ["Team Death Match","Capture the Flag"]:
 		team = 0 if teams.values().count(0) <= teams.values().count(1) else 1
 	var start: Transform3D = arena.spawn_transform(team,slot)
 	slot += 1
-	_spawn.rpc(id,team,start)
+	_spawn.rpc(id,team,start,title)
 	scores[id] = 0
 	stats[id] = Vector2i.ZERO
 	_roster_changed()
@@ -224,6 +307,7 @@ func _roster_changed() -> void:
 			bots += 1
 	discovery.info.players = teams.size()
 	discovery.info.bots = bots
+	steam.publish({"players": teams.size(), "bots": bots})
 	menu.set_bot_slots(bots, capacity - teams.size())
 
 # Applies to every bot already in the match and to any added later.
@@ -252,9 +336,10 @@ func _remove_bot() -> void:
 			return
 
 @rpc("authority", "call_local", "reliable")
-func _spawn(id: int, team: int, start: Transform3D) -> void:
+func _spawn(id: int, team: int, start: Transform3D, title := "") -> void:
 	if teams.has(id):
 		return
+	if not title.is_empty(): names[id] = title
 	teams[id] = team
 	var p = Player.new()
 	p.name = str(id)
@@ -290,6 +375,7 @@ func _remove(id: int) -> void:
 		actors.remove_child(p)
 		p.queue_free()
 	teams.erase(id)
+	names.erase(id)
 	respawns.erase(id)
 	scores.erase(id)
 	stats.erase(id)
@@ -336,7 +422,7 @@ func _player_name(id: int) -> String:
 		return "YOU"
 	if id < 0:
 		return "Bot %d" % absi(id)
-	return "Pilot %d" % id
+	return names.get(id,"Pilot %d" % id)
 
 @rpc("authority","call_local","reliable")
 func _show_kill(killer: int, victim: int, cause: String) -> void:
@@ -618,18 +704,21 @@ func _pickup_visible(key: String, available: bool) -> void:
 	if arena:
 		arena.set_pickup_available(key,available)
 
-func _failed() -> void:
+func _failed(reason := "Connection lost or server unavailable.") -> void:
 	_leave()
 	menu.show_browser()
-	menu.set_status("Connection lost or server unavailable.")
+	menu.set_status(reason)
 
 func _leave() -> void:
 	connected = false
 	joining = 0
+	pending = {}
 	discovery.stop()
 	if multiplayer.multiplayer_peer:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	steam.leave()
+	menu.in_lobby = false
 	for id in teams.keys():
 		_remove(id)
 	GunFx.clear(actors)
