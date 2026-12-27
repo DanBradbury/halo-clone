@@ -45,7 +45,9 @@ func _segment(joint: Node3D, center: Vector3, size: Vector3, mass: float, parent
 		body.collision_layer = 0
 		body.collision_mask = 1
 		body.linear_damp = .18
-		body.angular_damp = .8
+		body.angular_damp = 3.0
+		# A hand's true inertia is so small that its joint overcorrects and whips the whole limb around.
+		body.inertia = Vector3.ONE*maxf(mass*size.length_squared()/12.0,.12)
 		var collider := CollisionShape3D.new()
 		if size.x == size.z:
 			var capsule := CapsuleShape3D.new()
