@@ -20,13 +20,15 @@ var life := .05
 var energy := 0.0
 
 ## Fires the flash for a weapon at `muzzle`, building it the first time.
-static func pop(muzzle: Node3D, id: String) -> void:
+static func pop(muzzle: Node3D, id: String, origin: Vector3) -> void:
 	if not muzzle or not STYLE.has(id): return
 	var flash = muzzle.get_node_or_null("Flash")
 	if not flash:
 		flash = load("res://player/muzzle_flash.gd").new()
 		flash.name = "Flash"
 		muzzle.add_child(flash)
+	# The flame follows recoil, while its light illuminates the world at the shot origin.
+	flash.lamp.global_position = origin - muzzle.global_basis.z.normalized() * .12
 	flash.fire(id)
 
 func _ready() -> void:
@@ -46,7 +48,7 @@ func _ready() -> void:
 		planes.append(plane)
 	lamp = OmniLight3D.new()
 	lamp.omni_attenuation = 1.4
-	lamp.position.z = -.12
+	lamp.top_level = true
 	add_child(lamp)
 	hide()
 	set_process(false)

@@ -5,10 +5,11 @@ extends RefCounted
 
 # Where the off hand's wrist sits while holding each gun.
 const SUPPORT := {
-	"br": Vector3(-.045,-.094,-.215), "sniper": Vector3(-.045,-.119,-.200), "shotgun": Vector3(-.045,-.112,-.320),
+	"br": Vector3(-.045,-.094,-.215), "sniper": Vector3(-.045,-.116,-.235), "shotgun": Vector3(-.045,-.112,-.320),
 	"smg": Vector3(-.045,-.084,-.130), "repeater": Vector3(-.045,-.128,-.185), "rocket": Vector3(-.045,-.133,-.185),
 	"crystal": Vector3(-.045,-.084,-.150), "pistol": Vector3(-.052,-.118,.052), "sword": Vector3(-.26,.02,-.02)}
 const GRIP := Vector3(.012,-.074,.070)
+const SNIPER_GRIP := Vector3(.012,-.102,.136)
 # Centre of the part each gun reloads through.
 const FEED := {
 	"br": Vector3(0,-.134,.128), "sniper": Vector3(0,-.110,-.060), "smg": Vector3(-.120,-.012,-.140), "pistol": Vector3(0,-.135,.020),

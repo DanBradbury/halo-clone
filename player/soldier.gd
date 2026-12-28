@@ -646,7 +646,7 @@ func _pose_arms(look: float, weapon: String, weight: float) -> void:
 			at += Moves.track([[0.0,Vector3.ZERO],[.13,Vector3(.05,.02,.10)],[.30,Vector3(-.06,.09,-.34)],[.46,Vector3(-.06,.07,-.29)],[1.0,Vector3.ZERO]],u)
 	var gun := inverse*Basis.from_euler(turn)
 	weapon_mount.transform = Transform3D(gun,at+gun*slide)
-	var grip := weapon_mount.transform*Moves.GRIP
+	var grip := weapon_mount.transform*(Moves.SNIPER_GRIP if weapon == "sniper" else Moves.GRIP)
 	var off := weapon_mount.transform*wrist
 	var grip_basis := gun
 	var off_basis := gun

@@ -18,8 +18,6 @@ const Look = preload("res://look/look.gd")
 const Moves = preload("res://player/moves.gd")
 const Gamepad = preload("res://player/gamepad.gd")
 const Matches = preload("res://match_options.gd")
-# Where the off hand sits in the first-person models.
-const VIEW_SUPPORT := Vector3(-.068,-.065,-.235)
 const FRAG_RADIUS := 6.0
 # The helmet, measured from the neck joint. A sniper round through it always kills.
 const HEAD_CENTER := Vector3(0,.17,0)
@@ -720,6 +718,8 @@ func view_tick(delta: float) -> void:
 	# Wider blooms close faster, so every reticle settles in step with its gun.
 	kick = move_toward(kick*exp(-delta*7.0),0,delta*.08)
 	var moving := Vector2(velocity.x,velocity.z).length() if is_on_floor() else 0.0
+	# The hands never move the line of fire: all of this hangs below the camera that aims the shots.
+	var twist := Vector3(0,0.0 if aiming else .075,0)
 	var offset := Vector3(.185,-.165,-.54)
 	if aiming:
 		offset = Vector3(0,-.123,-.32) if weapon in ["sniper","br"] else Vector3(0,-.155,-.35)
@@ -727,8 +727,9 @@ func view_tick(delta: float) -> void:
 		offset = Vector3(.28,-.20,-.33)
 	elif weapon=="flag":
 		offset = Vector3(.235,-.125,-.46)
-	# The hands never move the line of fire: all of this hangs below the camera that aims the shots.
-	var twist := Vector3(0,0.0 if aiming else .075,0)
+	elif weapon=="sniper":
+		offset = Vector3(.215,-.185,-.54)
+		twist.y = .125
 	offset.y -= .045*avatar.throw_weight
 	var handling := {}
 	if avatar.reload_clock > 0:
@@ -770,6 +771,7 @@ func view_tick(delta: float) -> void:
 			support_hand.rotation = Moves.track([[0.0,Vector3(.85,0,.1)],[.26,Vector3(.10,.10,0)],[.44,Vector3(-.12,.15,-.1)],[.62,Vector3(0,0,0)],[1.0,Vector3.ZERO]],u)
 		if not handling.is_empty():
 			var rest: Vector3 = Moves.SUPPORT.get(weapon,Moves.SUPPORT.br)
+			var view_wrist: Vector3 = rest if weapon == "sniper" else Models.VIEW_SUPPORT
 			var away: Vector3 = handling.hand-rest
 			# Off the foregrip, the hand goes to the real spot on the gun.
 			var free := 1.0 if weapon == "pistol" else smoothstep(0.0,.10,away.length())
@@ -779,8 +781,8 @@ func view_tick(delta: float) -> void:
 				if weapon == "rocket": away.z = minf(away.z,Moves.FEED.rocket.z+Moves.HOLD.z-rest.z+.05)
 				var hang := (.95 if weapon == "rocket" else .60)*free
 				support_hand.rotation = Vector3(hang,0,0)
-				support_hand.position = VIEW_SUPPORT-Basis(Vector3.RIGHT,hang)*VIEW_SUPPORT
-			support_hand.position += away+(rest-VIEW_SUPPORT)*free
+				support_hand.position = view_wrist-Basis(Vector3.RIGHT,hang)*view_wrist
+			support_hand.position += away+(rest-view_wrist)*free
 		if avatar.draw > 0: support_hand.position += Vector3(-.08,-.10,.12)*avatar.draw*avatar.draw
 		support_pose = support_hand.position
 	if not aiming:
@@ -1170,12 +1172,13 @@ func report(id: String, from: Vector3, forward: Vector3) -> Vector3:
 		var low := from+forward*.9-camera.global_basis.y*.17
 		fx.light(low,MuzzleFlash.STYLE[id].tint,6.0,2.5,.07)
 		return low
-	MuzzleFlash.pop(muzzle,id)
-	fx.muzzle_smoke(id,muzzle.global_position,forward)
+	var origin := feel.world_point(muzzle.global_position)
+	MuzzleFlash.pop(muzzle,id,origin)
+	fx.muzzle_smoke(id,origin,forward)
 	if id == "rocket":
 		var exhaust := gun.find_child("Exhaust",true,false) as Node3D
 		if exhaust and not local_player(): fx.backblast(exhaust.global_position,forward)
-	return muzzle.global_position
+	return origin
 
 ## A hitscan shot and where each of its projectiles ended up.
 @rpc("authority","call_local","unreliable")
@@ -1296,7 +1299,7 @@ func _crystal(start: Vector3, direction: Vector3, target_id: int) -> void:
 	effect("crystal",start,start+direction)
 	var gun: Node3D = view_mount if local_player() else world_mount
 	var muzzle := gun.find_child("Muzzle",true,false) as Node3D
-	if muzzle and gun.is_visible_in_tree(): shard.muzzle = muzzle.global_position
+	if muzzle and gun.is_visible_in_tree(): shard.muzzle = feel.world_point(muzzle.global_position)
 	add_child(shard)
 
 @rpc("authority","call_local","reliable")

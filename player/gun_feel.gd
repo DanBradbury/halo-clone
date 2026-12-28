@@ -31,6 +31,9 @@ const BOLT_HOME := Vector2(.615, .69)
 const PUMP_TRAVEL := .105
 # Roughly where the stock meets the shoulder: guns pivot here rather than around the eye.
 const SHOULDER := Vector3(.16, -.20, -.16)
+# Project the hands and weapon at their usual size, entirely inside the collision capsule.
+# Even at the rounded top the eye has 10 cm of clearance. Two metres of gun occupy 8 cm.
+const VIEW_SCALE := .04
 
 var actor
 # Built only for the local player; everyone else's gun hangs straight off the aim.
@@ -56,11 +59,19 @@ func setup(owner_actor) -> void:
 	lens = Camera3D.new()
 	mount = Node3D.new()
 	lens.keep_aspect = base.keep_aspect
-	lens.near = base.near
+	lens.near = base.near * VIEW_SCALE
 	lens.far = base.far
 	lens.fov = base.fov
 	base.add_child(lens)
-	lens.add_child(mount)
+	var foreground := Node3D.new()
+	foreground.scale = Vector3.ONE * VIEW_SCALE
+	lens.add_child(foreground)
+	foreground.add_child(mount)
+
+## Smoke, tracers, beams and casings leave the view model at full world scale.
+func world_point(point: Vector3) -> Vector3:
+	if not lens: return point
+	return lens.global_position + (point - lens.global_position) / VIEW_SCALE
 
 func reset() -> void:
 	for channel: Array in [gun_move, gun_turn, view_turn]: channel.fill(Vector3.ZERO)
@@ -176,7 +187,9 @@ func _work_parts() -> float:
 	if not ejected and since >= {"shotgun": PUMP_BACK.y, "sniper": BOLT_BACK.y}.get(fired, .012):
 		ejected = true
 		if parts.has("Eject") and actor.view_mount.is_visible_in_tree():
-			GunFx.of(actor.get_parent()).casing(fired, parts.Eject.node.global_transform, actor.velocity)
+			var port: Transform3D = parts.Eject.node.global_transform
+			port.origin = world_point(port.origin)
+			GunFx.of(actor.get_parent()).casing(fired, port, actor.velocity)
 	return work
 
 ## Where the reticle belongs while the view is kicked, as a fraction of half the screen width.

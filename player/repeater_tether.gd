@@ -120,7 +120,7 @@ func _process(delta: float) -> void:
 		stop()
 		return
 	var mount: Node3D = shooter.view_mount if shooter.local_player() else shooter.world_mount
-	global_position = mount.to_global(MUZZLE)
+	global_position = shooter.feel.world_point(mount.to_global(MUZZLE))
 	var end := hit_offset
 	if target_id != 0:
 		if not is_instance_valid(victim) or not victim.alive:

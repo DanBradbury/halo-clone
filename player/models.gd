@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Moves = preload("res://player/moves.gd")
+const VIEW_SUPPORT := Vector3(-.068,-.065,-.235)
 const SoldierMesh = preload("res://player/soldier_mesh.gd")
 const Look = preload("res://look/look.gd")
 const DARK := Color("#34393d")
@@ -147,7 +149,7 @@ static func gun(id: String, hands := true, tint := Color("#5a5f52")) -> Node3D:
 	var root := Node3D.new()
 	match id:
 		"sword":
-			_sword(root)
+			_sword(root,hands)
 		"flag":
 			# In the hands of others the banner itself is carried, so only the bearer needs a pole.
 			if hands: _flag_pole(root)
@@ -169,12 +171,16 @@ static func gun(id: String, hands := true, tint := Color("#5a5f52")) -> Node3D:
 			_battle_rifle(root,hands)
 	if hands:
 		# Both hands and forearms move with the weapon. Their world counterparts cast its shadow.
-		gauntlet(root, Vector3(.035,-.087,.065), Vector3(.18,-.22,.37), tint)
 		var support := Node3D.new()
 		support.name = "SupportHand"
 		root.add_child(support)
 		support.visible = id not in ["sword","pistol","flag"]
-		gauntlet(support, Vector3(-.068,-.065,-.235), Vector3(-.27,-.24,.15), tint)
+		if id == "sniper":
+			gauntlet(root, Moves.SNIPER_GRIP, Vector3(.18,-.24,.40), tint, true)
+			gauntlet(support, Moves.SUPPORT.sniper, Vector3(-.31,-.26,.13), tint, true)
+		else:
+			gauntlet(root, Vector3(.035,-.087,.065), Vector3(.18,-.22,.37), tint)
+			gauntlet(support, VIEW_SUPPORT, Vector3(-.27,-.24,.15), tint)
 	return root
 
 ## The standard as its bearer sees it: the pole leans up and out of the view.
@@ -194,7 +200,7 @@ static func flag_cloth(root: Node3D, dye: Color) -> void:
 	box(pole,Vector3(0,1.10,-.03),Vector3(.60,.60,.008),dye)
 
 ## Plasma sword: a guarded hilt and two blades that sweep apart and back toward each other.
-static func _sword(root: Node3D) -> void:
+static func _sword(root: Node3D, hands: bool) -> void:
 	tube(root,Vector3(0,-.03,.02),.026,.20,DARK)
 	for i in 5:
 		tube(root,Vector3(0,-.03,-.045+i*.034),.030,.012,PLATE)
@@ -212,6 +218,8 @@ static func _sword(root: Node3D) -> void:
 		blade.material_override = plasma
 		blade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(blade)
+	# The world sword already lights the player and the arena.
+	if hands: return
 	var lamp := OmniLight3D.new()
 	lamp.light_color = Color("#7fdcff")
 	lamp.light_energy = 1.4
@@ -445,12 +453,20 @@ static func _lens(root: Node3D, at: Vector3, radius: float) -> void:
 static func _sniper(root: Node3D, hands: bool) -> void:
 	var paint := Color("#727d62")
 	extrude(root,Vector3(0,0,-.12),Vector3(.112,.125,.49),HEX_PROFILE,paint)
+	# A raked pistol grip behind the magazine and a guard around the trigger.
+	strut(root,Vector3(0,-.045,.053),Vector3(0,-.175,.078),Vector2(.036,.047),RUBBER)
+	box(root,Vector3(0,-.108,.020),Vector3(.016,.010,.055),DARK)
+	box(root,Vector3(0,-.082,-.003),Vector3(.016,.052,.010),DARK)
+	box(root,Vector3(0,-.076,.023),Vector3(.010,.033,.009),EDGE)
 	# Skeleton stock: two struts to a tall butt plate, with a cheek riser.
 	strut(root,Vector3(0,.035,.12),Vector3(0,.03,.33),Vector2(.03,.03),DARK)
 	strut(root,Vector3(0,-.05,.1),Vector3(0,-.09,.33),Vector2(.03,.035),DARK)
 	box(root,Vector3(0,-.03,.34),Vector3(.055,.17,.03),RUBBER)
 	box(root,Vector3(0,.052,.24),Vector3(.040,.022,.12),PLATE)
 	shell(root,Vector3(0,-.062,-.26),Vector3(.1,.07,.19),DARK)
+	# Ribbed handguard under the barrel.
+	for i in 6:
+		shell(root,Vector3(0,-.063,-.19-i*.028),Vector3(.108,.073,.013),RUBBER)
 	var mag := marker(root,"Mag",Vector3(0,-.10,-.06))
 	box(mag,Vector3.ZERO,Vector3(.05,.09,.10),DARK)
 	box(mag,Vector3(0,-.046,0),Vector3(.056,.012,.106),EDGE)
@@ -575,7 +591,7 @@ static func ammo_display(root: Node3D, rear: Vector3, screen: Vector2) -> void:
 	counter.position = Vector3(0,0,.004)
 	mount.add_child(counter)
 
-static func gauntlet(root: Node3D, hand: Vector3, elbow: Vector3, tint: Color) -> void:
+static func gauntlet(root: Node3D, hand: Vector3, elbow: Vector3, tint: Color, rifle_grip := false) -> void:
 	var axis := elbow-hand
 	var length := axis.length()
 	var arm := Node3D.new()
@@ -583,7 +599,7 @@ static func gauntlet(root: Node3D, hand: Vector3, elbow: Vector3, tint: Color) -
 	arm.position = hand
 	arm.basis = Basis.looking_at(-axis.normalized(), Vector3.UP)
 	arm.rotate_object_local(Vector3.RIGHT,PI/2)
-	SoldierMesh.view_gauntlet(arm,length,1 if hand.x > 0 else -1,tint)
+	SoldierMesh.view_gauntlet(arm,length,1 if hand.x > 0 else -1,tint,rifle_grip)
 
 static func set_cast_mode(root: Node3D, mode: GeometryInstance3D.ShadowCastingSetting) -> void:
 	for item: GeometryInstance3D in root.find_children("*","GeometryInstance3D",true,false):

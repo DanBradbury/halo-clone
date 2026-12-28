@@ -201,7 +201,7 @@ class Piece:
 			_patch([[a[2],a[3],1.0],[b[2],b[3],1.0],[b[5],b[4],.0],[a[5],a[4],.0]],tint)
 
 	# A rounded segment between two points: fingers, cables and straps.
-	func limb(from: Vector3, to: Vector3, r1: float, r2: float, tint: Color, sides := 8) -> void:
+	func limb(from: Vector3, to: Vector3, r1: float, r2: float, tint: Color, sides := 8, cap_tip := false) -> void:
 		var axis := (to-from).normalized()
 		var right := axis.cross(Vector3.UP if absf(axis.y) < .9 else Vector3.RIGHT).normalized()
 		var up := right.cross(axis)
@@ -214,10 +214,12 @@ class Piece:
 					var dir := right*cos(TAU*pick.y/sides)+up*sin(TAU*pick.y/sides)
 					quad.append([ring[0]+dir*ring[1],(dir*(1.0-absf(ring[2])*.7)+axis*ring[2]).normalized()])
 				_patch(quad,tint)
+				if cap_tip and r == rings.size()-2:
+					_patch([quad[1],quad[2],[to+axis*r2*.83,axis]],tint)
 
 	func finger(points: Array, radius: float, tint: Color) -> void:
 		for i in points.size()-1:
-			limb(points[i],points[i+1],radius*(1.0-.07*i),radius*(1.0-.07*(i+1)),tint)
+			limb(points[i],points[i+1],radius*(1.0-.07*i),radius*(1.0-.07*(i+1)),tint,8,i == points.size()-2)
 
 	# A raised diamond badge facing `outward`, with an inset core in `core` colour.
 	func badge(center: Vector3, outward: Vector3, up: Vector3, size: float, tint: Color, core: Color) -> void:
@@ -509,12 +511,39 @@ static func leg(joints: Array, toe: Node3D, side: int, paint: Color) -> void:
 	cap.shell([[.012,.076,.078,-.020,-1.55,1.55],[.034,.070,.070,-.016,-1.60,1.60],[.054,.046,.046,-.008,-1.7,1.7],[.062,.018,.020,-.002,-1.8,1.8]],.010,dark,Vector3.ZERO,0.0,14)
 	finish(cap,toe,false)
 
-# First-person gauntlets use the same plate finish and underlayer as the suit.
-# Local Y runs from the fist up the forearm, with the knuckles facing -Z.
-static func view_gauntlet(joint: Node3D, length: float, side: int, tint: Color) -> void:
+# The grip stays aligned to the rifle while the forearm angles back to the elbow.
+# Other weapons use a closed fist aligned with the arm.
+static func view_gauntlet(joint: Node3D, length: float, side: int, tint: Color, rifle_grip := false) -> void:
 	var paint := paint_for(tint)
 	var dark := paint.darkened(.22)
 	var p := Piece.new()
+	if rifle_grip:
+		var wrist := Node3D.new()
+		joint.add_child(wrist)
+		wrist.basis = joint.basis.inverse()
+		var glove := Piece.new()
+		hand(glove,side,dark)
+		if side < 0:
+			# Padded base of the thumb, snug against the left edge of the handguard.
+			glove.limb(Vector3(-.006,.006,-.016),Vector3(-.014,.026,-.061),.030,.020,RUBBER,12)
+			glove.limb(Vector3(-.019,.026,-.060),Vector3(-.015,.054,-.089),.017,.015,WEBBING,10)
+			glove.slab(Vector3(-.033,.016,-.045),Vector3(.009,.025,.048),dark,Vector3(.34,0,0))
+		finish(glove,wrist,false,true)
+		p.limb(Vector3.ZERO,Vector3(0,.065,0),.037,.042,RUBBER,12)
+	else:
+		view_fist(p,side,paint,dark)
+	# Forearm: under-suit, cuff ring and a flared gauntlet with an inset spine.
+	p.hull(Vector3.ZERO,[Vector4(.044,.040,.043,0),Vector4(length*.39,.050,.054,0),Vector4(length*.74,.063,.067,0),Vector4(length,.066,.068,0)],FABRIC,18)
+	p.plate(Vector3(0,length*.215,0),Vector3(.100,.018,.102),STEEL,0.0,18)
+	p.shell([[length*.27,.056,.059,0,-PI,PI],[length*.40,.063,.066,0,-PI,PI],[length*.62,.074,.077,0,-PI,PI],[length*.82,.080,.083,0,-PI,PI]],.011,paint,Vector3.ZERO,0.0,28)
+	p.shell([[length*.31,.060,.071,0,-.42,.42],[length*.55,.074,.084,0,-.52,.52],[length*.78,.082,.093,0,-.46,.46]],.008,dark,Vector3.ZERO,0.0,10)
+	for i in 3:
+		p.shell([[length*(.44+i*.075),.078,.0885+i*.0032,0,-.20,.20],[length*(.455+i*.075),.078,.0892+i*.0032,0,-.20,.20]],.004,STEEL,Vector3.ZERO,0.0,4)
+	p.shell([[length*.69,.080,.0965,0,-.15,.15],[length*.702,.080,.0970,0,-.15,.15]],.003,TRIM,Vector3.ZERO,0.0,4)
+	finish(p,joint,false,true)
+
+# Local Y runs from the fist up the forearm, with the knuckles facing -Z.
+static func view_fist(p: Piece, side: int, paint: Color, dark: Color) -> void:
 	p.hull(Vector3.ZERO,[Vector4(-.050,.034,.036,.002),Vector4(-.030,.045,.040,0),Vector4(.020,.046,.042,0),Vector4(.052,.038,.040,0),Vector4(.074,.038,.041,0)],RUBBER,16)
 	# Four curled fingers with armoured backs, and a thumb across them.
 	for i in 4:
@@ -525,12 +554,3 @@ static func view_gauntlet(joint: Node3D, length: float, side: int, tint: Color) 
 	p.finger([Vector3(-side*.040,.010,.008),Vector3(-side*.050,-.024,-.016),Vector3(-side*.030,-.052,-.036)],.0140,RUBBER)
 	p.shell([[-.010,.046,.050,.004,-1.0,1.0],[.018,.050,.054,.004,-1.15,1.15],[.046,.044,.050,.002,-1.0,1.0]],.008,paint,Vector3.ZERO,.02,10)
 	p.shell([[.004,.050,.058,.004,-.42,.42],[.032,.050,.058,.003,-.42,.42]],.005,dark,Vector3.ZERO,0.0,6)
-	# Forearm: under-suit, cuff ring and a flared gauntlet with an inset spine.
-	p.hull(Vector3.ZERO,[Vector4(.044,.040,.043,0),Vector4(length*.39,.050,.054,0),Vector4(length*.74,.063,.067,0),Vector4(length,.066,.068,0)],FABRIC,18)
-	p.plate(Vector3(0,length*.215,0),Vector3(.100,.018,.102),STEEL,0.0,18)
-	p.shell([[length*.27,.056,.059,0,-PI,PI],[length*.40,.063,.066,0,-PI,PI],[length*.62,.074,.077,0,-PI,PI],[length*.82,.080,.083,0,-PI,PI]],.011,paint,Vector3.ZERO,0.0,28)
-	p.shell([[length*.31,.060,.071,0,-.42,.42],[length*.55,.074,.084,0,-.52,.52],[length*.78,.082,.093,0,-.46,.46]],.008,dark,Vector3.ZERO,0.0,10)
-	for i in 3:
-		p.shell([[length*(.44+i*.075),.078,.0885+i*.0032,0,-.20,.20],[length*(.455+i*.075),.078,.0892+i*.0032,0,-.20,.20]],.004,STEEL,Vector3.ZERO,0.0,4)
-	p.shell([[length*.69,.080,.0965,0,-.15,.15],[length*.702,.080,.0970,0,-.15,.15]],.003,TRIM,Vector3.ZERO,0.0,4)
-	finish(p,joint,false,true)
