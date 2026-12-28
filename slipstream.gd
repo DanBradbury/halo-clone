@@ -33,7 +33,6 @@ func _build() -> void:
 		_trusses()
 		_guides()
 		_glow_items()
-		gate_sound = _chime()
 	_flush_geometry()
 
 func _paint(tint: String, pattern := 4) -> Material:
@@ -65,8 +64,8 @@ func _crossing() -> void:
 	_cover(-.7,-7,6,Vector3(3.6,2.6,1.1),"monolith")
 	_deck(-10,-3,-15,-10,0,"lamp",[Vector3.BACK])
 	_deck(-2,2,10,15,0,"lamp",[Vector3.FORWARD])
-	_lift(Vector3(-6.5,0,-11.7),Vector3.BACK,"lamp",WHITE)
-	_lift(Vector3(0,0,11.7),Vector3.FORWARD,"lamp",WHITE)
+	_lift(Vector3(-6.5,0,-11.7),Vector3.BACK,WHITE)
+	_lift(Vector3(0,0,11.7),Vector3.FORWARD,WHITE)
 	_wall("x",-9.6,-9.2,9.2,0,5.4,"shell",[[-8.5,-4.5,0,4.5,"lamp"]])
 	_wall("x",9.6,-9.2,9.2,0,5.4,"shell",[[-1.8,1.8,0,4.4,"lamp"],[3.5,8.5,0,4.4,"amber"]])
 	_light(Vector3(0,4,0),WHITE,10,2)
@@ -122,7 +121,7 @@ func _approach(paint: String, stripe: String, tint: Color) -> void:
 		for z in [5,15]:
 			_box(Vector3(x,11,z),Vector3(4,.25,.35),"lamp")
 			_light(Vector3(x,10,z),Color("#d2e5ff"),10,2.1)
-	_lift(Vector3(42,6,-3.7),Vector3.BACK,stripe,tint)
+	_lift(Vector3(42,6,-3.7),Vector3.BACK,tint)
 	_cover(38,-8,6,Vector3(1.6,3.8,6),paint)
 	_panel("z",28.4,-14,-10,6,9,paint)
 	_cover(36.5,2.2,12,Vector3(1.5,3.6,5),paint)
@@ -217,10 +216,9 @@ func _opening_side(team: int, at: Vector3) -> bool:
 	return at.x < -28 if team == 0 else at.x > 28
 
 
-func _lift(at: Vector3, heading: Vector3, stripe: String, tint: Color) -> void:
-	_jet(at,heading,stripe,tint)
+func _lift(at: Vector3, heading: Vector3, tint: Color) -> void:
+	_jet(at,heading,tint)
 	_link("lift",at,at+Vector3.UP*L1+heading*3.6,false)
-	_light(at+Vector3.UP*1.6,tint,5,1.6)
 
 # ---- Fabrication -------------------------------------------------------------
 

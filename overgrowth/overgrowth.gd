@@ -84,7 +84,6 @@ func _build() -> void:
 	_flush_geometry()
 	_debris(Rect2(-42,-37,84,74),520,["stone","mossy","slate"])
 	_finish_atmosphere()
-	gate_sound = _chime()
 
 # ---- The site ----------------------------------------------------------------
 
@@ -169,7 +168,7 @@ func _sunspire() -> void:
 	_wall("z",-33,-30.4,-21.4,0,5.5,"pale")
 	_cover(-25.6,-31.0,0,Vector3(2.6,1.25,1.4),"pale")
 	_cover(-28.4,-19.8,0,Vector3(1.3,1.25,2.6),"pale")
-	_jet(Vector3(-22.6,L1,-34.6),Vector3.LEFT,"sun",THEME.sun)
+	_jet(Vector3(-22.6,L1,-34.6),Vector3.LEFT,THEME.sun)
 	_dress("z",-20,-28.9,-17,0,L1,1,[[-26.6,-21.2]])
 	_dress("x",-15,-34.4,-21.4,0,L1,1,[[-30,-25]])
 	_dress("x",-15,-34.4,-24.6,L1,L2,1,[[-32.4,-27.4]])
@@ -237,7 +236,7 @@ func _cistern() -> void:
 	_cover(30.8,34.4,0,Vector3(3.6,1.25,1.3),"wet")
 	_cover(31.0,34.0,L1,Vector3(3.6,1.2,1.1),"wet")
 	_cover(39.0,27.8,L1,Vector3(1.1,1.2,2.8),"wet")
-	_jet(Vector3(33.0,0,26),Vector3.RIGHT,"water",THEME.water)
+	_jet(Vector3(33.0,0,26),Vector3.RIGHT,THEME.water)
 	# The oculus lets the sky onto the pool.
 	_slab(19.4,42.8,14.4,20.8,12.9,"wet")
 	_slab(19.4,42.8,31.2,37.8,12.9,"wet")
@@ -576,7 +575,6 @@ func _finish_atmosphere() -> void:
 			[Vector3(0,4.0,0),"heart",13.0,4.6],[Vector3(0,16.5,0),"heart",20.0,2.8]]:
 		_light(lamp[0],THEME[lamp[1]].lerp(Color.WHITE,.42),lamp[2],lamp[3])
 	_probe(Vector3(0,10,0),Vector3(88,26,78))
-	for jet in jets: Look.glow_pool(self,jet.at+Vector3.UP*.10,1.4,Look.ENERGY,.30,1.0)
 	_glow_items()
 
 func _great_tree() -> void:
