@@ -35,10 +35,16 @@ func check(game, map: String) -> void:
 	# The fallen leave only their own two guns, and those refill the living.
 	foe.position = me.position
 	me.reserve.sniper = 0
+	me.reserve.shotgun = 0
+	me.ammo.sniper = 2
+	foe.ammo.shotgun = 3
+	foe.reserve.shotgun = 4
 	foe.hurt(1000,1)
 	expect(game.dropped.values().map(func(gun): return gun.kind) == ["sniper","shotgun"],map+": wrong guns left behind")
-	game._take(1)
-	expect(me.reserve.sniper > 0 and me.inventory == ["sniper","shotgun"],map+": no ammunition from a dropped sniper")
+	game._physics_process(.016)
+	expect(me.reserve.sniper == 12 and me.ammo.sniper == 2,map+": did not replenish sniper reserve only")
+	expect(me.reserve.shotgun == 7 and me.weapon == "sniper" and me.inventory == ["sniper","shotgun"],map+": stowed shotgun not replenished")
+	expect(game.dropped.size() == 1 and game.dropped.values()[0].rounds == 4,map+": spare sniper rounds not preserved")
 	game.respawns.clear()
 	foe.inventory = ["shotgun","sniper"]
 	foe.respawn_at(me.position,0)
@@ -73,7 +79,9 @@ func run() -> void:
 		expect(Matches.SHOTTY_SNIPER in Matches.modes(map),map+": mode missing")
 		await check(game,map)
 	game.queue_free()
-	await process_frame
+	# Give the audio thread time to release the last round's announcement.
+	var mix_until := Time.get_ticks_msec()+200
+	while Time.get_ticks_msec() < mix_until: await process_frame
 	for failure in failures: printerr(failure)
 	print("Shotty/Sniper: ",failures.size()," failures")
 	quit(int(not failures.is_empty()))

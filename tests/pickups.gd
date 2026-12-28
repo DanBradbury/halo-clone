@@ -53,6 +53,8 @@ func check(map: String) -> void:
 	expect(game.dropped.has(key) and node.visible,map+": gun did not stay")
 	# Someone else takes it, rounds and all.
 	foe.position = spot
+	game._gather_supplies()
+	expect(foe.weapon == "br" and game.dropped.has(key),map+": automatically swapped for a new gun")
 	game._take(-1)
 	expect(foe.weapon == "shotgun" and foe.ammo.shotgun == 5 and foe.reserve.shotgun == 0,map+": wrong rounds after pickup")
 	expect(foe.inventory == ["br","shotgun"] and only().get("kind") == "pistol",map+": bot gave up its rifle")
@@ -100,6 +102,26 @@ func check(map: String) -> void:
 	for gun in game.dropped.keys(): game._forget_dropped(gun)
 	revive(me,spot)
 	revive(foe,far)
+	# A matching pad refills only the reserve, even mid-reload.
+	for item in game.arena.pickup_nodes:
+		var gun: Node3D = game.arena.pickup_nodes[item]
+		if gun.get_meta("weapon") != "sniper": continue
+		me.give_weapon("sniper")
+		me.ammo.sniper = 1
+		me.position = gun.position-Vector3.UP*.62
+		game._gather_supplies()
+		expect(gun.visible,map+": full reserve used a pad")
+		me.position.x += 2.5
+		me.reserve.sniper = 1
+		me.start_reload()
+		game._gather_supplies()
+		expect(me.reserve.sniper == 1,map+": collected ammo too far away")
+		me.position.x -= 2.5
+		game._gather_supplies()
+		expect(me.reserve.sniper == 12 and me.ammo.sniper == 1 and me.reload_left > 0,map+": pad bypassed reload or failed to refill")
+		expect(not gun.visible and game.cooldowns.has(item),map+": collected pad not on cooldown")
+		revive(me,spot)
+		break
 	# A sword lying around holds its pad back.
 	foe.give_weapon("sword")
 	foe.hurt(1000,1)
@@ -126,14 +148,14 @@ func check(map: String) -> void:
 	if not frags.is_empty():
 		var at: Vector3 = game.arena.pickup_nodes[frags].position-Vector3.UP*.62
 		revive(me,at)
-		game._gather_frags()
+		game._gather_supplies()
 		expect(game.arena.pickup_nodes[frags].visible,map+": took grenades while full")
 		me.grenades = 0
 		me.position = at+Vector3(2.5,0,0)
-		game._gather_frags()
+		game._gather_supplies()
 		expect(me.grenades == 0,map+": grenades taken from too far away")
 		me.position = at+Vector3(.8,0,0)
-		game._gather_frags()
+		game._gather_supplies()
 		expect(me.grenades == 2 and not game.arena.pickup_nodes[frags].visible,map+": grenades not picked up")
 	# A new round starts clean, and the pile has a limit.
 	for i in game.DROP_LIMIT+5:

@@ -8,11 +8,14 @@ uniform sampler2D detail : repeat_enable, filter_linear_mipmap;
 void fragment() {
 	// U runs across the blade, V from hilt to tip.
 	float across = abs(UV.x * 2. - 1.);
-	float flow = texture(detail, vec2(UV.x * .22, UV.y * .55 + TIME * .55)).r;
-	float veins = texture(detail, vec2(UV.x * .6 + .4, UV.y * 1.3 + TIME * 1.1)).r;
-	float rim = pow(across, 3.5);
-	float power = .55 + rim * 2.4 + smoothstep(.52, .78, flow) * 1.3 + smoothstep(.62, .80, veins) * .8;
-	power *= .94 + .06 * sin(TIME * 47.);
-	ALBEDO = mix(tint.rgb, vec3(.92, .99, 1.), clamp(rim * .8 + power * .12, 0., 1.)) * power;
-	ALPHA = clamp(.62 + rim * .5 + flow * .3, 0., 1.);
+	vec2 drift = vec2(UV.x * .38, UV.y * .68 - TIME * .36);
+	float flow = texture(detail, drift).r;
+	float vein = texture(detail, drift * vec2(1.9,1.3) + vec2(.31,TIME*.11)).r;
+	float edge = smoothstep(.76,.99,across);
+	float filament = 1. - smoothstep(.0,.09,abs(across-.51-.11*(flow-.5)));
+	float pulse = .5+.5*sin(UV.y*31.-TIME*9.+flow*4.);
+	vec3 core = mix(vec3(.014,.10,.38),tint.rgb,flow*.65+vein*.26);
+	ALBEDO = core * (.6+.35*pulse) + vec3(.38,.93,1.) * filament * (.23+.44*vein)
+		+ vec3(.82,1.,1.) * edge * (1.3+.64*pulse);
+	ALPHA = clamp(.42+.25*flow+.23*filament+.54*edge,.0,1.);
 }

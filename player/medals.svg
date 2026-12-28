@@ -1,0 +1,257 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1152" height="256" viewBox="0 0 1152 256">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2=".16" y2="1">
+      <stop stop-color="#fffbd0"/><stop offset=".21" stop-color="#ffe086"/>
+      <stop offset=".49" stop-color="#a35a13"/><stop offset=".62" stop-color="#ffda67"/>
+      <stop offset=".87" stop-color="#9c5614"/><stop offset="1" stop-color="#ffca60"/>
+    </linearGradient>
+    <linearGradient id="silver" x1="0" y1="0" x2=".2" y2="1">
+      <stop stop-color="#ffffff"/><stop offset=".22" stop-color="#dfefff"/>
+      <stop offset=".48" stop-color="#617194"/><stop offset=".63" stop-color="#d3edff"/>
+      <stop offset=".85" stop-color="#494d68"/><stop offset="1" stop-color="#bbbfdc"/>
+    </linearGradient>
+    <linearGradient id="bronze" x1="0" y1="0" x2=".1" y2="1">
+      <stop stop-color="#ffe4a0"/><stop offset=".26" stop-color="#db8c4b"/>
+      <stop offset=".54" stop-color="#743a28"/><stop offset=".68" stop-color="#ffa861"/>
+      <stop offset="1" stop-color="#813c18"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="white" stop-opacity=".52"/><stop offset="1" stop-color="white" stop-opacity=".05"/>
+    </linearGradient>
+    <path id="star" d="M0 -20 L5 -6.5 20 -6.5 8.2 2.6 12.4 16.6 0 8.2 -12.4 16.6 -8.2 2.6 -20 -6.5 -5 -6.5Z"
+          fill="#ffffff" stroke="#100c1a" stroke-width="3.6" stroke-linejoin="round"/>
+    <g id="bevel">
+      <circle r="49" stroke="#110f1b" stroke-width="5" fill="none"/>
+      <circle r="45" stroke="white" stroke-opacity=".48" stroke-width="1.6" fill="none"/>
+      <path d="M-42 -9 A43 43 0 0 1 42 -9 Q-8 -26 -42 6Z" fill="url(#shine)"/>
+      <path d="M-41 -39 A57 57 0 0 1 41 -39 M-42 38 A57 57 0 0 0 42 38" stroke="#fff9cf" stroke-width="3" stroke-opacity=".68" fill="none"/>
+      <path d="M-61 0l6 -5 5 5 -5 5z M61 0l-6 -5 -5 5 5 5z" fill="#271936"/>
+    </g>
+    <radialGradient id="face0" cx=".45" cy=".35" r=".7">
+      <stop stop-color="#ffff78"/><stop offset=".6" stop-color="#f6ce16"/><stop offset="1" stop-color="#be6b00"/>
+    </radialGradient>
+    <radialGradient id="face1" cx=".45" cy=".35" r=".7">
+      <stop stop-color="#8cfff5"/><stop offset=".6" stop-color="#00b3bd"/><stop offset="1" stop-color="#005771"/>
+    </radialGradient>
+    <radialGradient id="face2" cx=".45" cy=".35" r=".7">
+      <stop stop-color="#ffd58a"/><stop offset=".6" stop-color="#e37726"/><stop offset="1" stop-color="#822d0a"/>
+    </radialGradient>
+    <radialGradient id="face3" cx=".45" cy=".35" r=".7">
+      <stop stop-color="#f4f7ff"/><stop offset=".6" stop-color="#a2a7c7"/><stop offset="1" stop-color="#525375"/>
+    </radialGradient>
+    <radialGradient id="face4" cx=".45" cy=".35" r=".7">
+      <stop stop-color="#fffc98"/><stop offset=".6" stop-color="#ffba00"/><stop offset="1" stop-color="#da5400"/>
+    </radialGradient>
+    <radialGradient id="face5" cx=".45" cy=".35" r=".7">
+      <stop stop-color="#e3fcff"/><stop offset=".6" stop-color="#76cdfb"/><stop offset="1" stop-color="#2f579b"/>
+    </radialGradient>
+    <radialGradient id="face6" cx=".45" cy=".35" r=".7">
+      <stop stop-color="#6cb3ff"/><stop offset=".6" stop-color="#084ff8"/><stop offset="1" stop-color="#10165e"/>
+    </radialGradient>
+    <radialGradient id="face7" cx=".45" cy=".35" r=".7">
+      <stop stop-color="#ff7086"/><stop offset=".6" stop-color="#d6063f"/><stop offset="1" stop-color="#660623"/>
+    </radialGradient>
+    <radialGradient id="face8" cx=".45" cy=".35" r=".7">
+      <stop stop-color="#313773"/><stop offset=".6" stop-color="#0b0e23"/><stop offset="1" stop-color="#020516"/>
+    </radialGradient>
+    <radialGradient id="face9" cx=".45" cy=".35" r=".7">
+      <stop stop-color="#fff885"/><stop offset=".6" stop-color="#ff9d05"/><stop offset="1" stop-color="#c1340e"/>
+    </radialGradient>
+    <radialGradient id="face10" cx=".45" cy=".35" r=".7">
+      <stop stop-color="#ffa171"/><stop offset=".6" stop-color="#ff2847"/><stop offset="1" stop-color="#7d0333"/>
+    </radialGradient>
+    <radialGradient id="face11" cx=".45" cy=".35" r=".7">
+      <stop stop-color="#ffa1fc"/><stop offset=".6" stop-color="#ad3cee"/><stop offset="1" stop-color="#48056d"/>
+    </radialGradient>
+    <radialGradient id="face12" cx=".45" cy=".35" r=".7">
+      <stop stop-color="#b9ffff"/><stop offset=".6" stop-color="#19dfeb"/><stop offset="1" stop-color="#0067ac"/>
+    </radialGradient>
+    <radialGradient id="face13" cx=".45" cy=".35" r=".7">
+      <stop stop-color="#d1ff84"/><stop offset=".6" stop-color="#63d617"/><stop offset="1" stop-color="#136036"/>
+    </radialGradient>
+    <radialGradient id="face14" cx=".45" cy=".35" r=".7">
+      <stop stop-color="#ff89e6"/><stop offset=".6" stop-color="#e90084"/><stop offset="1" stop-color="#810742"/>
+    </radialGradient>
+    <radialGradient id="face15" cx=".45" cy=".35" r=".7">
+      <stop stop-color="#fff594"/><stop offset=".6" stop-color="#ff751c"/><stop offset="1" stop-color="#a91810"/>
+    </radialGradient>
+    <radialGradient id="face16" cx=".45" cy=".35" r=".7">
+      <stop stop-color="#91ceff"/><stop offset=".6" stop-color="#1766ec"/><stop offset="1" stop-color="#2b187e"/>
+    </radialGradient>
+    <radialGradient id="face17" cx=".45" cy=".35" r=".7">
+      <stop stop-color="#ff7665"/><stop offset=".6" stop-color="#cf103c"/><stop offset="1" stop-color="#560123"/>
+    </radialGradient>
+  </defs>
+  <!-- Double Kill -->
+  <g transform="translate(64 64)">
+    <circle r="60" fill="url(#bronze)" stroke="#100c1a" stroke-width="4"/>
+    <circle r="48" fill="url(#face0)"/>
+    <use xlink:href="#bevel"/>
+    <use xlink:href="#star" transform="translate(-13 -13) scale(1.02)"/>
+    <use xlink:href="#star" transform="translate(13 13) scale(1.02)"/>
+  </g>
+  <!-- Triple Kill -->
+  <g transform="translate(192 64)">
+    <circle r="60" fill="url(#silver)" stroke="#100c1a" stroke-width="4"/>
+    <circle r="48" fill="url(#face1)"/>
+    <use xlink:href="#bevel"/>
+    <use xlink:href="#star" transform="translate(0 -20) scale(0.88)"/>
+    <use xlink:href="#star" transform="translate(-19 13) scale(0.88)"/>
+    <use xlink:href="#star" transform="translate(19 13) scale(0.88)"/>
+  </g>
+  <!-- Quad Kill -->
+  <g transform="translate(320 64)">
+    <circle r="60" fill="url(#silver)" stroke="#100c1a" stroke-width="4"/>
+    <circle r="48" fill="url(#face2)"/>
+    <use xlink:href="#bevel"/>
+    <use xlink:href="#star" transform="translate(-17 -17) scale(0.81)"/>
+    <use xlink:href="#star" transform="translate(17 -17) scale(0.81)"/>
+    <use xlink:href="#star" transform="translate(-17 17) scale(0.81)"/>
+    <use xlink:href="#star" transform="translate(17 17) scale(0.81)"/>
+  </g>
+  <!-- Penta-Crush -->
+  <g transform="translate(448 64)">
+    <circle r="60" fill="url(#gold)" stroke="#100c1a" stroke-width="4"/>
+    <circle r="48" fill="url(#face3)"/>
+    <use xlink:href="#bevel"/>
+    <use xlink:href="#star" transform="translate(-18 -19) scale(0.68)"/>
+    <use xlink:href="#star" transform="translate(18 -19) scale(0.68)"/>
+    <use xlink:href="#star" transform="translate(0 0) scale(0.71)"/>
+    <use xlink:href="#star" transform="translate(-18 19) scale(0.68)"/>
+    <use xlink:href="#star" transform="translate(18 19) scale(0.68)"/>
+  </g>
+  <!-- Obliterated -->
+  <g transform="translate(576 64)">
+    <circle r="60" fill="url(#gold)" stroke="#100c1a" stroke-width="4"/>
+    <circle r="48" fill="url(#face4)"/>
+    <use xlink:href="#bevel"/>
+    <use xlink:href="#star" transform="translate(0 -27) scale(0.68)"/>
+    <use xlink:href="#star" transform="translate(-26 -8) scale(0.66)"/>
+    <use xlink:href="#star" transform="translate(0 0) scale(0.68)"/>
+    <use xlink:href="#star" transform="translate(26 -8) scale(0.66)"/>
+    <use xlink:href="#star" transform="translate(-16 22) scale(0.66)"/>
+    <use xlink:href="#star" transform="translate(16 22) scale(0.66)"/>
+  </g>
+  <!-- Unstoppable -->
+  <g transform="translate(704 64)">
+    <circle r="60" fill="url(#gold)" stroke="#100c1a" stroke-width="4"/>
+    <circle r="48" fill="url(#face5)"/>
+    <use xlink:href="#bevel"/>
+    <use xlink:href="#star" transform="translate(0 0) scale(0.72)"/>
+    <use xlink:href="#star" transform="translate(-14 -25) scale(0.61)"/>
+    <use xlink:href="#star" transform="translate(14 -25) scale(0.61)"/>
+    <use xlink:href="#star" transform="translate(-28 0) scale(0.61)"/>
+    <use xlink:href="#star" transform="translate(28 0) scale(0.61)"/>
+    <use xlink:href="#star" transform="translate(-14 25) scale(0.61)"/>
+    <use xlink:href="#star" transform="translate(14 25) scale(0.61)"/>
+  </g>
+  <!-- Domination -->
+  <g transform="translate(832 64)">
+    <circle r="60" fill="url(#gold)" stroke="#100c1a" stroke-width="4"/>
+    <circle r="48" fill="url(#face6)"/>
+    <use xlink:href="#bevel"/>
+    <use xlink:href="#star" transform="translate(0 0) scale(0.76)"/>
+    <use xlink:href="#star" transform="translate(0 -30) scale(0.58)"/>
+    <use xlink:href="#star" transform="translate(23 -19) scale(0.58)"/>
+    <use xlink:href="#star" transform="translate(29 7) scale(0.58)"/>
+    <use xlink:href="#star" transform="translate(13 27) scale(0.58)"/>
+    <use xlink:href="#star" transform="translate(-13 27) scale(0.58)"/>
+    <use xlink:href="#star" transform="translate(-29 7) scale(0.58)"/>
+    <use xlink:href="#star" transform="translate(-23 -19) scale(0.58)"/>
+  </g>
+  <!-- Ludicrous Gibs -->
+  <g transform="translate(960 64)">
+    <circle r="60" fill="url(#gold)" stroke="#100c1a" stroke-width="4"/>
+    <circle r="48" fill="url(#face7)"/>
+    <use xlink:href="#bevel"/>
+    <use xlink:href="#star" transform="translate(0 0) scale(0.76)"/>
+    <use xlink:href="#star" transform="translate(12 -29) scale(0.55)"/>
+    <use xlink:href="#star" transform="translate(29 -12) scale(0.55)"/>
+    <use xlink:href="#star" transform="translate(29 12) scale(0.55)"/>
+    <use xlink:href="#star" transform="translate(12 29) scale(0.55)"/>
+    <use xlink:href="#star" transform="translate(-12 29) scale(0.55)"/>
+    <use xlink:href="#star" transform="translate(-29 12) scale(0.55)"/>
+    <use xlink:href="#star" transform="translate(-29 -12) scale(0.55)"/>
+    <use xlink:href="#star" transform="translate(-12 -29) scale(0.55)"/>
+  </g>
+  <!-- Godlike -->
+  <g transform="translate(1088 64)">
+    <path d="M0 -62L54 -31V31L0 62L-54 31V-31Z" fill="url(#bronze)" stroke="#100c1a" stroke-width="3"/>
+    <path d="M-62 0L-32 -54H32L62 0L32 54H-32Z" fill="url(#gold)" stroke="#100c1a" stroke-width="3"/>
+    <path d="M-51 0L-25 -44H25L51 0L25 44H-25Z" fill="url(#face8)" stroke="#1b1226" stroke-width="4"/>
+    <path d="M-55 0L-28 -48H28L55 0" fill="none" stroke="#fff7b2" stroke-width="3"/>
+    <use xlink:href="#star" transform="translate(-23 -24) scale(0.53)"/>
+    <use xlink:href="#star" transform="translate(0 -24) scale(0.53)"/>
+    <use xlink:href="#star" transform="translate(23 -24) scale(0.53)"/>
+    <use xlink:href="#star" transform="translate(-34 0) scale(0.53)"/>
+    <use xlink:href="#star" transform="translate(-11 0) scale(0.53)"/>
+    <use xlink:href="#star" transform="translate(11 0) scale(0.53)"/>
+    <use xlink:href="#star" transform="translate(34 0) scale(0.53)"/>
+    <use xlink:href="#star" transform="translate(-23 24) scale(0.53)"/>
+    <use xlink:href="#star" transform="translate(0 24) scale(0.53)"/>
+    <use xlink:href="#star" transform="translate(23 24) scale(0.53)"/>
+  </g>
+  <!-- First Strike -->
+  <g transform="translate(64 192)">
+    <circle r="60" fill="url(#gold)" stroke="#100c1a" stroke-width="4"/>
+    <circle r="48" fill="url(#face9)"/>
+    <use xlink:href="#bevel"/>
+    <g fill="white" stroke="#100c1a" stroke-width="5" stroke-linejoin="round"><use xlink:href="#star" transform="scale(1.75)"/></g>
+  </g>
+  <!-- Payback -->
+  <g transform="translate(192 192)">
+    <circle r="60" fill="url(#silver)" stroke="#100c1a" stroke-width="4"/>
+    <circle r="48" fill="url(#face10)"/>
+    <use xlink:href="#bevel"/>
+    <g fill="white" stroke="#100c1a" stroke-width="5" stroke-linejoin="round"><path d="M-36 -6L-6 -33V-18Q35 -18 29 27Q19 4 -6 7V22Z"/></g>
+  </g>
+  <!-- Beatdown -->
+  <g transform="translate(320 192)">
+    <circle r="60" fill="url(#bronze)" stroke="#100c1a" stroke-width="4"/>
+    <circle r="48" fill="url(#face11)"/>
+    <use xlink:href="#bevel"/>
+    <g fill="white" stroke="#100c1a" stroke-width="5" stroke-linejoin="round"><path d="M-27 -13V-23H-14V-27H0V-26H14V-21H26V3L17 17V29H-15V18L-29 1V-12H0V0H-9L-3 7M-14 -23V-12M0 -25V-10M14 -22V-7"/></g>
+  </g>
+  <!-- Bladework -->
+  <g transform="translate(448 192)">
+    <circle r="60" fill="url(#silver)" stroke="#100c1a" stroke-width="4"/>
+    <circle r="48" fill="url(#face12)"/>
+    <use xlink:href="#bevel"/>
+    <g fill="white" stroke="#100c1a" stroke-width="5" stroke-linejoin="round"><path d="M-17 3L11 -25L30 -30L25 -11L-3 17L2 22L-5 29L-14 20L-23 31L-31 23L-20 14L-29 5L-22 -2Z"/></g>
+  </g>
+  <!-- Frag Out -->
+  <g transform="translate(576 192)">
+    <circle r="60" fill="url(#gold)" stroke="#100c1a" stroke-width="4"/>
+    <circle r="48" fill="url(#face13)"/>
+    <use xlink:href="#bevel"/>
+    <g fill="white" stroke="#100c1a" stroke-width="5" stroke-linejoin="round"><path d="M-9 -20V-30H8V-23L21 -23L30 -6L25 -3L16 -15H10V-12Q24 -6 21 12L14 26H-14L-21 12Q-24 -6 -9 -12Z M-20 3H21M-19 15H19M-6 -12V25M6 -12V25"/></g>
+  </g>
+  <!-- Telefrag -->
+  <g transform="translate(704 192)">
+    <circle r="60" fill="url(#silver)" stroke="#100c1a" stroke-width="4"/>
+    <circle r="48" fill="url(#face14)"/>
+    <use xlink:href="#bevel"/>
+    <g fill="white" stroke="#100c1a" stroke-width="5" stroke-linejoin="round"><path d="M-32 6L17 -33L5 -8H31L-15 33L-5 6Z"/></g>
+  </g>
+  <!-- Demolition -->
+  <g transform="translate(832 192)">
+    <circle r="60" fill="url(#gold)" stroke="#100c1a" stroke-width="4"/>
+    <circle r="48" fill="url(#face15)"/>
+    <use xlink:href="#bevel"/>
+    <g fill="white" stroke="#100c1a" stroke-width="5" stroke-linejoin="round"><path d="M-36 -5L-18 -12L-23 -31L-4 -21L9 -37L14 -17L34 -20L24 -3L36 11L15 14L13 35L-2 21L-18 32L-17 12Z"/></g>
+  </g>
+  <!-- Longshot -->
+  <g transform="translate(960 192)">
+    <circle r="60" fill="url(#silver)" stroke="#100c1a" stroke-width="4"/>
+    <circle r="48" fill="url(#face16)"/>
+    <use xlink:href="#bevel"/>
+    <g fill="white" stroke="#100c1a" stroke-width="5" stroke-linejoin="round"><circle r="26" fill="none" stroke="#100c1a" stroke-width="14"/><circle r="26" stroke="white" fill="none" stroke-width="7"/><path d="M0 -37V-13M0 37V13M-37 0H-13M37 0H13" stroke="white" stroke-width="7"/><circle r="7"/></g>
+  </g>
+  <!-- Spree -->
+  <g transform="translate(1088 192)">
+    <circle r="60" fill="url(#gold)" stroke="#100c1a" stroke-width="4"/>
+    <circle r="48" fill="url(#face17)"/>
+    <use xlink:href="#bevel"/>
+    <g fill="white" stroke="#100c1a" stroke-width="5" stroke-linejoin="round"><path d="M-25 17L0 25L25 17L22 27L0 36L-22 27Z" fill="#ffdf75" stroke-width="3"/></g>
+  </g>
+</svg>

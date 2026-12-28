@@ -18,8 +18,6 @@ const Look = preload("res://look/look.gd")
 const Moves = preload("res://player/moves.gd")
 const Gamepad = preload("res://player/gamepad.gd")
 const Matches = preload("res://match_options.gd")
-# Where the off hand sits in the first-person models.
-const VIEW_SUPPORT := Vector3(-.068,-.065,-.235)
 const FRAG_RADIUS := 6.0
 # The helmet, measured from the neck joint. A sniper round through it always kills.
 const HEAD_CENTER := Vector3(0,.17,0)
@@ -107,6 +105,7 @@ var rocket_shells: Array[Node3D] = []
 var view_mount := Node3D.new()
 var ammo_counter: Label3D
 var support_hand: Node3D
+var support_wrist: Node3D
 var support_pose := Vector3.ZERO
 var avatar := Soldier.new()
 var body_shape := CollisionShape3D.new()
@@ -123,7 +122,7 @@ var cooldown := 0.0
 # What was left of a gun's recovery when it was put away, so switching back and forth never fires it faster.
 var gun_rest := {}
 var swap_wanted := false
-var br_fire_queued := false
+var fire_queued := false
 var burst_left := 0
 var burst_clock := 0.0
 var recovery := 0.0
@@ -241,7 +240,7 @@ func equip(id: String) -> void:
 	weapon = id
 	reload_left = 0
 	swap_wanted = false
-	br_fire_queued = false
+	fire_queued = false
 	burst_left = 0
 	for child in world_mount.get_children():
 		child.queue_free()
@@ -259,6 +258,7 @@ func equip(id: String) -> void:
 		view_mount.add_child(model)
 		ammo_counter = model.find_child("Rounds",true,false)
 		support_hand = model.get_node("SupportHand")
+		support_wrist = support_hand.get_node_or_null("Wrist")
 		feel.adopt(model)
 	if cloak_left > 0: _cloak_meshes(true)
 
@@ -424,9 +424,15 @@ func perform_action(action: String) -> void:
 			if weapon=="flag":
 				# Both hands are on the pole: all it can do is swing.
 				melee_wanted = .22
+			elif weapon=="shotgun" and reload_left>0:
+				# Remember even a short tap until a shell is seated and the pump is ready.
+				fire_queued = true
+				if ammo.shotgun>0:
+					reload_left = 0
+					if cooldown<=0.000001: trigger()
 			elif cooldown<=0.000001 and reload_left<=0:
 				if weapon=="br":
-					br_fire_queued = true
+					fire_queued = true
 				elif weapon!="repeater":
 					trigger()
 		"reload": start_reload()
@@ -448,7 +454,7 @@ func _try_swap() -> void:
 func start_reload() -> void:
 	if weapon!="sword" and reload_left<=0 and burst_left==0 and ammo[weapon]<CAPACITY.get(weapon,0) and reserve[weapon]>0:
 		tether.stop()
-		reload_left = 1.45 if weapon not in ["shotgun","rocket"] else 2.1
+		reload_left = Moves.duration(weapon)
 		actor_event(reload_sound,[false,weapon])
 
 @rpc("authority","call_local","reliable")
@@ -520,6 +526,7 @@ func _melee() -> void:
 	tether.stop()
 	set_cloak(0)
 	reload_left = 0
+	fire_queued = false
 	burst_left = 0
 	var target = aimed_enemy(MELEE_CLOSE,.72)
 	if target == null: target = aimed_enemy(MELEE_RANGE,.93)
@@ -713,21 +720,25 @@ func view_tick(delta: float) -> void:
 	# Wider blooms close faster, so every reticle settles in step with its gun.
 	kick = move_toward(kick*exp(-delta*7.0),0,delta*.08)
 	var moving := Vector2(velocity.x,velocity.z).length() if is_on_floor() else 0.0
+	# The hands never move the line of fire: all of this hangs below the camera that aims the shots.
+	var twist := Vector3(0,0.0 if aiming else .075,0)
 	var offset := Vector3(.185,-.165,-.54)
 	if aiming:
 		offset = Vector3(0,-.123,-.32) if weapon in ["sniper","br"] else Vector3(0,-.155,-.35)
 	elif weapon=="sword":
-		offset = Vector3(.28,-.20,-.33)
+		offset = Vector3(.24,-.16,-.45)
 	elif weapon=="flag":
 		offset = Vector3(.235,-.125,-.46)
-	# The hands never move the line of fire: all of this hangs below the camera that aims the shots.
-	var twist := Vector3(0,0.0 if aiming else .075,0)
+	elif weapon=="sniper":
+		offset = Vector3(.215,-.185,-.54)
+		twist.y = .125
 	offset.y -= .045*avatar.throw_weight
 	var handling := {}
 	if avatar.reload_clock > 0:
 		handling = Moves.handling(weapon,avatar.reload_clock)
 		var length := Moves.duration(weapon)
-		var up := smoothstep(0.0,.20,avatar.reload_clock)*(1.0-smoothstep(length-.30,length,avatar.reload_clock))
+		var up := smoothstep(0.0,.20,avatar.reload_clock)
+		if weapon != "shotgun": up *= 1.0-smoothstep(length-.30,length,avatar.reload_clock)
 		# Bring the gun up into view so the hands can be seen working.
 		offset += (Vector3(-.03,.035,-.10) if weapon == "pistol" else Vector3(-.08,-.02,-.27) if weapon == "rocket" else Vector3(-.06,.075,-.17))*up
 		offset += Basis.from_euler(handling.turn)*(handling.move as Vector3)
@@ -762,17 +773,17 @@ func view_tick(delta: float) -> void:
 			support_hand.rotation = Moves.track([[0.0,Vector3(.85,0,.1)],[.26,Vector3(.10,.10,0)],[.44,Vector3(-.12,.15,-.1)],[.62,Vector3(0,0,0)],[1.0,Vector3.ZERO]],u)
 		if not handling.is_empty():
 			var rest: Vector3 = Moves.SUPPORT.get(weapon,Moves.SUPPORT.br)
-			var away: Vector3 = handling.hand-rest
-			# Off the foregrip, the hand goes to the real spot on the gun.
-			var free := 1.0 if weapon == "pistol" else smoothstep(0.0,.10,away.length())
-			if weapon in ["rocket","crystal"]:
-				# The tubes load from behind, next to the camera: come up from below with the forearm hanging.
-				# The crystal feeds from on top, which would otherwise lift the elbow into view.
-				if weapon == "rocket": away.z = minf(away.z,Moves.FEED.rocket.z+Moves.HOLD.z-rest.z+.05)
-				var hang := (.95 if weapon == "rocket" else .60)*free
-				support_hand.rotation = Vector3(hang,0,0)
-				support_hand.position = VIEW_SUPPORT-Basis(Vector3.RIGHT,hang)*VIEW_SUPPORT
-			support_hand.position += away+(rest-VIEW_SUPPORT)*free
+			var target: Vector3 = handling.hand
+			# Drop the elbow as the hand reaches up or back. Keep the wrist
+			# aligned to the magazine independently of this first-person tilt.
+			var free := smoothstep(0.0,.10,target.distance_to(rest))
+			if weapon == "rocket": target.z = minf(target.z,Moves.FEED.rocket.z+Moves.HOLD.z+.05)
+			var hang := .95 if weapon == "rocket" else .35
+			var lowered := Basis.from_euler(handling.turn).inverse()*Basis(Vector3.RIGHT,hang)
+			support_hand.basis = Basis.IDENTITY.slerp(lowered,free)
+			support_hand.position = target-support_hand.basis*rest
+		if support_wrist:
+			support_wrist.basis = Basis.IDENTITY if handling.is_empty() else support_hand.basis.inverse()*handling.wrist
 		if avatar.draw > 0: support_hand.position += Vector3(-.08,-.10,.12)*avatar.draw*avatar.draw
 		support_pose = support_hand.position
 	if not aiming:
@@ -831,6 +842,23 @@ func aimed_enemy(distance: float, min_dot: float):
 			best_dot = dot
 	return best
 
+func _reload_tick(delta: float, firing: bool) -> void:
+	if weapon=="shotgun" and firing and ammo.shotgun>0:
+		reload_left = 0
+		return
+	reload_left -= delta
+	# Carry any fractional tick into the next shell.
+	while reload_left<=0.000001:
+		var count := mini(CAPACITY[weapon]-ammo[weapon],reserve[weapon])
+		if weapon=="shotgun": count = mini(1,count)
+		reserve[weapon] -= count
+		ammo[weapon] += count
+		actor_event(reload_sound,[true,""])
+		if weapon!="shotgun" or firing or ammo.shotgun>=CAPACITY.shotgun or reserve.shotgun<=0:
+			reload_left = 0
+			return
+		reload_left += Moves.SHELL_TIME
+
 func weapons_tick(delta: float) -> void:
 	recovery = maxf(0,recovery-delta)
 	if recovery<=0:
@@ -841,12 +869,7 @@ func weapons_tick(delta: float) -> void:
 	melee_wanted = maxf(0,melee_wanted-delta)
 	if melee_wanted>0 and melee_rest<=0 and dash_left<=0 and not (weapon=="sword" and cooldown>0): _melee()
 	if reload_left>0:
-		reload_left -= delta
-		if reload_left<=0:
-			var count := mini(CAPACITY[weapon]-ammo[weapon],reserve[weapon])
-			reserve[weapon] -= count
-			ammo[weapon] += count
-			actor_event(reload_sound,[true,""])
+		_reload_tick(delta,(flags & S_SHOOT)!=0 or fire_queued)
 	if burst_left>0:
 		burst_clock -= delta
 		if burst_clock<=0.000001:
@@ -860,14 +883,17 @@ func weapons_tick(delta: float) -> void:
 			trigger()
 		else:
 			tether.stop()
-	elif ((flags & S_SHOOT)!=0 or br_fire_queued) and cooldown<=0.000001 and reload_left<=0:
+	elif ((flags & S_SHOOT)!=0 or fire_queued) and cooldown<=0.000001 and reload_left<=0:
 		trigger()
-	br_fire_queued = false
 
 func trigger() -> void:
+	fire_queued = false
 	if weapon=="flag": return
 	if weapon=="repeater":
 		_repeater_tick()
+		return
+	if weapon=="shotgun" and ammo.shotgun<=0:
+		start_reload()
 		return
 	cooldown = INTERVAL[weapon]
 	if weapon=="sword":
@@ -1147,12 +1173,13 @@ func report(id: String, from: Vector3, forward: Vector3) -> Vector3:
 		var low := from+forward*.9-camera.global_basis.y*.17
 		fx.light(low,MuzzleFlash.STYLE[id].tint,6.0,2.5,.07)
 		return low
-	MuzzleFlash.pop(muzzle,id)
-	fx.muzzle_smoke(id,muzzle.global_position,forward)
+	var origin := feel.world_point(muzzle.global_position)
+	MuzzleFlash.pop(muzzle,id,origin)
+	fx.muzzle_smoke(id,origin,forward)
 	if id == "rocket":
 		var exhaust := gun.find_child("Exhaust",true,false) as Node3D
 		if exhaust and not local_player(): fx.backblast(exhaust.global_position,forward)
-	return muzzle.global_position
+	return origin
 
 ## A hitscan shot and where each of its projectiles ended up.
 @rpc("authority","call_local","unreliable")
@@ -1222,8 +1249,7 @@ func take_item(kind: String) -> bool:
 		_:
 			if not CAPACITY.has(kind): return false
 			if inventory.has(kind):
-				if rounds_left(kind) >= CAPACITY[kind]*4: return false
-				ammo[kind] = CAPACITY[kind]
+				if reserve[kind] >= CAPACITY[kind]*3: return false
 				reserve[kind] = CAPACITY[kind]*3
 				_tell_slots()
 			else: give_weapon(kind)
@@ -1274,7 +1300,7 @@ func _crystal(start: Vector3, direction: Vector3, target_id: int) -> void:
 	effect("crystal",start,start+direction)
 	var gun: Node3D = view_mount if local_player() else world_mount
 	var muzzle := gun.find_child("Muzzle",true,false) as Node3D
-	if muzzle and gun.is_visible_in_tree(): shard.muzzle = muzzle.global_position
+	if muzzle and gun.is_visible_in_tree(): shard.muzzle = feel.world_point(muzzle.global_position)
 	add_child(shard)
 
 @rpc("authority","call_local","reliable")

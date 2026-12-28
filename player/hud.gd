@@ -29,6 +29,7 @@ var shield_seen := 80.0
 var charging := 0.0
 var vignette: ColorRect
 const Medals = preload("res://player/medals.gd")
+const MEDAL_ATLAS := preload("res://player/medals.svg")
 const MEDAL_SECONDS := 2.6
 const RESPAWN_SECONDS := 2.5
 const HitFeedback = preload("res://player/hit_feedback.gd")
@@ -58,9 +59,12 @@ func add_kill(killer: String, victim: String, cause: String, killer_team: int, v
 	queue_redraw()
 
 ## Every kill the server announces passes through here once.
-func note_kill(me: int, killer: int, victim: int, killer_label: String, victim_label: String, cause: String) -> void:
-	for medal: Array in medals.record(me,killer,victim,cause,Time.get_ticks_msec()):
-		medal_queue.append({"title": medal[0], "cause": medal[1], "badge": medal[2], "tint": medal[3], "age": 0.0})
+func note_kill(me: int, killer: int, victim: int, killer_label: String, victim_label: String, cause: String) -> AudioStream:
+	var voice: AudioStream
+	for medal in medals.record(me,killer,victim,cause,Time.get_ticks_msec()):
+		medal.age = 0.0
+		medal_queue.append(medal)
+		if medal.has("voice"): voice = medal.voice
 	while medal_queue.size() > 5: medal_queue.pop_front()
 	if victim == me:
 		killer_name = "" if killer == me else killer_label
@@ -68,6 +72,7 @@ func note_kill(me: int, killer: int, victim: int, killer_label: String, victim_l
 	elif killer == me:
 		victim_name = victim_label
 		victim_time = 1.8
+	return voice
 
 func clear_kills() -> void:
 	kill_feed.clear()
@@ -78,6 +83,7 @@ func clear_kills() -> void:
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	vignette = ColorRect.new()
 	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -214,7 +220,7 @@ func draw_kill_feed(_bounds: Vector2) -> void:
 		words(Vector2(x+8,top+19),weapon,12,Color(MINT,fade*.85))
 		top += 32.0
 
-## Weapon-specific reticles: a ring for rifles, a wide ring for spread weapons, a dot for the sniper.
+## Weapon-specific reticles. The sniper's small ring stays open over the target.
 func draw_reticle(center: Vector2, bounds: Vector2) -> void:
 	var color := UI.ALERT if actor.targeted else UI.ICE
 	var halo := Color(color,.22)
@@ -224,9 +230,8 @@ func draw_reticle(center: Vector2, bounds: Vector2) -> void:
 		draw_arc(bounds*.5,minf(bounds.x,bounds.y)*.35,0,TAU,128,Color(.03,.08,.1,.4),3,true)
 	match weapon:
 		"sniper":
-			draw_circle(center,2.2,color)
-			for dir in [Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT]:
-				draw_line(center+dir*(9+spread),center+dir*(17+spread),color,1.6,true)
+			draw_arc(center,5.5,0,TAU,32,Color(.03,.08,.1,.45),2.5,true)
+			draw_arc(center,5.5,0,TAU,32,color,1.2,true)
 		"shotgun","rocket","crystal":
 			var r := 26.0 + spread
 			draw_arc(center,r,0,TAU,48,halo,4,true)
@@ -378,7 +383,7 @@ func draw_standing(bounds: Vector2, bottom: float) -> void:
 
 func draw_medals(center: Vector2) -> void:
 	# Below the reticle and out of the fight: newest nearest the middle, each landing with a small punch.
-	var y := center.y+142.0
+	var y := center.y+148.0
 	if victim_time > 0:
 		var fade := minf(1.0,victim_time*3.0)
 		var caption := "ELIMINATED  "
@@ -388,26 +393,25 @@ func draw_medals(center: Vector2) -> void:
 	for i in range(medal_queue.size()-1,-1,-1):
 		var medal := medal_queue[i]
 		var fade: float = smoothstep(0.0,.08,medal.age)*(1.0-smoothstep(MEDAL_SECONDS-.5,MEDAL_SECONDS,medal.age))
-		var punch: float = 1.0+.55*exp(-medal.age*16.0)
-		var tint: Color = medal.tint
+		var primary := i == medal_queue.size()-1
+		var diameter := 54.0 if primary else 36.0
+		var font_size := 18 if primary else 15
 		var title: String = medal.title
-		var title_width := UI.text_width(title,18,true)+title.length()*1.5
-		var x := center.x-(title_width+42)*.5
-		var hub := Vector2(x+15,y)
-		var badge := PackedVector2Array()
-		var core := PackedVector2Array()
-		for corner in 6:
-			var ray := Vector2.from_angle(TAU*corner/6.0+PI/6.0)
-			badge.append(hub+ray*16.0*punch)
-			core.append(hub+ray*13.0*punch)
-		draw_colored_polygon(badge,Color(tint,.95*fade))
-		draw_colored_polygon(core,Color(.03,.08,.11,.95*fade))
-		if medal.cause.is_empty():
-			words(hub+Vector2(-15,6),medal.badge,15,Color(tint,fade),HORIZONTAL_ALIGNMENT_CENTER,30,true)
-		else:
-			icon(medal.cause,Rect2(hub-Vector2(11,5),Vector2(22,10)),Color(tint,fade))
-		UI.spaced(self,Vector2(x+42,y+6),title,18,Color(tint,fade),1.5)
-		y += 37.0
+		var width := UI.text_width(title,font_size,true)+title.length()+22
+		var hub := Vector2(center.x-width*.5,y)
+		var text_at := hub+Vector2(diameter*.5+6,font_size*.33)
+		var plate := Rect2(hub-Vector2(0,font_size*.8),Vector2(width+diameter*.5,font_size*1.6))
+		UI.panel(self,plate,Vector4(0,10,0,0),fade,Color(.015,.035,.065,.8),Color(.7,.86,1,.28))
+		UI.spaced(self,text_at,title,font_size,Color(WHITE,fade),1.0)
+		var punch := 1.0+.32*exp(-medal.age*16.0)
+		var side := diameter*punch
+		var cell: int = medal.cell
+		var source := Rect2((cell%9)*128,floori(cell/9.0)*128,128,128)
+		var dest := Rect2(hub-Vector2.ONE*side*.5,Vector2.ONE*side)
+		draw_texture_rect_region(MEDAL_ATLAS,dest,source,Color(1,1,1,fade))
+		if medal.has("count"):
+			words(hub+Vector2(-side*.5,side*.06),str(medal.count),roundi(side*.35),Color(WHITE,fade),HORIZONTAL_ALIGNMENT_CENTER,side,true)
+		y += 46.0 if primary else 37.0
 
 func draw_death(center: Vector2) -> void:
 	var width := 300.0

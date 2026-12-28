@@ -161,6 +161,20 @@ func skull(game, map: String) -> void:
 	o.tick(1.0)
 	expect(game.scores[1] == 1,map+": holding does not score")
 	expect(o.waypoints(game.actors.get_node("-1"))[0][1] == "CARRIER",map+": opponents cannot find the carrier")
+	if map == Matches.SLIPSTREAM:
+		# A skull dropped off the sniper bridge must return before the normal timer.
+		me.position = Vector3(2.1,6,-11.5)
+		o.release(1)
+		o.loose_skull.linear_velocity = Vector3(5,0,0)
+		me.position = game.arena.spawns[0].origin
+		var fell := false
+		for frame in 150:
+			await physics_frame
+			o.tick(1.0/60)
+			if o.spots[0].y < 0: fell = true
+			if not o.loose_skull: break
+		expect(fell and o.spots[0] == o.homes[0] and not o.rolling,"Skull failed to fall and return from %s" % o.spots[0])
+		return
 	# Thrown hard at every wall, it must stay inside the map.
 	for i in 6:
 		var a := TAU*i/6
@@ -193,7 +207,9 @@ func run() -> void:
 			game._leave()
 			await process_frame
 	game.queue_free()
-	await process_frame
+	# Give the audio thread time to release the last round's announcement.
+	var mix_until := Time.get_ticks_msec()+200
+	while Time.get_ticks_msec() < mix_until: await process_frame
 	for failure in failures: printerr(failure)
 	print("Objectives: ",failures.size()," failures")
 	quit(int(not failures.is_empty()))

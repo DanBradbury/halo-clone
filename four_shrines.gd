@@ -264,7 +264,7 @@ func _shrine(ink: String, q: int) -> void:
 	_box(Vector3((34.0+EDGE)*.5,L1-.25,-MID),Vector3(EDGE-34.0,.5,4.0),"walk",true)
 	for s: int in [-1,1]: _box(Vector3((34.0+EDGE)*.5,L1-.17,-MID+s*2.0),Vector3(EDGE-34.0,.26,.12),"bronze")
 	_box(Vector3(MID,5.3,-34.6),Vector3(4.0,.9,1.0),"monolith",false,Vector3(.35,0,0))
-	_jet(Vector3(36.7,0,-36.7),Vector3(1,0,-1).normalized(),ink,TINTS[q])
+	_jet(Vector3(36.7,0,-36.7),Vector3(1,0,-1).normalized(),TINTS[q])
 	# The floor under the opening: a sun of inlaid bronze around the stand.
 	for ring: Array in [[3.3,.012,"bronze"],[3.15,.018,"floor_"+ink],[2.2,.024,"gold"],[2.08,.030,"monolith"]]:
 		_cylinder(Vector3(MID,ring[1]-.02,-MID),ring[0],.04,ring[2],false)
@@ -372,7 +372,6 @@ func _finish_atmosphere() -> void:
 		var inward := -gate.normalized()
 		Look.motes(self,gate+Vector3.UP*2.0+inward*.4,Vector3(1.0,2.0,1.0),26,Color(.7,1,1,.9),.03,.35)
 		Look.glow_pool(self,gate+inward*1.0+Vector3.UP*.06,3.0,Look.ENERGY,.30,1.0)
-		Look.glow_pool(self,lifts[q]+Vector3.UP*.10,1.4,TINTS[q],.30,1.0)
 		Look.glow_pool(self,turn(Vector3(26.5,.05,-26.5),q),5.0,TINTS[q],.16)
 	_light(Vector3(0,3.6,0),Look.ENERGY,13.0,3.4)
 	_light(Vector3(0,14.0,0),Look.ENERGY,18.0,2.2)

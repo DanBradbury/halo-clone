@@ -1,6 +1,6 @@
 # Vector Fall
 
-A Godot 4.5 multiplayer arena FPS with three maps. The Arena hosts 2, 4, 6, 8, or 10 players for Death Match (25 kills) or Team Death Match (50 team kills). Four Shrines hosts up to 16 players for Slayer, Oddball, or Capture the Flag. Overgrowth hosts up to 16 players for Death Match, Team Death Match, Oddball, or Capture the Flag. Both are built for 6 to 8. Every map also has Shotty/Sniper and Shotties & Swords. After six seconds the next round starts in the same lobby.
+A Godot 4.5 multiplayer arena FPS with four maps. The Arena hosts 2, 4, 6, 8, or 10 players for Death Match (25 kills) or Team Death Match (50 team kills). Four Shrines hosts up to 16 players for Slayer, Oddball, or Capture the Flag. Overgrowth hosts up to 16 players for Death Match, Team Death Match, Oddball, or Capture the Flag. Both are built for 6 to 8. Slipstream hosts 2 to 8 players for Death Match, Team Death Match, or Oddball. Every map also has Shotty/Sniper and Shotties & Swords. After six seconds the next round starts in the same lobby.
 
 ## Run from source
 
@@ -26,6 +26,12 @@ For the Windows playtest, extract the entire zip and run **VectorFall.exe** besi
 ## Start or join a match
 
 Choose **Create match**, select the lobby size, select a map and mode, and start. Set **Starting bots** after choosing the size to play alone or fill out teams. Choose **Bot difficulty** (Easy, Normal, Heroic or Insane) to set how well bots aim. Lower levels react later, track a strafing target with a lag and pause between bursts. Insane bots aim almost perfectly. The host can add or remove bots and change their difficulty from the Esc menu during play. Each bot occupies one slot and a joining human can replace a bot in a full match. A second player on the same LAN can open **Server browser**, refresh, select the host, and join. Hosts must allow inbound UDP 27660 for the game and UDP 27661 for LAN discovery. Internet players can use **Direct connect** with a reachable host address and UDP 27660. Home hosts behind NAT may need port forwarding. LAN discovery does not provide a global Steam lobby list.
+
+### With Steam
+
+When the game runs under Steam, **Create match** also asks who can join: anyone, friends only, or the local network. Public matches appear in everyone's server browser, and **Invite friends** in the match menu opens the Steam overlay. Traffic goes through Valve's relay, so no ports need opening. Players on a different version are told which one the host runs.
+
+Running from the editor uses Valve's sample app (480) until `steam/app_id` is set in `project.godot`. An exported build started outside Steam needs `-- --steam-sample` for that, and `-- --no-steam` turns Steam off. The lobby code is in `steam.gd`; without Steam the game falls back to the local network.
 
 ## Controls
 
@@ -60,15 +66,19 @@ Each action there takes up to two buttons or triggers. Select one and press what
 
 The aim assist only works while a controller is in use. Near a visible enemy the look slows down, and while a stick is held the view follows part of their movement. It never bends a shot, turns the view by itself or reacts to cloaked enemies. Its strength and range are set at the top of `player/gamepad.gd`.
 
-Each life starts with a battle rifle, a pistol, and two frag grenades. Aim and press G to throw. Frags bounce off the arena before detonating. An exposed player with shield loses the shield and keeps their health. Against an unshielded player, damage falls off with distance. Solid cover blocks the blast. Pickups refill the acquired weapon and replace the second slot when needed. On The Arena, the shotgun sits beneath the central platform. Take a perimeter ramp for the sniper or sword, then jump the exposed gap to the rocket launcher. To climb the striped cover blocks directly, jump toward an edge and tuck your legs with Ctrl near the apex.
+Each life starts with a battle rifle, a pistol, and two frag grenades. Aim and press G to throw. Frags bounce off the arena before detonating. An exposed player with shield loses the shield and keeps their health. Against an unshielded player, damage falls off with distance. Solid cover blocks the blast. On The Arena, the shotgun sits beneath the central platform. Take a perimeter ramp for the sniper or sword, then jump the exposed gap to the rocket launcher. To climb the striped cover blocks directly, jump toward an edge and tuck your legs with Ctrl near the apex.
 
-The 36-round battle rifle fires three-round bursts at 15 rounds per second within each burst. There is a 0.35-second pause after the last shot before the next burst, averaging about 372 rounds per minute. The rifle has 2× zoom. Headshots deal 9 damage and body shots 7, so a fully shielded player falls to the second round of the fifth burst with perfect headshots (2.0 seconds) or to six bursts of body shots (2.55 seconds). A sniper headshot always kills, whatever the target's health and shield; a body shot deals 70 damage. A centred shotgun blast kills in one shot up to 4 metres. Beyond that its pellets fade as well as spread, down to a fifth of their damage at 14 metres: two blasts kill at 6 metres and four at 10. Every weapon's reticle turns red when it points at a visible enemy. Aim a rocket at the floor to trade some health for extra height.
+The 36-round battle rifle fires three-round bursts at 15 rounds per second within each burst. There is a 0.35-second pause after the last shot before the next burst, averaging about 372 rounds per minute. The rifle has 2× zoom. Headshots deal 9 damage and body shots 7, so a fully shielded player falls to the second round of the fifth burst with perfect headshots (2.0 seconds) or to six bursts of body shots (2.55 seconds). A sniper headshot always kills, whatever the target's health and shield; a body shot deals 70 damage. The shotgun reloads one shell at a time. Press fire to interrupt the reload and shoot as soon as the pump is ready. If the shotgun is empty, it loads one shell first. A centred shotgun blast kills in one shot up to 4 metres. Beyond that its pellets fade as well as spread, down to a fifth of their damage at 14 metres: two blasts kill at 6 metres and four at 10. Every weapon's reticle turns red when it points at a visible enemy. Aim a rocket at the floor to trade some health for extra height.
 
 Press Q once to switch, even in the middle of a burst or a melee swing: the switch happens as soon as that is over, without waiting for the gun to recover. The new gun is ready a quarter of a second later. A gun keeps recovering while it is away, so switching back and forth does not make it fire faster.
 
+## Medals
+
+Earn a Double Kill by getting two kills within 4.5 seconds. Each new kill resets that timer. The stars on the medal count your chain up to ten, from Double Kill through Godlike. Only you hear your multikill calls. If several kills land while the announcer is speaking, the highest new tier plays next. Death ends the chain.
+
 ## Weapons and grenades on the ground
 
-Press E to pick up a gun. It replaces the one in your hands, which is left on the ground with the rounds it had, so you can swap back. To keep your rifle, hold the sidearm first. If you already carry that kind of gun, its rounds go into your reserve instead.
+Press E to pick up a gun. It replaces the one in your hands, which is left on the ground with the rounds it had, so you can swap back. To keep your rifle, hold the sidearm first. If you already carry a power weapon in either slot, walk over a matching gun or pad to refill its reserve automatically. Any rounds from a dropped gun that won’t fit stay on the ground. You can also press E to collect ammo from a little farther away.
 
 Special guns are never lost with their owner. When someone dies, theirs drop where they stood and stay until taken. Only an empty gun disappears. Up to 40 guns can lie on a map at once; past that the oldest goes, starting weapons first. The sword never runs out, so its pad waits until the last one is gone. Everything resets between rounds.
 
@@ -87,6 +97,19 @@ Custom modes are defined in `LOADOUTS` in `match_options.gd`.
 ## Melee
 
 Press melee (default **F**) within about four meters of an enemy in your sights to lunge at them. Two blows kill, one finishes anyone whose shield is down, and a blow from behind always kills. A blow can follow a shot immediately, so a rifle burst and then a melee is the quickest finish up close.
+
+## Slipstream
+
+![Slipstream’s orange and teal towers above the clouds](menu/slipstream.jpg)
+
+The station spans 96 by 80 meters across three levels. Choose 2, 4, 6, or 8 slots in **Create match**. To start a four-player match with three bots, run `godot --path . -- --host --map=Slipstream --bots`.
+
+- **Switchyard** is the open middle deck. Follow the YARD signs through either covered gallery. Tall walls shield the rocket launcher from both towers. The Oddball starts on the central ring.
+- **Machinery bay** sits below the Switchyard. Take the descending ramp from either spawn hall and ride one of the two white lifts into the yard. They land at opposite ends of the central walls.
+- **Tower 01** overlooks the west side from its orange wing. **Tower 02** has a teal roof with an extra ramp from Intake. Both towers have a lift and a narrow ramp straight to the Switchyard.
+- **Intake** holds the north end of the sniper bridge. **Service** opens onto the lower shotgun crossing in the south. Side walls protect both pickups from distant fire. Check both ends of the crossing before stopping for a weapon.
+
+The exposed ramps and bridge ends have lethal drops.
 
 ## Overgrowth
 
@@ -129,18 +152,28 @@ godot --headless --fixed-fps 60 --path . --script res://tests/weapon_switch.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/gamepad.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/four_shrines.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/overgrowth.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/slipstream.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/sword_lunge.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/melee.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/sniper.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/locomotion.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/ragdoll.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/shotgun.gd
 godot --headless --path . --script res://tests/objectives.gd
 godot --headless --path . --script res://tests/pickups.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/shotty_sniper.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/shotties_swords.gd
 godot --headless --path . --script res://tests/match_presentation.gd
+godot --headless --path . --script res://tests/steam_lobby.gd
 ```
 
 To test a local connection, run `godot --headless -- --host` in one terminal and `godot --headless -- --loopback` in another. Add `--bots` to the host command for three bots and `--bot-difficulty=Heroic` to pick their level. The default is Normal. To host Four Shrines headlessly, run `godot --headless -- --host "--map=Four Shrines" "--mode=Oddball"`.
+
+## Audio credits
+
+The nine multikill calls come from [Old-school arena FPS announcer voice lines by jkerman](https://freesound.org/people/jkerman/sounds/718360/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The excerpts were trimmed, faded, level-adjusted, sped up 12% and converted to mono.
+
+The sniper reloads layer three [CC0](https://creativecommons.org/publicdomain/zero/1.0/) recordings from Freesound. Both takes use excerpts from [Bolt Action Rifle Reload by AugustSandberg](https://freesound.org/people/AugustSandberg/sounds/508747/), [LoadMagazine.wav by TampaJoey](https://freesound.org/people/TampaJoey/sounds/588734/) and [Assault Rifle Reload by qubodup](https://freesound.org/people/qubodup/sounds/815879/). The clips were trimmed, pitch-shifted, filtered and mixed to fit the 1.45-second animation.
 
 ## Distribution
 

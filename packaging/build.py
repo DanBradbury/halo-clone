@@ -21,6 +21,14 @@ LAUNCH = {
 }
 
 
+# Without these beside the game, Steam lobbies and the overlay silently do nothing.
+STEAM_FILES = {
+    "windows": ["steam_api64.dll", "libgodotsteam.windows.template_release.x86_64.dll"],
+    "linux": ["libsteam_api.so", "libgodotsteam.linux.template_release.x86_64.so"],
+    "macos": ["libsteam_api.dylib", "libgodotsteam.macos.template_release.universal.dylib"],
+}
+
+
 def run_engine(engine, *arguments):
     cmd = [engine, "--headless", "--path", str(ROOT), *map(str, arguments)]
     proc = subprocess.run(cmd, stderr=subprocess.STDOUT, stdout=subprocess.PIPE,
@@ -55,6 +63,9 @@ def validate(directory, platform):
     packs = list(directory.rglob("*.pck"))
     if not packs or any(not pack.stat().st_size for pack in packs):
         raise SystemExit(f"Missing game data under {directory}")
+    for name in STEAM_FILES[platform]:
+        if not any(directory.rglob(name)):
+            raise SystemExit(f"Missing Steam library {name} under {directory}")
 
 
 @contextmanager
@@ -75,6 +86,8 @@ def export(args):
     if not engine:
         raise SystemExit("Pass --godot with the installed Godot 4 editor executable.")
     run_engine(engine, "--import")
+    notices = BUILD / "licenses.txt"
+    run_engine(engine, "--script", "res://packaging/licenses.gd", "--", notices.resolve())
     CONTENT.mkdir(exist_ok=True)
     for platform in args.platform or PRESETS:
         with staging_directory() as staging:
@@ -95,9 +108,7 @@ def export(args):
             elif platform == "linux" and os.name != "nt":
                 executable(target)
             validate(depot, platform)
-            (depot / "Engine-license.txt").write_text(
-                "Built with Godot Engine. Godot and third-party license notices:\n"
-                "https://godotengine.org/license/\n", encoding="utf-8")
+            shutil.copyfile(notices, depot / "Third-party-licenses.txt")
             destination = CONTENT / platform
             # Move an earlier successful export aside until the replacement is ready.
             old = staging / "previous"
@@ -119,10 +130,12 @@ def positive_id(value):
 
 
 def manifests(args):
-    ids = {platform: getattr(args, platform) for platform in PRESETS}
+    ids = {platform: getattr(args, platform) for platform in PRESETS if getattr(args, platform)}
+    if not ids:
+        raise SystemExit("Pass the depot ID of at least one platform")
     if len(set(ids.values())) != len(ids):
         raise SystemExit("Use a distinct Steam depot ID for each OS")
-    for platform in PRESETS:
+    for platform in ids:
         validate(CONTENT / platform, platform)
         if os.name != "nt" and platform != "windows":
             executable(launcher_path(CONTENT / platform, platform))
@@ -155,8 +168,9 @@ if __name__ == "__main__":
     exporter.add_argument("--platform", action="append", choices=PRESETS)
     exporter.set_defaults(action=export)
     generator = commands.add_parser("manifests")
-    for option in ["app", *PRESETS]:
-        generator.add_argument(f"--{option}", required=True, type=positive_id)
+    generator.add_argument("--app", required=True, type=positive_id)
+    for option in PRESETS:
+        generator.add_argument(f"--{option}", type=positive_id, help=f"{option} depot ID; omit to leave it out")
     generator.set_defaults(action=manifests)
     options = parser.parse_args()
     options.action(options)

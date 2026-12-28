@@ -22,21 +22,7 @@ func _ready() -> void:
 	add_child(collider)
 	add_collision_exception_with(get_parent())
 	if DisplayServer.get_name() != "headless":
-		shell = Node3D.new()
-		add_child(shell)
-		var body := SphereMesh.new()
-		body.radius = RADIUS
-		body.height = RADIUS*2
-		body.radial_segments = 12
-		body.rings = 6
-		Models.part(shell,body,Vector3.ZERO,Color("#4c5945"))
-		var band := CylinderMesh.new()
-		band.top_radius = RADIUS*1.025
-		band.bottom_radius = band.top_radius
-		band.height = .032
-		band.radial_segments = 12
-		Models.part(shell,band,Vector3.ZERO,Color("#ffba4d"),true)
-		Models.box(shell,Vector3(0,.106,0),Vector3(.13,.045,.072),Color("#313b40"))
+		shell = Models.frag(self)
 
 func advance(delta: float) -> void:
 	fuse -= delta

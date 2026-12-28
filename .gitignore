@@ -3,6 +3,8 @@
 build/
 *.pck
 export_credentials.cfg
+# Copy the editor makes of a loaded extension library on Windows
+addons/**/~*.dll
 
 # Local reference images (unused by the game)
 /inspo/

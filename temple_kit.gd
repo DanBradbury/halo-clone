@@ -2,6 +2,8 @@ extends "res://arena.gd"
 ## Shared by the large maps: building blocks, lifts, gates, bot links, spawn choice and objective homes.
 ## Everything is placed in local coordinates; `_quarter` turns them, so a map can build one side and repeat it.
 
+const Lift = preload("res://look/lift.gd")
+const Sound = preload("res://player/sound.gd")
 const T := .8
 ## Height of the first upper floor, and the lift speed that carries a player up to it.
 const L1 := 6.0
@@ -147,7 +149,8 @@ func _frame(axis: String, at: float, hole: Array) -> void:
 	var bulk := clampf((high-low)/4.4,.8,1.25)*.5
 	for s: int in [-1,1]:
 		var edge := a if s < 0 else b
-		_place(axis,at,edge+s*bulk*.5,(low+high)*.5,Vector3(bulk,high-low+.3,T+.30),"monolith")
+		# Set the jamb just inside the wall. The thin lining below covers the reveal.
+		_place(axis,at,edge+s*(bulk*.5+.02),(low+high)*.5,Vector3(bulk,high-low+.3,T+.30),"monolith")
 		_place(axis,at,edge+s*.01,(low+high)*.5,Vector3(.05,high-low,T+.02),"monolith")
 		for f: int in [-1,1]: _place(axis,at+f*(T*.5+.13),edge+s*.07,(low+high)*.5,Vector3(.07,high-low,.07),"bronze")
 		_place(axis,at,edge-s*bulk*.5,high-bulk*.38,Vector3(bulk*1.7,bulk*.44,T+.16),"monolith",false,s*PI/4)
@@ -245,14 +248,15 @@ func _fence(center: Vector3, size: Vector3) -> void:
 	_fences.add_child(collider)
 
 ## A lift: it throws whoever steps on it one floor up and toward `heading`.
-func _jet(at: Vector3, heading: Vector3, tint: String, glow: Color) -> void:
+func _jet(at: Vector3, heading: Vector3, glow: Color) -> void:
 	var pad := turn(at,_quarter)
-	jets.append({"at": pad, "heading": turn(heading,_quarter)})
-	lifts.append(pad)
-	_cylinder(at+Vector3.UP*.03,.78,.06,"bronze",false)
-	_cylinder(at+Vector3.UP*.065,.60,.03,tint,false)
+	var direction := turn(heading,_quarter)
+	var turbine: Lift
 	if DisplayServer.get_name() != "headless":
-		Look.beam(self,pad+Vector3.UP*.05,.58,4.6,glow,.30)
+		turbine = Lift.new(pad,direction,glow)
+		add_child(turbine)
+	jets.append({"at": pad, "heading": direction, "turbine": turbine})
+	lifts.append(pad)
 
 # ---- Items and bot links ---------------------------------------------------
 
@@ -284,11 +288,9 @@ func _stock(key: String, kind: String, at: Vector3, floor_y: float, seconds: int
 			Models.part(display,ring,Vector3.ZERO,Look.ENERGY,true).rotation.x = axis*PI/2
 	elif kind == "frags":
 		for s in [-1,1]:
-			var orb := SphereMesh.new()
-			orb.radius = .115
-			orb.height = .23
-			Models.part(display,orb,Vector3(.16*s,0,0),Color("#3c4636"))
-			Models.box(display,Vector3(.16*s,.116,0),Vector3(.12,.048,.06),Color("#5d5b4e"))
+			var shell := Models.frag(display)
+			shell.position.x = .16*s
+			shell.rotation.y = s*.42
 	else:
 		var gun := Models.gun(kind,false)
 		gun.rotation.z = -.14
@@ -328,12 +330,13 @@ const GATE_REACH := 1.25
 func transit_tick(players: Array, now: int) -> void:
 	for p in players:
 		if not p.alive or now < transit_locks.get(p.peer_id,0): continue
-		for jet in jets:
+		for index in jets.size():
+			var jet := jets[index]
 			var pad: Vector3 = jet.at
 			if Vector2(p.position.x-pad.x,p.position.z-pad.z).length() > .70 or absf(p.position.y-pad.y) > .26 or p.velocity.y > .1: continue
 			transit_locks[p.peer_id] = now+1500
 			p.launch_jet.rpc(pad+Vector3.UP*.04,jet.heading,p.travel_revision+1,CLIMB)
-			gate_cue.rpc(pad,pad+Vector3.UP*L1)
+			lift_cue.rpc(index,p.peer_id)
 			break
 		for q in gates.size():
 			var gate := gates[q]
@@ -351,6 +354,14 @@ func transit_tick(players: Array, now: int) -> void:
 			gate_cue.rpc(gate,dest)
 			transit_locks[p.peer_id] = now+1000
 			break
+
+@rpc("authority","call_local","reliable")
+func lift_cue(index: int, rider: int) -> void:
+	if DisplayServer.get_name() == "headless" or index < 0 or index >= jets.size(): return
+	var turbine: Lift = jets[index].turbine
+	turbine.fire()
+	# Keep the ascent audible to the rider. Other players hear it at the pad.
+	Sound.play(self,turbine.global_position,"lift",rider == multiplayer.get_unique_id())
 
 func _chime() -> AudioStreamWAV:
 	var sound := AudioStreamWAV.new()

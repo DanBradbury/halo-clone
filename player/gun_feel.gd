@@ -31,6 +31,9 @@ const BOLT_HOME := Vector2(.615, .69)
 const PUMP_TRAVEL := .105
 # Roughly where the stock meets the shoulder: guns pivot here rather than around the eye.
 const SHOULDER := Vector3(.16, -.20, -.16)
+# Project the hands and weapon at their usual size, entirely inside the collision capsule.
+# Even at the rounded top the eye has 10 cm of clearance. Two metres of gun occupy 8 cm.
+const VIEW_SCALE := .04
 
 var actor
 # Built only for the local player; everyone else's gun hangs straight off the aim.
@@ -56,11 +59,19 @@ func setup(owner_actor) -> void:
 	lens = Camera3D.new()
 	mount = Node3D.new()
 	lens.keep_aspect = base.keep_aspect
-	lens.near = base.near
+	lens.near = base.near * VIEW_SCALE
 	lens.far = base.far
 	lens.fov = base.fov
 	base.add_child(lens)
-	lens.add_child(mount)
+	var foreground := Node3D.new()
+	foreground.scale = Vector3.ONE * VIEW_SCALE
+	lens.add_child(foreground)
+	foreground.add_child(mount)
+
+## Smoke, tracers, beams and casings leave the view model at full world scale.
+func world_point(point: Vector3) -> Vector3:
+	if not lens: return point
+	return lens.global_position + (point - lens.global_position) / VIEW_SCALE
 
 func reset() -> void:
 	for channel: Array in [gun_move, gun_turn, view_turn]: channel.fill(Vector3.ZERO)
@@ -157,7 +168,7 @@ func _work_parts() -> float:
 		work = smoothstep(PUMP_BACK.x, PUMP_BACK.y, since) * (1.0 - smoothstep(PUMP_HOME.x, PUMP_HOME.y, since))
 		parts.Pump.node.position = parts.Pump.rest + Vector3(0, 0, PUMP_TRAVEL * work)
 		# The off hand rides the pump. view_tick places the hand itself.
-		if is_instance_valid(actor.support_hand):
+		if is_instance_valid(actor.support_hand) and actor.avatar.reload_clock <= 0 and actor.avatar.throw_weight <= 0:
 			actor.support_hand.position = actor.support_pose + Vector3(0, 0, PUMP_TRAVEL * work)
 	var clock_in: float = actor.avatar.reload_clock
 	if clock_in > 0:
@@ -170,13 +181,20 @@ func _work_parts() -> float:
 	if parts.has("Spikes"):
 		# Crystals are spent from the rear of the rack as the magazine empties.
 		var spikes: Array = parts.Spikes.node.get_children()
-		var left := ceili(float(actor.ammo.get(weapon, 0)) / actor.CAPACITY[weapon] * spikes.size()) if actor.CAPACITY[weapon] > 0 else 0
+		var rounds: int = actor.ammo[weapon]
+		# The replacement tray comes out of the pouch before the server
+		# transfers ammo. A partial reserve only fills the available sockets.
+		if clock_in >= Moves.MAG_SWAP:
+			rounds = mini(actor.CAPACITY[weapon],rounds+actor.reserve[weapon])
+		var left := ceili(float(rounds) / actor.CAPACITY[weapon] * spikes.size())
 		for i in spikes.size():
 			spikes[i].scale = spikes[i].scale.lerp(Vector3.ONE * (1.0 if i < left else .01), .35)
 	if not ejected and since >= {"shotgun": PUMP_BACK.y, "sniper": BOLT_BACK.y}.get(fired, .012):
 		ejected = true
 		if parts.has("Eject") and actor.view_mount.is_visible_in_tree():
-			GunFx.of(actor.get_parent()).casing(fired, parts.Eject.node.global_transform, actor.velocity)
+			var port: Transform3D = parts.Eject.node.global_transform
+			port.origin = world_point(port.origin)
+			GunFx.of(actor.get_parent()).casing(fired, port, actor.velocity)
 	return work
 
 ## Where the reticle belongs while the view is kicked, as a fraction of half the screen width.

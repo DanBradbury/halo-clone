@@ -68,6 +68,35 @@ func revive() -> void:
 	target.health = 40
 	await physics_frame
 
+## Keep advancing into a solid wall. Both the barrel and receiver must stay in front of
+## it, with world-space effects still at the rifle's full reach.
+func check_wall_contact() -> void:
+	var local := pilot(1)
+	local.position = Vector3(25,.01,2)
+	local.give_weapon("sniper")
+	var wall := solid(Vector3(25,2,-.2),Vector3(6,6,.4))
+	local.wish = Vector2(0,-1)
+	for low in [false,true]:
+		local.flags = Pilot.S_CROUCH if low else 0
+		for i in 60:
+			await physics_frame
+			local.simulate(STEP)
+			local.view_tick(STEP)
+		var muzzle := local.view_mount.find_child("Muzzle",true,false) as Node3D
+		var gap := local.eye().z
+		expect(gap > 0 and gap < .16,"Did not reach wall")
+		expect(local.view_mount.visible and muzzle.global_position.z > 0,"Barrel clipped into wall")
+		expect(local.ammo_counter.global_position.z < gap-local.feel.lens.near,"Near plane clipped receiver")
+		var full := local.feel.world_point(muzzle.global_position)
+		expect(local.eye().distance_to(full) > 1.4,"World muzzle moved into the camera")
+		var impact := local.ray(local.eye(),full,[local.get_rid()])
+		expect(impact.get("collider") == wall,"View model bypassed cover")
+	local.aiming = true
+	local.view_tick(STEP)
+	expect(not local.view_mount.visible,"Rifle obstructed scope")
+	local.queue_free()
+	wall.queue_free()
+
 func run() -> void:
 	# The ground is switched off while shooting, so that shots can come from below.
 	var ground := solid(Vector3(0,-.5,0),Vector3(200,1,200))
@@ -117,6 +146,7 @@ func run() -> void:
 	target.team = 0
 	shoot(skull(),0,0)
 	expect(target.alive and target.shield == 80,"Hit a teammate")
+	await check_wall_contact()
 	for failure in failures: printerr(failure)
 	print("Sniper: ",failures.size()," failures")
 	quit(int(not failures.is_empty()))
