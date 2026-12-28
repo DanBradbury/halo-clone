@@ -621,14 +621,16 @@ func _pose_arms(look: float, weapon: String, weight: float) -> void:
 		at += Vector3(.150,-.050,-.100)
 		turn = Vector3(-.10+elevation*.15,0,-.24)+(sway[0] as Vector3)*.6
 	var wrist: Vector3 = Moves.SUPPORT.get(weapon,Moves.SUPPORT.br)
+	var wrist_basis := Basis.IDENTITY
 	if reload_clock > 0:
 		var grips := Moves.handling(weapon,reload_clock)
 		turn += grips.turn
 		slide += grips.move
 		wrist = grips.hand
+		wrist_basis = grips.wrist
 		Moves.feed(parts,grips,true)
 	_work_action(weapon)
-	if parts.has("Pump") and is_instance_valid(parts.Pump.node): wrist.z += parts.Pump.node.position.z-parts.Pump.rest.z
+	if reload_clock <= 0 and parts.has("Pump") and is_instance_valid(parts.Pump.node): wrist.z += parts.Pump.node.position.z-parts.Pump.rest.z
 	if draw > 0:
 		# A fresh weapon swings up from the hip.
 		var low := draw*draw*(3.0-2.0*draw)
@@ -646,10 +648,10 @@ func _pose_arms(look: float, weapon: String, weight: float) -> void:
 			at += Moves.track([[0.0,Vector3.ZERO],[.13,Vector3(.05,.02,.10)],[.30,Vector3(-.06,.09,-.34)],[.46,Vector3(-.06,.07,-.29)],[1.0,Vector3.ZERO]],u)
 	var gun := inverse*Basis.from_euler(turn)
 	weapon_mount.transform = Transform3D(gun,at+gun*slide)
-	var grip := weapon_mount.transform*(Moves.SNIPER_GRIP if weapon == "sniper" else Moves.GRIP)
+	var grip: Vector3 = weapon_mount.transform*Moves.TRIGGER.get(weapon,Moves.GRIP)
 	var off := weapon_mount.transform*wrist
-	var grip_basis := gun
-	var off_basis := gun
+	var grip_basis := gun*Moves.grip_basis(weapon)
+	var off_basis := gun*wrist_basis
 	if weapon in ["sword","flag"]:
 		# The free hand counterbalances.
 		off = Vector3(-.30,.14,-.10)+Vector3(-.10,.04,.22)*strike_weight+Vector3(0,.02*sin(phase),.05*cos(phase))*carried
@@ -666,6 +668,11 @@ func _pose_arms(look: float, weapon: String, weight: float) -> void:
 		var start := Vector3(side*.236,.404,.018)
 		# Collarbones give a little toward the hand.
 		start += ((hand-start)*Vector3(.05,.10,.12)).limit_length(.04)
+		# Give the shoulder a final few centimetres of travel at the limits
+		# of a folded or extended arm so the wrist stays on the weapon.
+		var reach := hand-start
+		var span := clampf(reach.length(),absf(BICEP-FOREARM)+.001,BICEP+FOREARM-.001)
+		start += reach.normalized()*clampf(reach.length()-span,-.035,.035)
 		var pole := Vector3(-.42,-1,.20) if index == 0 else Vector3(lerpf(.62,.95,aim_weight),-1,.55)
 		if index == 0 and throw_weight > .4: pole = Vector3(-1,-.2,.5)
 		_place_limb(arms[index],start,hand,pole,BICEP,FOREARM,1.0)

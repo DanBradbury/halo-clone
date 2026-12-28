@@ -11,6 +11,7 @@ const VISOR := Color(.93, .60, .16, .5)
 const GLASS_LIGHT := Color(1.0, .80, .36, .5)
 const TRIM := Color(.55, .92, 1.0, .85)
 const ARMOR_SHADER := preload("res://look/armor.gdshader")
+const Moves = preload("res://player/moves.gd")
 const Look = preload("res://look/look.gd")
 
 ## Team paint carries the saturation; free-for-all colours are pulled toward the same earthy range.
@@ -448,16 +449,17 @@ static func arm(joints: Array, cap: Node3D, side: int, paint: Color, marking: Co
 
 ## A gloved hand in gun space with its wrist at the origin. The right one wraps a pistol grip;
 ## the left one cradles a foregrip from below.
-static func hand(p: Piece, side: int, plate: Color) -> void:
-	p.limb(Vector3(0,-.002,.030),Vector3(.004*side,-.002,-.006),.036,.036,RUBBER,10)
+static func hand(p: Piece, side: int, plate: Color, closed := false) -> void:
+	p.limb(Vector3(0,-.002,.006),Vector3(.004*side,-.002,-.006),.036,.036,RUBBER,10,true)
 	if side > 0:
 		p.slab(Vector3(.012,-.014,-.040),Vector3(.042,.080,.076),RUBBER,Vector3(.10,0,0),Vector2(.9,.95),Vector2.ZERO,.012)
 		p.slab(Vector3(.034,-.008,-.036),Vector3(.014,.060,.058),plate,Vector3(.10,0,0),Vector2(.9,.85),Vector2.ZERO,.006)
-		for i in 3:
+		for i in range(-1 if closed else 0,3):
 			var y := -.010-i*.0245
 			p.finger([Vector3(.024,y,-.066),Vector3(.022,y-.002,-.108),Vector3(-.020,y-.003,-.116),Vector3(-.038,y-.002,-.088)],.0135,RUBBER)
 			p.limb(Vector3(.029,y,-.074),Vector3(.028,y-.001,-.096),.0125,.0115,STEEL,6)
-		p.finger([Vector3(.026,.016,-.064),Vector3(.026,.014,-.118),Vector3(.004,.010,-.134)],.0125,RUBBER)
+		if not closed:
+			p.finger([Vector3(.026,.016,-.064),Vector3(.026,.014,-.124),Vector3(.004,.010,-.145),Vector3(-.020,.010,-.133)],.0125,RUBBER)
 		p.finger([Vector3(-.006,.020,-.018),Vector3(-.036,.018,-.046),Vector3(-.038,.010,-.086)],.0145,RUBBER)
 		return
 	p.slab(Vector3(.026,-.004,-.052),Vector3(.086,.036,.092),RUBBER,Vector3(0,0,-.10),Vector2(.92,.95),Vector2.ZERO,.012)
@@ -511,29 +513,36 @@ static func leg(joints: Array, toe: Node3D, side: int, paint: Color) -> void:
 	cap.shell([[.012,.076,.078,-.020,-1.55,1.55],[.034,.070,.070,-.016,-1.60,1.60],[.054,.046,.046,-.008,-1.7,1.7],[.062,.018,.020,-.002,-1.8,1.8]],.010,dark,Vector3.ZERO,0.0,14)
 	finish(cap,toe,false)
 
-# The grip stays aligned to the rifle while the forearm angles back to the elbow.
-# Other weapons use a closed fist aligned with the arm.
-static func view_gauntlet(joint: Node3D, length: float, side: int, tint: Color, rifle_grip := false) -> void:
+# A weapon fixes the wrist independently of the forearm. Objective props
+# keep the closed fist aligned with the arm.
+static func view_gauntlet(joint: Node3D, length: float, side: int, tint: Color, weapon := "") -> void:
 	var paint := paint_for(tint)
 	var dark := paint.darkened(.22)
 	var p := Piece.new()
-	if rifle_grip:
+	if weapon != "":
 		var wrist := Node3D.new()
-		joint.add_child(wrist)
-		wrist.basis = joint.basis.inverse()
+		wrist.name = "Wrist"
+		joint.get_parent().add_child(wrist)
+		wrist.position = joint.position
+		if side > 0: wrist.basis = Moves.grip_basis(weapon)
 		var glove := Piece.new()
-		hand(glove,side,dark)
+		hand(glove,side,dark,weapon == "sword")
 		if side < 0:
 			# Padded base of the thumb, snug against the left edge of the handguard.
 			glove.limb(Vector3(-.006,.006,-.016),Vector3(-.014,.026,-.061),.030,.020,RUBBER,12)
 			glove.limb(Vector3(-.019,.026,-.060),Vector3(-.015,.054,-.089),.017,.015,WEBBING,10)
 			glove.slab(Vector3(-.033,.016,-.045),Vector3(.009,.025,.048),dark,Vector3(.34,0,0))
+		else:
+			glove.limb(Vector3(-.001,.010,-.014),Vector3(-.025,.012,-.043),.024,.017,RUBBER)
 		finish(glove,wrist,false,true)
 		p.limb(Vector3.ZERO,Vector3(0,.065,0),.037,.042,RUBBER,12)
 	else:
 		view_fist(p,side,paint,dark)
 	# Forearm: under-suit, cuff ring and a flared gauntlet with an inset spine.
-	p.hull(Vector3.ZERO,[Vector4(.044,.040,.043,0),Vector4(length*.39,.050,.054,0),Vector4(length*.74,.063,.067,0),Vector4(length,.066,.068,0)],FABRIC,18)
+	# Continue the sleeve out of frame when reaching for a high magazine.
+	var sleeve := [Vector4(.044,.040,.043,0),Vector4(length*.39,.050,.054,0),Vector4(length*.74,.063,.067,0),Vector4(length,.066,.068,0)]
+	if weapon != "": sleeve.append(Vector4(length+.28,.076,.076,0))
+	p.hull(Vector3.ZERO,sleeve,FABRIC,18)
 	p.plate(Vector3(0,length*.215,0),Vector3(.100,.018,.102),STEEL,0.0,18)
 	p.shell([[length*.27,.056,.059,0,-PI,PI],[length*.40,.063,.066,0,-PI,PI],[length*.62,.074,.077,0,-PI,PI],[length*.82,.080,.083,0,-PI,PI]],.011,paint,Vector3.ZERO,0.0,28)
 	p.shell([[length*.31,.060,.071,0,-.42,.42],[length*.55,.074,.084,0,-.52,.52],[length*.78,.082,.093,0,-.46,.46]],.008,dark,Vector3.ZERO,0.0,10)

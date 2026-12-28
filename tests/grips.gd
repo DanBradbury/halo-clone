@@ -1,0 +1,64 @@
+extends SceneTree
+## godot --headless --fixed-fps 60 --path . --script res://tests/grips.gd
+## Keep the first-person gloves and the animated soldier on the same grips.
+
+const Pilot = preload("res://player.gd")
+const STEP := 1.0/60.0
+var failures: Array[String] = []
+
+func _initialize() -> void:
+	run.call_deferred()
+
+func expect(ok: bool, message: String) -> void:
+	if not ok: failures.append(message)
+
+func run() -> void:
+	var pilot := Pilot.new()
+	pilot.peer_id = 1
+	root.add_child(pilot)
+	pilot.set_physics_process(false)
+	pilot.feel.set_process(false)
+	for gun: String in Pilot.CAPACITY:
+		pilot.equip(gun)
+		await process_frame
+		var right := pilot.support_hand.get_parent().get_node("Wrist") as Node3D
+		var left := pilot.support_wrist
+		for pose in ["idle","aim","crouch","up","down"]:
+			var pitch := 1.2 if pose == "up" else -1.2 if pose == "down" else 0.0
+			for tick in 90:
+				pilot.avatar.pose(STEP,Vector3.ZERO,true,pose=="crouch",pose=="aim",pitch,gun,0.0)
+			var trigger := pilot.world_mount.to_local(pilot.avatar.arms[1][2].global_position)
+			expect(trigger.distance_to(right.position)<.001,gun+" trigger hand slipped during "+pose)
+			if gun != "sword":
+				var support := pilot.world_mount.to_local(pilot.avatar.arms[0][2].global_position)
+				expect(support.distance_to(left.position)<.001,gun+" support hand slipped during "+pose)
+		if gun == "sword":
+			expect(not pilot.support_hand.visible,"Sword showed a second hand")
+			expect(right.basis.y.dot(Vector3.FORWARD)>.99,"Knuckles are not aligned with the hilt")
+			continue
+		if gun == "crystal":
+			for time in [.08,.34,.56,1.34]:
+				var hand: Vector3 = Pilot.Moves.handling(gun,time).hand
+				expect(hand.x < -.18,"Hand crossed through the crystal rack")
+		pilot.avatar.reload_clock = 1.05
+		pilot.view_tick(STEP)
+		if gun == "smg":
+			var palm_up := pilot.support_hand.basis*left.basis.y
+			expect(palm_up.dot(Vector3.DOWN)>.99,"Palm faced away from the action")
+		pilot.avatar.reload_clock = 0
+		pilot.view_tick(STEP)
+		expect(pilot.support_hand.transform.is_equal_approx(Transform3D.IDENTITY) and left.basis.is_equal_approx(Basis.IDENTITY),gun+" retained its reload pose")
+		expect(pilot.support_hand.visible == (gun != "pistol"),gun+" incorrect support hand visibility")
+		if gun == "shotgun":
+			var pump: Node3D = pilot.feel.parts.Pump.node
+			for time in [0.0,.36,.46,.54,.65]:
+				pilot.feel.since = time
+				pilot.feel._work_parts()
+				var palm := pump.to_local(left.to_global(Vector3(.045,.020,-.055)))
+				expect(absf(palm.z)<.02 and absf(palm.y+.046)<.005,"Palm left the pump at %.2f s" % time)
+		if gun == "smg":
+			var mag: Node3D = pilot.feel.parts.Mag.node
+			expect(left.position.y+.073 < mag.position.y-.025,"Thumb intersects the side magazine")
+	for failure in failures: printerr(failure)
+	print("Weapon grips: ",failures.size()," failures")
+	quit(int(not failures.is_empty()))

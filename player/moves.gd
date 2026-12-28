@@ -3,18 +3,36 @@ extends RefCounted
 ## Everything is in gun space: metres and radians, -Z toward the muzzle. Presentation only; it follows
 ## the timers the server already runs and never changes them.
 
-# Where the off hand's wrist sits while holding each gun.
+# Wrist positions in weapon space, shared by both views. The support palm
+# extends about 5 cm forward from the wrist. The shotgun pose is pump-forward.
 const SUPPORT := {
-	"br": Vector3(-.045,-.094,-.215), "sniper": Vector3(-.045,-.116,-.235), "shotgun": Vector3(-.045,-.112,-.320),
-	"smg": Vector3(-.045,-.084,-.130), "repeater": Vector3(-.045,-.128,-.185), "rocket": Vector3(-.045,-.133,-.185),
-	"crystal": Vector3(-.045,-.084,-.150), "pistol": Vector3(-.052,-.118,.052), "sword": Vector3(-.26,.02,-.02)}
+	"br": Vector3(-.045,-.089,-.270), "sniper": Vector3(-.045,-.116,-.235), "shotgun": Vector3(-.045,-.112,-.332),
+	"smg": Vector3(-.045,-.114,-.136), "repeater": Vector3(-.040,-.126,-.185), "rocket": Vector3(-.040,-.136,-.185),
+	"crystal": Vector3(-.046,-.098,-.158), "pistol": Vector3(-.052,-.139,.066), "sword": Vector3(-.26,.02,-.02)}
 const GRIP := Vector3(.012,-.074,.070)
-const SNIPER_GRIP := Vector3(.012,-.102,.136)
+const TRIGGER := {
+	"br": Vector3(.012,-.094,.069), "sniper": Vector3(.012,-.102,.136),
+	"shotgun": Vector3(.010,-.094,.118), "pistol": Vector3(.010,-.088,.097),
+	"rocket": Vector3(.010,-.094,.102), "smg": Vector3(.010,-.090,.102),
+	"crystal": Vector3(.010,-.090,.102), "repeater": Vector3(.010,-.090,.102),
+	"sword": Vector3(.075,-.007,.008)}
+
+# The glove wraps a vertical grip. Open it around the thicker handles,
+# or turn the knuckles under the sword with the index finger toward its guard.
+static func grip_basis(id: String) -> Basis:
+	match id:
+		"sword": return Basis(Vector3.BACK,-1.15)*Basis(Vector3.RIGHT,-PI*.5)
+		"smg","repeater","crystal","rocket": return Basis.from_scale(Vector3(1.34,1,1.23))
+		"shotgun","pistol": return Basis.from_scale(Vector3(1.2,1,1.16))
+	return Basis.IDENTITY
+
 # Centre of the part each gun reloads through.
 const FEED := {
 	"br": Vector3(0,-.134,.128), "sniper": Vector3(0,-.110,-.060), "smg": Vector3(-.120,-.012,-.140), "pistol": Vector3(0,-.135,.020),
 	"shotgun": Vector3(0,-.075,-.060), "rocket": Vector3(-.078,.020,.220), "crystal": Vector3(0,.075,-.170), "repeater": Vector3(0,0,.250)}
 const BOLT := {"br": Vector3(.050,.030,-.100), "sniper": Vector3(.080,.030,.050), "smg": Vector3(.062,.035,-.060), "pistol": Vector3(0,.065,-.030)}
+# Palm down across the top of a slide or crystal rack.
+const OVERHAND := Basis(Vector3.FORWARD,Vector3.DOWN,Vector3.LEFT)
 # From the feed to the wrist of a hand that is holding what goes in it.
 const HOLD := Vector3(-.030,-.050,.055)
 const POUCH := Vector3(-.170,-.400,.160)
@@ -37,13 +55,14 @@ static func bump(t: float, at: float, rise: float, fall: float) -> float:
 	return smoothstep(at-rise,at,t)*(1.0-smoothstep(at,at+fall,t))
 
 ## `t` is seconds since the reload began. Returns:
-## move, turn: how the gun shifts. hand: wrist position. feed: how far the magazine is from its seat.
+## move, turn: how the gun shifts. hand, wrist: support hand position and orientation.
+## feed: how far the magazine is from its seat.
 ## shown: whether the magazine (or the loose round) can be seen. bolt: 0 to 1.
 static func handling(id: String, t: float) -> Dictionary:
 	var rest: Vector3 = SUPPORT.get(id,SUPPORT.br)
 	var seat: Vector3 = FEED.get(id,FEED.br)
 	var hold := seat+HOLD
-	var out := {"move": Vector3.ZERO, "turn": Vector3.ZERO, "hand": rest, "feed": Vector3.ZERO, "shown": true, "bolt": 0.0}
+	var out := {"move": Vector3.ZERO, "turn": Vector3.ZERO, "hand": rest, "wrist": Basis.IDENTITY, "feed": Vector3.ZERO, "shown": true, "bolt": 0.0}
 	if id in ["shotgun","rocket"]:
 		# The shotgun clock loops back to the end of the lift for each additional shell.
 		var held := smoothstep(0.0,SHOTGUN_LIFT,t)
@@ -66,14 +85,31 @@ static func handling(id: String, t: float) -> Dictionary:
 		return out
 	var seated := .66 if id == "pistol" else .70
 	var rack := .98 if id == "pistol" else 1.10
-	var bolt: Vector3 = BOLT.get(id,seat)+Vector3(-.045,.020,.060)
+	var bolt: Vector3 = BOLT.get(id,seat)+Vector3(-.064,.057,.052)
+	# Roll the palm over before reaching across the action. The repeater
+	# takes its cell from behind and needs an underhand push instead.
+	if id == "repeater":
+		bolt = hold
+	else:
+		var roll := smoothstep(seated+.07,rack-.05,t)
+		if id == "crystal":
+			hold = bolt
+			roll = smoothstep(0.0,.16,t)
+		out.wrist = Basis.IDENTITY.slerp(OVERHAND,roll*(1.0-smoothstep(rack+.13,1.42,t)))
 	var pull := smoothstep(rack-.03,rack+.03,t)*(1.0-smoothstep(rack+.07,rack+.12,t))
 	var yank := Vector3(0,-.05,.02)
 	if id == "smg": yank = Vector3(-.07,0,0)
 	if id == "crystal": yank = Vector3(0,.07,.02)
 	if id == "repeater": yank = Vector3(0,0,.07)
+	var clear := bolt+Vector3(-.115,.01,.015)
+	if id in ["crystal","repeater"]: clear = hold+yank*.4
 	out.hand = track([[0.0,rest],[.16,hold],[.21,hold],[.29,hold+yank*1.3],[.42,POUCH],[.48,POUCH],[seated-.09,hold+yank],
-		[seated,hold],[seated+.10,hold+yank*.25],[rack-.05,bolt],[rack+.05,bolt+Vector3(0,0,.05)],[rack+.14,bolt+Vector3(-.03,.01,.03)],[1.42,rest]],t)
+		[seated,hold],[seated+.08,hold+yank*.25],[rack-.13,clear],[rack-.05,bolt],[rack+.05,bolt+Vector3(0,0,.05)],[rack+.16,clear],[1.42,rest]],t)
+	if id == "crystal":
+		# Sweep around the side of the receiver when crossing between
+		# the underside grip, the top rack and the ammo pouch.
+		var around := bump(t,.08,.08,.08)+bump(t,.34,.05,.08)+bump(t,.56,.08,.05)+bump(t,1.34,.08,.08)
+		out.hand.x -= .15*around
 	if t > .21 and t < seated: out.feed = out.hand-hold
 	out.shown = t < .36 or t > .46
 	out.bolt = pull

@@ -1,7 +1,6 @@
 extends RefCounted
 
 const Moves = preload("res://player/moves.gd")
-const VIEW_SUPPORT := Vector3(-.068,-.065,-.235)
 const SoldierMesh = preload("res://player/soldier_mesh.gd")
 const Look = preload("res://look/look.gd")
 const DARK := Color("#34393d")
@@ -175,12 +174,12 @@ static func gun(id: String, hands := true, tint := Color("#5a5f52")) -> Node3D:
 		support.name = "SupportHand"
 		root.add_child(support)
 		support.visible = id not in ["sword","pistol","flag"]
-		if id == "sniper":
-			gauntlet(root, Moves.SNIPER_GRIP, Vector3(.18,-.24,.40), tint, true)
-			gauntlet(support, Moves.SUPPORT.sniper, Vector3(-.31,-.26,.13), tint, true)
-		else:
+		if id == "flag":
 			gauntlet(root, Vector3(.035,-.087,.065), Vector3(.18,-.22,.37), tint)
-			gauntlet(support, VIEW_SUPPORT, Vector3(-.27,-.24,.15), tint)
+			gauntlet(support, Vector3(-.068,-.065,-.235), Vector3(-.27,-.24,.15), tint)
+		else:
+			gauntlet(root, Moves.TRIGGER[id], Vector3(.18,-.24,.40), tint, id)
+			gauntlet(support, Moves.SUPPORT[id], Vector3(-.31,-.26,.13), tint, id)
 	return root
 
 ## The standard as its bearer sees it: the pole leans up and out of the view.
@@ -296,6 +295,8 @@ static func _smg(root: Node3D, hands: bool) -> void:
 	shell(root,Vector3(0,-.078,.012),Vector3(.075,.17,.093),DARK)
 	tube(root,Vector3(0,.008,-.30),.031,.17,DARK)
 	tube(root,Vector3(0,.008,-.39),.024,.04,EDGE)
+	# Drop the handguard below the side magazine so the thumb clears its underside.
+	shell(root,Vector3(0,-.073,-.179),Vector3(.096,.044,.139),RUBBER)
 	var mag := marker(root,"Mag",Vector3(-.105,-.012,-.14))
 	shell(mag,Vector3.ZERO,Vector3(.11,.05,.065),DARK)
 	box(mag,Vector3(-.058,0,0),Vector3(.012,.06,.072),PLATE)
@@ -318,6 +319,7 @@ static func _crystal(root: Node3D) -> void:
 	var alloy := Color("#5f5b72")
 	extrude(root,Vector3(0,.0,-.1),Vector3(.13,.12,.4),HEX_PROFILE,alloy)
 	shell(root,Vector3(0,-.078,.012),Vector3(.075,.17,.093),DARK)
+	shell(root,Vector3(0,-.061,-.21),Vector3(.094,.036,.148),DARK)
 	# The rack: two rows of needles raked forward. They disappear as the magazine is spent.
 	var rack := marker(root,"Spikes",Vector3(0,.052,-.275))
 	for i in 10:
@@ -591,7 +593,7 @@ static func ammo_display(root: Node3D, rear: Vector3, screen: Vector2) -> void:
 	counter.position = Vector3(0,0,.004)
 	mount.add_child(counter)
 
-static func gauntlet(root: Node3D, hand: Vector3, elbow: Vector3, tint: Color, rifle_grip := false) -> void:
+static func gauntlet(root: Node3D, hand: Vector3, elbow: Vector3, tint: Color, weapon := "") -> void:
 	var axis := elbow-hand
 	var length := axis.length()
 	var arm := Node3D.new()
@@ -599,7 +601,7 @@ static func gauntlet(root: Node3D, hand: Vector3, elbow: Vector3, tint: Color, r
 	arm.position = hand
 	arm.basis = Basis.looking_at(-axis.normalized(), Vector3.UP)
 	arm.rotate_object_local(Vector3.RIGHT,PI/2)
-	SoldierMesh.view_gauntlet(arm,length,1 if hand.x > 0 else -1,tint,rifle_grip)
+	SoldierMesh.view_gauntlet(arm,length,1 if hand.x > 0 else -1,tint,weapon)
 
 static func set_cast_mode(root: Node3D, mode: GeometryInstance3D.ShadowCastingSetting) -> void:
 	for item: GeometryInstance3D in root.find_children("*","GeometryInstance3D",true,false):

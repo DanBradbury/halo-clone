@@ -168,7 +168,7 @@ func _work_parts() -> float:
 		work = smoothstep(PUMP_BACK.x, PUMP_BACK.y, since) * (1.0 - smoothstep(PUMP_HOME.x, PUMP_HOME.y, since))
 		parts.Pump.node.position = parts.Pump.rest + Vector3(0, 0, PUMP_TRAVEL * work)
 		# The off hand rides the pump. view_tick places the hand itself.
-		if is_instance_valid(actor.support_hand):
+		if is_instance_valid(actor.support_hand) and actor.avatar.reload_clock <= 0 and actor.avatar.throw_weight <= 0:
 			actor.support_hand.position = actor.support_pose + Vector3(0, 0, PUMP_TRAVEL * work)
 	var clock_in: float = actor.avatar.reload_clock
 	if clock_in > 0:

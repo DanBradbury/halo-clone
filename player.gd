@@ -105,6 +105,7 @@ var rocket_shells: Array[Node3D] = []
 var view_mount := Node3D.new()
 var ammo_counter: Label3D
 var support_hand: Node3D
+var support_wrist: Node3D
 var support_pose := Vector3.ZERO
 var avatar := Soldier.new()
 var body_shape := CollisionShape3D.new()
@@ -257,6 +258,7 @@ func equip(id: String) -> void:
 		view_mount.add_child(model)
 		ammo_counter = model.find_child("Rounds",true,false)
 		support_hand = model.get_node("SupportHand")
+		support_wrist = support_hand.get_node_or_null("Wrist")
 		feel.adopt(model)
 	if cloak_left > 0: _cloak_meshes(true)
 
@@ -724,7 +726,7 @@ func view_tick(delta: float) -> void:
 	if aiming:
 		offset = Vector3(0,-.123,-.32) if weapon in ["sniper","br"] else Vector3(0,-.155,-.35)
 	elif weapon=="sword":
-		offset = Vector3(.28,-.20,-.33)
+		offset = Vector3(.24,-.16,-.45)
 	elif weapon=="flag":
 		offset = Vector3(.235,-.125,-.46)
 	elif weapon=="sniper":
@@ -771,18 +773,17 @@ func view_tick(delta: float) -> void:
 			support_hand.rotation = Moves.track([[0.0,Vector3(.85,0,.1)],[.26,Vector3(.10,.10,0)],[.44,Vector3(-.12,.15,-.1)],[.62,Vector3(0,0,0)],[1.0,Vector3.ZERO]],u)
 		if not handling.is_empty():
 			var rest: Vector3 = Moves.SUPPORT.get(weapon,Moves.SUPPORT.br)
-			var view_wrist: Vector3 = rest if weapon == "sniper" else Models.VIEW_SUPPORT
-			var away: Vector3 = handling.hand-rest
-			# Off the foregrip, the hand goes to the real spot on the gun.
-			var free := 1.0 if weapon == "pistol" else smoothstep(0.0,.10,away.length())
-			if weapon in ["rocket","crystal"]:
-				# The tubes load from behind, next to the camera: come up from below with the forearm hanging.
-				# The crystal feeds from on top, which would otherwise lift the elbow into view.
-				if weapon == "rocket": away.z = minf(away.z,Moves.FEED.rocket.z+Moves.HOLD.z-rest.z+.05)
-				var hang := (.95 if weapon == "rocket" else .60)*free
-				support_hand.rotation = Vector3(hang,0,0)
-				support_hand.position = view_wrist-Basis(Vector3.RIGHT,hang)*view_wrist
-			support_hand.position += away+(rest-view_wrist)*free
+			var target: Vector3 = handling.hand
+			# Drop the elbow as the hand reaches up or back. Keep the wrist
+			# aligned to the magazine independently of this first-person tilt.
+			var free := smoothstep(0.0,.10,target.distance_to(rest))
+			if weapon == "rocket": target.z = minf(target.z,Moves.FEED.rocket.z+Moves.HOLD.z+.05)
+			var hang := .95 if weapon == "rocket" else .35
+			var lowered := Basis.from_euler(handling.turn).inverse()*Basis(Vector3.RIGHT,hang)
+			support_hand.basis = Basis.IDENTITY.slerp(lowered,free)
+			support_hand.position = target-support_hand.basis*rest
+		if support_wrist:
+			support_wrist.basis = Basis.IDENTITY if handling.is_empty() else support_hand.basis.inverse()*handling.wrist
 		if avatar.draw > 0: support_hand.position += Vector3(-.08,-.10,.12)*avatar.draw*avatar.draw
 		support_pose = support_hand.position
 	if not aiming:
