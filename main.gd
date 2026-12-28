@@ -552,7 +552,7 @@ func _physics_process(_delta: float) -> void:
 	if not round_end:
 		if arena is Kit: arena.transit_tick(get_tree().get_nodes_in_group("arena_players"),now)
 		if objectives: objectives.tick(_delta)
-		_gather_frags()
+		_gather_supplies()
 	if round_end and now >= round_end:
 		if objectives:
 			objectives.reset_state()
@@ -605,32 +605,40 @@ func _take(id: int) -> void:
 	# Bots hang on to their rifle and give up the sidearm.
 	if swapping and id < 0 and p.weapon == "br": p.equip(p.inventory[1] if p.inventory[0] == "br" else p.inventory[0])
 	var held: String = p.weapon
-	if dropped.has(nearest):
-		var left: int = p.take_dropped(kind,dropped[nearest].rounds)
-		if left < 0: return
-		if left > 0: dropped[nearest].rounds = left
-		else: _forget_dropped(nearest)
-	elif p.take_item(kind): _use_pad(nearest)
-	else: return
+	if not _collect_item(p,nearest,kind): return
 	# The gun that was in hand is left in its place.
 	if swapping: _drop_gun(id,held)
+
+func _collect_item(p, key: String, kind: String) -> bool:
+	if dropped.has(key):
+		var left: int = p.take_dropped(kind,dropped[key].rounds)
+		if left < 0: return false
+		if left > 0: dropped[key].rounds = left
+		else: _forget_dropped(key)
+	elif p.take_item(kind): _use_pad(key)
+	else: return false
+	return true
 
 func _use_pad(key: String) -> void:
 	cooldowns[key] = Time.get_ticks_msec()+int(arena.pickup_nodes[key].get_meta("respawn",18))*1000
 	_pickup_visible.rpc(key,false)
 
-## Anyone short of grenades fills up just by running over some.
-func _gather_frags() -> void:
+## Running over supplies can refill either slot, but never changes the gun in hand.
+func _gather_supplies() -> void:
 	for p in actors.get_children():
-		if not p.is_in_group("arena_players") or not p.alive or p.grenades >= 2: continue
-		for key: String in arena.pickup_nodes:
+		if not p.is_in_group("arena_players") or not p.alive: continue
+		# Collecting the last round removes the drop from pickup_nodes.
+		for key: String in arena.pickup_nodes.keys():
 			var item: Node3D = arena.pickup_nodes[key]
-			if not item.visible or item.get_meta("weapon") != "frags": continue
+			if not item.visible: continue
 			var gap: Vector3 = item.position-p.position
 			if gap.y < -.3 or gap.y > 1.9 or Vector2(gap.x,gap.z).length() > 1.15: continue
-			if p.take_item("frags"):
-				_use_pad(key)
-				break
+			var kind: String = item.get_meta("weapon")
+			if kind == "frags":
+				if p.grenades >= 2: continue
+			elif not Player.special(kind) or not p.inventory.has(kind) or p.reserve[kind] >= p.CAPACITY[kind]*3:
+				continue
+			if _can_reach(p,item): _collect_item(p,key,kind)
 
 ## Everything special a player had stays where they died or left. Someone already dead has dropped it before.
 func _leave_guns(id: int, died := false) -> void:
@@ -680,6 +688,10 @@ func _show_dropped(key: String, kind: String, at: Vector3, normal: Vector3, yaw:
 func _hide_dropped(key: String) -> void:
 	if arena: arena.remove_dropped(key)
 
+func _can_reach(p, item: Node3D) -> bool:
+	var ray := PhysicsRayQueryParameters3D.create(p.body_shape.global_position,item.global_position,1)
+	return arena.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
 func _nearby_item(p) -> String:
 	var nearest := ""
 	var best := 2.6
@@ -688,13 +700,10 @@ func _nearby_item(p) -> String:
 		var item: Node3D = arena.pickup_nodes[key]
 		var distance := center.distance_to(item.position)
 		if not item.visible or distance >= best: continue
-		var ray := PhysicsRayQueryParameters3D.create(center,item.position,1)
-		if not arena.get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): continue
+		if not _can_reach(p,item): continue
 		var kind: String = item.get_meta("weapon")
 		if kind == "frags" and p.grenades >= 2: continue
-		if p.inventory.has(kind):
-			# Nothing to gain from a gun that is already full.
-			if p.reserve[kind] >= p.CAPACITY[kind]*3 and (item.has_meta("dropped") or p.ammo[kind] >= p.CAPACITY[kind]): continue
+		if p.inventory.has(kind) and p.reserve[kind] >= p.CAPACITY[kind]*3: continue
 		# Bots keep a special gun until it is spent, or two of them on the ground would be swapped forever.
 		if p.peer_id < 0 and p.CAPACITY.has(kind) and (not Player.special(kind) or not p.droppable().is_empty()): continue
 		nearest = key

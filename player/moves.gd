@@ -17,9 +17,12 @@ const BOLT := {"br": Vector3(.050,.030,-.100), "sniper": Vector3(.080,.030,.050)
 # From the feed to the wrist of a hand that is holding what goes in it.
 const HOLD := Vector3(-.030,-.050,.055)
 const POUCH := Vector3(-.170,-.400,.160)
+const SHELL_TIME := .45
+const SHOTGUN_LIFT := .20
 
 static func duration(id: String) -> float:
-	return 2.1 if id in ["shotgun","rocket"] else 1.45
+	if id == "shotgun": return SHOTGUN_LIFT+SHELL_TIME
+	return 2.1 if id == "rocket" else 1.45
 
 ## Eases between [time, value] keys, coming to rest at each one.
 static func track(keys: Array, t: float) -> Vector3:
@@ -41,18 +44,20 @@ static func handling(id: String, t: float) -> Dictionary:
 	var hold := seat+HOLD
 	var out := {"move": Vector3.ZERO, "turn": Vector3.ZERO, "hand": rest, "feed": Vector3.ZERO, "shown": true, "bolt": 0.0}
 	if id in ["shotgun","rocket"]:
-		# Loose rounds: four shells into the gate, or a rocket into each tube.
-		var rounds := 4 if id == "shotgun" else 2
-		var beat := (1.94-.16)/rounds
-		var local := clampf(t-.16,0,beat*rounds-.001)
-		var index := int(local/beat)
-		var u := fmod(local,beat)/beat
-		if id == "rocket": hold.x += .156*index
+		# The shotgun clock loops back to the end of the lift for each additional shell.
+		var held := smoothstep(0.0,SHOTGUN_LIFT,t)
+		var u := clampf((t-SHOTGUN_LIFT)/SHELL_TIME,0,1)
+		var index := 0
+		if id == "rocket":
+			var local := clampf(t-.16,0,1.779)
+			index = int(local/.89)
+			u = fmod(local,.89)/.89
+			held = smoothstep(0.0,.16,t)*(1.0-smoothstep(1.90,2.10,t))
+			hold.x += .156*index
 		var reach := hold+(Vector3(-.10,-.24,.20) if id == "shotgun" else Vector3(-.16,-.20,.30))
 		var cycle := track([[0.0,reach],[.18,reach],[.55,hold+Vector3(0,-.03,.05)],[.70,hold],[1.0,reach]],u)
-		var held := smoothstep(0.0,.16,t)*(1.0-smoothstep(1.90,2.10,t))
 		out.hand = rest.lerp(cycle,held)
-		out.feed = out.hand-hold+Vector3(.156*index if id == "rocket" else 0.0,0,0)
+		out.feed = out.hand-hold+Vector3(.156*index,0,0)
 		out.shown = held > .9 and u > .12 and u < .72
 		var press := bump(u,.70,.10,.25)*held
 		out.turn = Vector3(.34,.22,.42)*held+Vector3(.05,-.02,.03)*press if id == "shotgun" else Vector3(-.30,.20,-.10)*held+Vector3(-.05,0,0)*press

@@ -123,7 +123,7 @@ var cooldown := 0.0
 # What was left of a gun's recovery when it was put away, so switching back and forth never fires it faster.
 var gun_rest := {}
 var swap_wanted := false
-var br_fire_queued := false
+var fire_queued := false
 var burst_left := 0
 var burst_clock := 0.0
 var recovery := 0.0
@@ -241,7 +241,7 @@ func equip(id: String) -> void:
 	weapon = id
 	reload_left = 0
 	swap_wanted = false
-	br_fire_queued = false
+	fire_queued = false
 	burst_left = 0
 	for child in world_mount.get_children():
 		child.queue_free()
@@ -424,9 +424,15 @@ func perform_action(action: String) -> void:
 			if weapon=="flag":
 				# Both hands are on the pole: all it can do is swing.
 				melee_wanted = .22
+			elif weapon=="shotgun" and reload_left>0:
+				# Remember even a short tap until a shell is seated and the pump is ready.
+				fire_queued = true
+				if ammo.shotgun>0:
+					reload_left = 0
+					if cooldown<=0.000001: trigger()
 			elif cooldown<=0.000001 and reload_left<=0:
 				if weapon=="br":
-					br_fire_queued = true
+					fire_queued = true
 				elif weapon!="repeater":
 					trigger()
 		"reload": start_reload()
@@ -448,7 +454,7 @@ func _try_swap() -> void:
 func start_reload() -> void:
 	if weapon!="sword" and reload_left<=0 and burst_left==0 and ammo[weapon]<CAPACITY.get(weapon,0) and reserve[weapon]>0:
 		tether.stop()
-		reload_left = 1.45 if weapon not in ["shotgun","rocket"] else 2.1
+		reload_left = Moves.duration(weapon)
 		actor_event(reload_sound,[false,weapon])
 
 @rpc("authority","call_local","reliable")
@@ -520,6 +526,7 @@ func _melee() -> void:
 	tether.stop()
 	set_cloak(0)
 	reload_left = 0
+	fire_queued = false
 	burst_left = 0
 	var target = aimed_enemy(MELEE_CLOSE,.72)
 	if target == null: target = aimed_enemy(MELEE_RANGE,.93)
@@ -727,7 +734,8 @@ func view_tick(delta: float) -> void:
 	if avatar.reload_clock > 0:
 		handling = Moves.handling(weapon,avatar.reload_clock)
 		var length := Moves.duration(weapon)
-		var up := smoothstep(0.0,.20,avatar.reload_clock)*(1.0-smoothstep(length-.30,length,avatar.reload_clock))
+		var up := smoothstep(0.0,.20,avatar.reload_clock)
+		if weapon != "shotgun": up *= 1.0-smoothstep(length-.30,length,avatar.reload_clock)
 		# Bring the gun up into view so the hands can be seen working.
 		offset += (Vector3(-.03,.035,-.10) if weapon == "pistol" else Vector3(-.08,-.02,-.27) if weapon == "rocket" else Vector3(-.06,.075,-.17))*up
 		offset += Basis.from_euler(handling.turn)*(handling.move as Vector3)
@@ -831,6 +839,23 @@ func aimed_enemy(distance: float, min_dot: float):
 			best_dot = dot
 	return best
 
+func _reload_tick(delta: float, firing: bool) -> void:
+	if weapon=="shotgun" and firing and ammo.shotgun>0:
+		reload_left = 0
+		return
+	reload_left -= delta
+	# Carry any fractional tick into the next shell.
+	while reload_left<=0.000001:
+		var count := mini(CAPACITY[weapon]-ammo[weapon],reserve[weapon])
+		if weapon=="shotgun": count = mini(1,count)
+		reserve[weapon] -= count
+		ammo[weapon] += count
+		actor_event(reload_sound,[true,""])
+		if weapon!="shotgun" or firing or ammo.shotgun>=CAPACITY.shotgun or reserve.shotgun<=0:
+			reload_left = 0
+			return
+		reload_left += Moves.SHELL_TIME
+
 func weapons_tick(delta: float) -> void:
 	recovery = maxf(0,recovery-delta)
 	if recovery<=0:
@@ -841,12 +866,7 @@ func weapons_tick(delta: float) -> void:
 	melee_wanted = maxf(0,melee_wanted-delta)
 	if melee_wanted>0 and melee_rest<=0 and dash_left<=0 and not (weapon=="sword" and cooldown>0): _melee()
 	if reload_left>0:
-		reload_left -= delta
-		if reload_left<=0:
-			var count := mini(CAPACITY[weapon]-ammo[weapon],reserve[weapon])
-			reserve[weapon] -= count
-			ammo[weapon] += count
-			actor_event(reload_sound,[true,""])
+		_reload_tick(delta,(flags & S_SHOOT)!=0 or fire_queued)
 	if burst_left>0:
 		burst_clock -= delta
 		if burst_clock<=0.000001:
@@ -860,14 +880,17 @@ func weapons_tick(delta: float) -> void:
 			trigger()
 		else:
 			tether.stop()
-	elif ((flags & S_SHOOT)!=0 or br_fire_queued) and cooldown<=0.000001 and reload_left<=0:
+	elif ((flags & S_SHOOT)!=0 or fire_queued) and cooldown<=0.000001 and reload_left<=0:
 		trigger()
-	br_fire_queued = false
 
 func trigger() -> void:
+	fire_queued = false
 	if weapon=="flag": return
 	if weapon=="repeater":
 		_repeater_tick()
+		return
+	if weapon=="shotgun" and ammo.shotgun<=0:
+		start_reload()
 		return
 	cooldown = INTERVAL[weapon]
 	if weapon=="sword":
@@ -1222,8 +1245,7 @@ func take_item(kind: String) -> bool:
 		_:
 			if not CAPACITY.has(kind): return false
 			if inventory.has(kind):
-				if rounds_left(kind) >= CAPACITY[kind]*4: return false
-				ammo[kind] = CAPACITY[kind]
+				if reserve[kind] >= CAPACITY[kind]*3: return false
 				reserve[kind] = CAPACITY[kind]*3
 				_tell_slots()
 			else: give_weapon(kind)

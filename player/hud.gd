@@ -214,7 +214,7 @@ func draw_kill_feed(_bounds: Vector2) -> void:
 		words(Vector2(x+8,top+19),weapon,12,Color(MINT,fade*.85))
 		top += 32.0
 
-## Weapon-specific reticles: a ring for rifles, a wide ring for spread weapons, a dot for the sniper.
+## Weapon-specific reticles. The sniper's small ring stays open over the target.
 func draw_reticle(center: Vector2, bounds: Vector2) -> void:
 	var color := UI.ALERT if actor.targeted else UI.ICE
 	var halo := Color(color,.22)
@@ -224,9 +224,8 @@ func draw_reticle(center: Vector2, bounds: Vector2) -> void:
 		draw_arc(bounds*.5,minf(bounds.x,bounds.y)*.35,0,TAU,128,Color(.03,.08,.1,.4),3,true)
 	match weapon:
 		"sniper":
-			draw_circle(center,2.2,color)
-			for dir in [Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT]:
-				draw_line(center+dir*(9+spread),center+dir*(17+spread),color,1.6,true)
+			draw_arc(center,5.5,0,TAU,32,Color(.03,.08,.1,.45),2.5,true)
+			draw_arc(center,5.5,0,TAU,32,color,1.2,true)
 		"shotgun","rocket","crystal":
 			var r := 26.0 + spread
 			draw_arc(center,r,0,TAU,48,halo,4,true)
