@@ -23,6 +23,7 @@ func run() -> void:
 		await process_frame
 		var right := pilot.support_hand.get_parent().get_node("Wrist") as Node3D
 		var left := pilot.support_wrist
+		if gun in ["br","pistol"]: check_parts(pilot,gun)
 		for pose in ["idle","aim","crouch","up","down"]:
 			var pitch := 1.2 if pose == "up" else -1.2 if pose == "down" else 0.0
 			for tick in 90:
@@ -62,3 +63,26 @@ func run() -> void:
 	for failure in failures: printerr(failure)
 	print("Weapon grips: ",failures.size()," failures")
 	quit(int(not failures.is_empty()))
+
+func check_parts(pilot: Pilot, gun: String) -> void:
+	var view := pilot.support_hand.get_parent()
+	var action := "Slide" if gun == "pistol" else "Bolt"
+	for model in [view,pilot.world_mount.get_child(-1)]:
+		for id in [action,"Mag","Muzzle","Eject"]:
+			expect(model.has_node(id),gun+" missing "+id)
+		for id in [action,"Mag"]:
+			var part: Node = model.get_node_or_null(id)
+			expect(part != null and part.get_child_count() > 0 and part.get_child(0) is MeshInstance3D,
+				gun+" missing geometry on "+id)
+	var display := "Slide/Readout/Rounds" if gun == "pistol" else "Readout/Rounds"
+	expect(pilot.ammo_counter != null and view.get_node_or_null(display) == pilot.ammo_counter,
+		gun+" ammo display is on the wrong part")
+	if not pilot.feel.parts.has(action): return
+	var moving: Node3D = pilot.feel.parts[action].node
+	var rest := moving.position
+	pilot.feel.since = .017
+	pilot.feel._work_parts()
+	expect(moving.position.z > rest.z+.05,gun+" failed to cycle")
+	pilot.feel.since = 1.0
+	pilot.feel._work_parts()
+	expect(moving.position.is_equal_approx(rest),gun+" failed to return to battery")

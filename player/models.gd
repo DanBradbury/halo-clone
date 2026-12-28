@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Moves = preload("res://player/moves.gd")
+const Firearm = preload("res://player/firearm.gd")
 const SoldierMesh = preload("res://player/soldier_mesh.gd")
 const Look = preload("res://look/look.gd")
 const DARK := Color("#34393d")
@@ -383,61 +384,14 @@ static func _rocket(root: Node3D) -> void:
 
 ## Bullpup burst rifle: a raked receiver under a carry bridge, a magnified optic and a slotted brake.
 static func _battle_rifle(root: Node3D, hands: bool) -> void:
-	var paint := Color("#8a9395")
-	# Receiver: a tall spine over a wider lower shell, split by a dark channel down each flank.
-	extrude(root,Vector3(0,.018,-.11),Vector3(.094,.088,.50),KEEL_PROFILE,paint)
-	shell(root,Vector3(0,-.028,-.09),Vector3(.122,.066,.46),PLATE)
-	box(root,Vector3(0,.004,-.10),Vector3(.112,.012,.44),DARK)
-	# Bullpup rear: magazine, stock and butt pad.
-	shell(root,Vector3(0,-.020,.150),Vector3(.112,.112,.16),PLATE)
-	for i in 4:
-		box(root,Vector3(0,-.022,.112+i*.026),Vector3(.118,.066,.008),DARK)
+	Firearm.fit(root,Firearm.Part.RECEIVER,hands)
 	var mag := marker(root,"Mag",Vector3(0,-.108,.128))
-	box(mag,Vector3.ZERO,Vector3(.056,.11,.074),DARK)
-	box(mag,Vector3(0,-.052,0),Vector3(.062,.014,.080),EDGE)
-	shell(root,Vector3(0,-.022,.238),Vector3(.108,.128,.026),RUBBER)
-	# Grip, trigger and guard.
-	var grip := shell(root,Vector3(0,-.108,-.012),Vector3(.048,.115,.062),RUBBER)
-	grip.rotation.x = .22
-	strut(root,Vector3(0,-.060,-.105),Vector3(0,-.108,-.088),Vector2(.014,.008),DARK)
-	strut(root,Vector3(0,-.108,-.090),Vector3(0,-.112,-.036),Vector2(.014,.008),DARK)
-	strut(root,Vector3(0,-.062,-.062),Vector3(0,-.088,-.070),Vector2(.008,.008),EDGE)
-	# Handguard with angled vents.
-	shell(root,Vector3(0,-.030,-.375),Vector3(.092,.078,.16),DARK)
-	for side: int in [-1,1]:
-		for i in 5:
-			var vent := box(root,Vector3(side*.046,-.026,-.318-i*.027),Vector3(.008,.040,.010),paint)
-			vent.rotation.x = .5
-			var rib := box(root,Vector3(side*.0605,-.030,-.245+i*.030),Vector3(.006,.034,.011),DARK)
-			rib.rotation.x = .5
-		box(root,Vector3(side*.0615,-.028,.03),Vector3(.005,.030,.10),paint)
-		tube(root,Vector3(side*.0625,-.030,-.055),.010,.004,EDGE).rotation = Vector3(0,0,PI*.5)
-		strut(root,Vector3(side*.030,.060,-.25),Vector3(side*.022,.092,-.19),Vector2(.014,.020),PLATE)
-		strut(root,Vector3(side*.030,.056,.055),Vector3(side*.022,.092,.01),Vector2(.014,.020),PLATE)
-	# Barrel and brake.
-	tube(root,Vector3(0,.013,-.46),.021,.15,EDGE)
-	tube(root,Vector3(0,.013,-.545),.026,.115,DARK)
-	for i in 3:
-		tube(root,Vector3(0,.013,-.505-i*.034),.033,.018,PLATE)
-	box(root,Vector3(0,.052,-.40),Vector3(.014,.034,.018),DARK)
-	# Carry bridge and optic.
-	box(root,Vector3(0,.092,-.09),Vector3(.040,.016,.26),PLATE)
-	for i in 7:
-		box(root,Vector3(0,.102,-.195+i*.035),Vector3(.034,.008,.016),DARK)
-	tube(root,Vector3(0,.138,-.095),.031,.21,DARK)
-	tube(root,Vector3(0,.138,-.205),.043,.060,PLATE)
-	tube(root,Vector3(0,.138,.004),.038,.036,PLATE)
-	tube(root,Vector3(0,.138,-.236),.036,.004,Color("#2b5b86"))
-	_lens(root,Vector3(0,.138,.0235),.031)
-	tube(root,Vector3(.040,.138,-.095),.014,.022,EDGE).rotation = Vector3(0,0,PI*.5)
-	tube(root,Vector3(0,.176,-.095),.014,.022,EDGE).rotation = Vector3.ZERO
-	for z: float in [-.150,-.040]:
-		tube(root,Vector3(0,.138,z),.0345,.016,EDGE)
+	Firearm.fit(mag,Firearm.Part.RIFLE_MAG,hands)
 	var bolt := marker(root,"Bolt",Vector3(.058,.028,-.10))
-	box(bolt,Vector3.ZERO,Vector3(.018,.018,.050),EDGE)
+	Firearm.fit(bolt,Firearm.Part.BOLT,hands)
 	marker(root,"Eject",Vector3(.075,.03,-.07))
 	marker(root,"Muzzle",Vector3(0,.013,-.61))
-	_readout(root,hands,.125,.142)
+	if hands: _instrument(root,Firearm.RIFLE_SCREEN)
 
 ## Coated glass at the shooter's end of a scope: dark, with a cool reflection.
 static func _lens(root: Node3D, at: Vector3, radius: float) -> void:
@@ -540,26 +494,19 @@ static func _shotgun(root: Node3D, hands: bool) -> void:
 
 ## Heavy sidearm: a squared magnum slide that kicks back over a compact frame.
 static func _pistol(root: Node3D, hands: bool) -> void:
-	shell(root,Vector3(0,-.030,-.13),Vector3(.070,.055,.27),DARK)
-	shell(root,Vector3(0,-.085,.012),Vector3(.062,.13,.085),DARK)
-	strut(root,Vector3(0,-.058,-.11),Vector3(0,-.095,-.07),Vector2(.014,.010),DARK)
+	Firearm.fit(root,Firearm.Part.FRAME,hands)
 	var mag := marker(root,"Mag",Vector3(0,-.10,.014))
-	box(mag,Vector3.ZERO,Vector3(.040,.10,.056),EDGE)
-	box(mag,Vector3(0,-.054,0),Vector3(.066,.014,.088),PLATE)
-	tube(root,Vector3(0,.022,-.27),.020,.12,EDGE)
-	var slide := marker(root,"Slide",Vector3(0,.026,-.12))
-	shell(slide,Vector3.ZERO,Vector3(.080,.074,.30),Color("#949b9a"))
-	box(slide,Vector3(0,.040,-.02),Vector3(.018,.012,.25),DARK)
-	for i in 5:
-		box(slide,Vector3(0,-.004,.072+i*.015),Vector3(.084,.048,.006),DARK)
-	box(slide,Vector3(.034,.018,-.02),Vector3(.016,.030,.07),Color("#121413"))
-	glow_level(box(slide,Vector3(0,.048,-.135),Vector3(.010,.014,.010),ORANGE,true),1.0)
+	Firearm.fit(mag,Firearm.Part.PISTOL_MAG,hands)
+	var slide := marker(root,"Slide",Vector3.ZERO)
+	Firearm.fit(slide,Firearm.Part.SLIDE,hands)
 	marker(root,"Eject",Vector3(.045,.05,-.12))
 	marker(root,"Muzzle",Vector3(0,.022,-.33))
-	if hands:
-		ammo_display(slide,Vector3(0,.012,.145),Vector2(.066,.04))
-	else:
-		box(slide,Vector3(0,.010,.152),Vector3(.05,.018,.006),LIGHT,true)
+	if hands: _instrument(slide,Firearm.PISTOL_SCREEN)
+
+static func _instrument(parent: Node3D, screen: Dictionary) -> void:
+	var mount := marker(parent,"Readout",screen.at*.001)
+	mount.rotation.x = screen.tilt
+	_digits(mount,screen.height*.001)
 
 ## A recessed readout on the rear of the receiver shows rounds left in the magazine.
 static func _readout(root: Node3D, hands: bool, rear: float, width: float) -> void:
@@ -581,11 +528,14 @@ static func ammo_display(root: Node3D, rear: Vector3, screen: Vector2) -> void:
 		(part_mesh.material_override as ShaderMaterial).set_shader_parameter("wear",.0)
 		(part_mesh.material_override as ShaderMaterial).set_shader_parameter("metal",.0)
 		(part_mesh.material_override as ShaderMaterial).set_shader_parameter("rough",.85)
+	_digits(mount,screen.y)
+
+static func _digits(mount: Node3D, height: float) -> void:
 	var counter := Label3D.new()
 	counter.name = "Rounds"
 	counter.text = "00"
 	counter.font_size = 34
-	counter.pixel_size = .00105*screen.y/.06
+	counter.pixel_size = .00105*height/.06
 	counter.outline_size = 0
 	counter.font = preload("res://look/ui.gd").font(true)
 	# Over-bright so the digits bloom like the rest of the energy accents.
