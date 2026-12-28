@@ -458,6 +458,7 @@ def sword(i):
 
 
 # --- Reloads ----------------------------------------------------------------
+# The sniper reloads are edited field recordings. See README.md for sources.
 # Each lasts the 1.45 seconds the game gives a magazine reload, with every part where a hand would put it.
 
 def melee(i):
@@ -523,35 +524,6 @@ def reload_br(i):
     finish(k, f"reload_br_{i + 1}", floor=120, peak=.85)
 
 
-def ratchet(k, at, length, pitch, count, gain):
-    """Steel dragged over steel: a quick run of tiny bright clicks, not a puff of air."""
-    for j, u in enumerate(np.sort(k.rng.uniform(0, length, count))):
-        k.metal(at + u, pitch * k.rng.uniform(.9, 1.15), gain * k.rng.uniform(.5, 1), .004)
-    k.slide(at, length, 1800, 7000, gain * .08)
-
-
-def reload_sniper(i):
-    """A bolt-action reload: every sound is steel. Nothing thuds, so nothing reads as a footstep."""
-    k = Take("reload_sniper", i, 1.45)
-    # Bolt handle lifted, then drawn back along the receiver.
-    k.metal(.06, 1488, .7, .008)
-    ratchet(k, .10, .13, 2300, 9, .22)
-    k.metal(.24, 1116, .85, .010)
-    # Spent magazine unlatched, fresh one clicked home.
-    k.metal(.48, 1860, .35, .005)
-    k.slide(.52, .09, 1800, 6000, .025)
-    k.metal(.84, 1302, .55, .006)
-    k.metal(.86, 1798, .8, .009)
-    # Bolt run forward stripping a round, then turned down to lock.
-    ratchet(k, 1.00, .11, 2200, 8, .22)
-    k.metal(1.12, 1054, 1.0, .012)
-    k.metal(1.24, 1612, .75, .008)
-    k.metal(1.255, 2232, .3, .004)
-    k.x = high(k.x, 320)
-    k.tail(.010, .06, 3500, at=.004, swirl=4)
-    finish(k, f"reload_sniper_{i + 1}", floor=300, peak=.8)
-
-
 def reload_pistol(i):
     k = Take("reload_pistol", i, 1.45)
     magazine(k, .10, .66, .85, 1750)
@@ -577,7 +549,7 @@ CUES = {br: 4, pistol: 3, smg: 4, shotgun: 3, sniper: 2, rocket: 2,
         repeater: 2, repeater_hum: 1, repeater_off: 1,
         rocket_fly: 1, rocket_blast: 2, blast: 2, lift: 3,
         casing: 2, shell: 2, hit: 2, kill: 1, sword: 2, melee: 2, smack: 3,
-        reload_br: 2, reload_sniper: 2, reload_pistol: 2, reload_smg: 2}
+        reload_br: 2, reload_pistol: 2, reload_smg: 2}
 
 if __name__ == "__main__":
     wanted = set(sys.argv[1:])

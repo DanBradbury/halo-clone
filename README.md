@@ -173,6 +173,8 @@ To test a local connection, run `godot --headless -- --host` in one terminal and
 
 The nine multikill calls come from [Old-school arena FPS announcer voice lines by jkerman](https://freesound.org/people/jkerman/sounds/718360/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The excerpts were trimmed, faded, level-adjusted, sped up 12% and converted to mono.
 
+The sniper reloads layer three [CC0](https://creativecommons.org/publicdomain/zero/1.0/) recordings from Freesound. Both takes use excerpts from [Bolt Action Rifle Reload by AugustSandberg](https://freesound.org/people/AugustSandberg/sounds/508747/), [LoadMagazine.wav by TampaJoey](https://freesound.org/people/TampaJoey/sounds/588734/) and [Assault Rifle Reload by qubodup](https://freesound.org/people/qubodup/sounds/815879/). The clips were trimmed, pitch-shifted, filtered and mixed to fit the 1.45-second animation.
+
 ## Distribution
 
 The native build and SteamPipe workflow, OS-specific launch paths, and Playtest onboarding steps are in [the packaging guide](packaging/README.md). Publishing through Steam requires the publisher's Steamworks application, depot assignments, and Valve review.
