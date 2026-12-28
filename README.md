@@ -156,6 +156,7 @@ godot --headless --fixed-fps 60 --path . --script res://tests/slipstream.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/sword_lunge.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/melee.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/sniper.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/locomotion.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/ragdoll.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/shotgun.gd
 godot --headless --path . --script res://tests/objectives.gd

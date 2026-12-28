@@ -4,11 +4,11 @@ extends Node3D
 const Arena = preload("res://arena.gd")
 const Soldier = preload("res://player/soldier.gd")
 const Models = preload("res://player/models.gd")
-# Colour, feet, heading, weapon, look.
+# Colour, feet, heading, weapon, look, low ready.
 const TEAM := [
-	[Color("#56769a"), Vector3(-9.9, 4.8, 13.5), 1.95, "br", -.04],
-	[Color("#a24a32"), Vector3(-8.6, 4.8, 14.4), 1.45, "sniper", .02],
-	[Color("#56769a"), Vector3(-7.5, 4.8, 12.45), 1.1, "shotgun", 0.0],
+	[Color("#56769a"), Vector3(-9.9, 4.8, 13.5), 1.95, "br", -.115, .89],
+	[Color("#a24a32"), Vector3(-8.6, 4.8, 14.4), 1.45, "sniper", -.045, .25],
+	[Color("#56769a"), Vector3(-7.5, 4.8, 12.45), 1.1, "shotgun", 0.0, 0.0],
 ]
 
 var camera := Camera3D.new()
@@ -25,6 +25,7 @@ func _ready() -> void:
 		add_child(unit)
 		unit.weapon_mount.add_child(Models.gun(member[3], false))
 		unit.breath = squad.size() * 1.9
+		unit.low_ready = member[5]
 		squad.append(unit)
 	camera.fov = 46
 	add_child(camera)
