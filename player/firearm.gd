@@ -541,11 +541,6 @@ func shotgun() -> void:
 	turned(Vector3(0,86,-625),[-13,5,13,5,13,0],LAMP,Vector3.BACK,12)
 	block(Vector3(61,12,-45),Vector3(6,41,117),RECESS,3)
 	block(Vector3(64,12,-48),Vector3(4,33,96),STEEL)
-	block(Vector3(-62,1,-29),Vector3(10,70,222),OXIDE,3)
-	for i in 5:
-		var at := Vector3(-82,1,-113+i*42)
-		shotshell(at,Vector3.UP)
-		turned(at,[-20,16,-19,19,-5,19,-4,16],GRIP,Vector3.UP,16)
 	stamp(Vector3(-61.6,-51,-65),Vector3.BACK*1.7,Vector3.UP*1.4,"08")
 	instrument(SHOTGUN_SCREEN,SLATE)
 
