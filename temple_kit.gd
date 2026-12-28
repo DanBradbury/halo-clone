@@ -288,11 +288,9 @@ func _stock(key: String, kind: String, at: Vector3, floor_y: float, seconds: int
 			Models.part(display,ring,Vector3.ZERO,Look.ENERGY,true).rotation.x = axis*PI/2
 	elif kind == "frags":
 		for s in [-1,1]:
-			var orb := SphereMesh.new()
-			orb.radius = .115
-			orb.height = .23
-			Models.part(display,orb,Vector3(.16*s,0,0),Color("#3c4636"))
-			Models.box(display,Vector3(.16*s,.116,0),Vector3(.12,.048,.06),Color("#5d5b4e"))
+			var shell := Models.frag(display)
+			shell.position.x = .16*s
+			shell.rotation.y = s*.42
 	else:
 		var gun := Models.gun(kind,false)
 		gun.rotation.z = -.14

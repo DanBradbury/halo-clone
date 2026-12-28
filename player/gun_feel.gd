@@ -181,7 +181,12 @@ func _work_parts() -> float:
 	if parts.has("Spikes"):
 		# Crystals are spent from the rear of the rack as the magazine empties.
 		var spikes: Array = parts.Spikes.node.get_children()
-		var left := ceili(float(actor.ammo.get(weapon, 0)) / actor.CAPACITY[weapon] * spikes.size()) if actor.CAPACITY[weapon] > 0 else 0
+		var rounds: int = actor.ammo[weapon]
+		# The replacement tray comes out of the pouch before the server
+		# transfers ammo. A partial reserve only fills the available sockets.
+		if clock_in >= Moves.MAG_SWAP:
+			rounds = mini(actor.CAPACITY[weapon],rounds+actor.reserve[weapon])
+		var left := ceili(float(rounds) / actor.CAPACITY[weapon] * spikes.size())
 		for i in spikes.size():
 			spikes[i].scale = spikes[i].scale.lerp(Vector3.ONE * (1.0 if i < left else .01), .35)
 	if not ejected and since >= {"shotgun": PUMP_BACK.y, "sniper": BOLT_BACK.y}.get(fired, .012):

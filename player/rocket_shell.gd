@@ -1,7 +1,7 @@
 extends Node3D
 ## The visible rocket. The server owns the real one; this follows the same straight line at the same speed.
 
-const Models = preload("res://player/models.gd")
+const Firearm = preload("res://player/firearm.gd")
 const GunFx = preload("res://player/gun_fx.gd")
 const Sound = preload("res://player/sound.gd")
 const MERGE := .22
@@ -23,17 +23,7 @@ func _init(start: Vector3, muzzle: Vector3, speed: Vector3) -> void:
 func _ready() -> void:
 	global_position = line + offset
 	look_at(global_position + velocity, Vector3.UP if absf(velocity.normalized().y) < .98 else Vector3.RIGHT)
-	Models.tube(self, Vector3(0, 0, .02), .050, .34, Color("#59604f"))
-	Models.tube(self, Vector3(0, 0, -.10), .053, .05, Models.ORANGE)
-	var nose := CylinderMesh.new()
-	nose.top_radius = .006
-	nose.bottom_radius = .050
-	nose.height = .16
-	nose.radial_segments = 12
-	Models.part(self, nose, Vector3(0, 0, -.23), Models.SHELL_RED).rotation.x = -PI * .5
-	for i in 4:
-		var fin := Models.box(self, Vector3.ZERO, Vector3(.10, .008, .09), Models.DARK)
-		fin.transform = Transform3D(Basis(Vector3.BACK, PI * .5 * i + PI * .25), Vector3.ZERO) * Transform3D(Basis.IDENTITY, Vector3(.075, 0, .15))
+	Firearm.fit(self,Firearm.Part.MISSILE,false)
 	var lamp := OmniLight3D.new()
 	lamp.light_color = Color("#ff9a48")
 	lamp.light_energy = 3.0

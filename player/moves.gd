@@ -38,6 +38,7 @@ const HOLD := Vector3(-.030,-.050,.055)
 const POUCH := Vector3(-.170,-.400,.160)
 const SHELL_TIME := .45
 const SHOTGUN_LIFT := .20
+const MAG_SWAP := .46
 
 static func duration(id: String) -> float:
 	if id == "shotgun": return SHOTGUN_LIFT+SHELL_TIME
@@ -111,7 +112,7 @@ static func handling(id: String, t: float) -> Dictionary:
 		var around := bump(t,.08,.08,.08)+bump(t,.34,.05,.08)+bump(t,.56,.08,.05)+bump(t,1.34,.08,.08)
 		out.hand.x -= .15*around
 	if t > .21 and t < seated: out.feed = out.hand-hold
-	out.shown = t < .36 or t > .46
+	out.shown = t < .36 or t > MAG_SWAP
 	out.bolt = pull
 	# The gun rolls its feed toward the off hand, jolts as the magazine seats, then rolls back over to be charged.
 	out.turn = track([[0.0,Vector3.ZERO],[.17,Vector3(.24,.12,-.42)],[.45,Vector3(.30,.16,-.50)],[seated,Vector3(.26,.12,-.44)],

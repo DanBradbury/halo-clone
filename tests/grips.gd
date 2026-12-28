@@ -23,7 +23,7 @@ func run() -> void:
 		await process_frame
 		var right := pilot.support_hand.get_parent().get_node("Wrist") as Node3D
 		var left := pilot.support_wrist
-		if gun in ["br","pistol"]: check_parts(pilot,gun)
+		if gun != "sword": check_parts(pilot,gun)
 		for pose in ["idle","aim","crouch","up","down"]:
 			var pitch := 1.2 if pose == "up" else -1.2 if pose == "down" else 0.0
 			for tick in 90:
@@ -66,23 +66,58 @@ func run() -> void:
 
 func check_parts(pilot: Pilot, gun: String) -> void:
 	var view := pilot.support_hand.get_parent()
-	var action := "Slide" if gun == "pistol" else "Bolt"
+	var action: String = {"pistol":"Slide","smg":"Bolt","br":"Bolt","sniper":"Bolt","shotgun":"Pump"}.get(gun,"")
+	var geometry := ["Mag"]
+	if action: geometry.append(action)
 	for model in [view,pilot.world_mount.get_child(-1)]:
-		for id in [action,"Mag","Muzzle","Eject"]:
-			expect(model.has_node(id),gun+" missing "+id)
-		for id in [action,"Mag"]:
+		expect(model.has_node("Muzzle"),gun+" missing muzzle")
+		if action: expect(model.has_node("Eject"),gun+" missing ejection port")
+		if gun == "rocket": expect(model.has_node("Exhaust"),"Missing launcher exhaust")
+		for id in geometry:
 			var part: Node = model.get_node_or_null(id)
 			expect(part != null and part.get_child_count() > 0 and part.get_child(0) is MeshInstance3D,
 				gun+" missing geometry on "+id)
+	var mag := view.get_node_or_null("Mag") as Node3D
+	if not mag: return
+	var seat := mag.position
+	var loose := gun in ["shotgun","rocket"]
+	expect(mag.visible != loose,gun+" incorrect round visibility at rest")
+	pilot.avatar.reload_clock = .4 if loose else .29
+	pilot.feel._work_parts()
+	expect(mag.visible and mag.position.distance_to(seat) > .03,gun+" feed stayed in place")
+	pilot.avatar.reload_clock = 0.0
+	pilot.feel._work_parts()
+	expect(mag.visible != loose and mag.position.is_equal_approx(seat),gun+" failed to reset feed")
+	if gun == "crystal": check_crystals(pilot,mag)
+	if not action: return
 	var display := "Slide/Readout/Rounds" if gun == "pistol" else "Readout/Rounds"
 	expect(pilot.ammo_counter != null and view.get_node_or_null(display) == pilot.ammo_counter,
 		gun+" ammo display is on the wrong part")
 	if not pilot.feel.parts.has(action): return
 	var moving: Node3D = pilot.feel.parts[action].node
 	var rest := moving.position
-	pilot.feel.since = .017
+	pilot.feel.since = .44 if gun == "shotgun" else .56 if gun == "sniper" else .017
 	pilot.feel._work_parts()
 	expect(moving.position.z > rest.z+.05,gun+" failed to cycle")
 	pilot.feel.since = 1.0
 	pilot.feel._work_parts()
 	expect(moving.position.is_equal_approx(rest),gun+" failed to return to battery")
+
+func check_crystals(pilot: Pilot, mag: Node3D) -> void:
+	var rack := mag.get_node_or_null("Spikes")
+	expect(rack != null and rack.get_child_count() == 10,"Missing expendable crystal rack")
+	if not rack or rack.get_child_count() != 10: return
+	var ammo: int = pilot.ammo.crystal
+	var reserve: int = pilot.reserve.crystal
+	pilot.ammo.crystal = 0
+	pilot.reserve.crystal = 9
+	for i in 15: pilot.feel._work_parts()
+	expect(rack.get_child(0).scale.x < .02,"Spent crystals remained visible")
+	pilot.avatar.reload_clock = .61
+	for i in 15: pilot.feel._work_parts()
+	expect(rack.get_child(4).scale.x > .98 and rack.get_child(5).scale.x < .02,
+		"Replacement rack did not reflect the remaining reserve")
+	expect(pilot.ammo.crystal == 0 and pilot.reserve.crystal == 9,"Reload preview changed ammunition")
+	pilot.avatar.reload_clock = 0
+	pilot.ammo.crystal = ammo
+	pilot.reserve.crystal = reserve

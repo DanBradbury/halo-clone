@@ -39,6 +39,17 @@ void fragment() {
 		ROUGHNESS = .11;
 		METALLIC = .64;
 		SPECULAR = .66;
+	} else if (tag < .23) {
+		// Light trapped in each shard brightens its edges and travels toward the tip.
+		float tip = smoothstep(.0,.128,-local_pos.z);
+		float flare = pow(1.0 - clamp(dot(NORMAL, VIEW),0.,1.),2.0);
+		float vein = smoothstep(.57,.79,mottling.r * .6 + grit.r * .4);
+		float pulse = .5 + .5 * sin(39.0 * local_pos.z + TIME * 3.0);
+		vec3 core = mix(vec3(.095,.012,.25),tint,tip*.69 + flare*.31);
+		ALBEDO = core;
+		EMISSION = core * (.34 + .47 * tip + .30 * vein + .13 * pulse) + vec3(.46,.29,.44) * flare;
+		ROUGHNESS = .18;
+		METALLIC = .3;
 	} else if (tag < .35) {
 		ALBEDO = tint;
 		EMISSION = tint * 1.18;
