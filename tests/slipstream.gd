@@ -3,9 +3,17 @@ extends SceneTree
 
 const Matches = preload("res://match_options.gd")
 const STEP := 1.0/60.0
-var arena := preload("res://slipstream.gd").new()
+var arena := TestStation.new()
 var pilot := preload("res://player.gd").new()
 var failures: Array[String] = []
+
+# The headless renderer cannot read back MultiMesh transforms. Keep the source boxes.
+class TestStation extends "res://slipstream.gd":
+	var boxes: Dictionary
+
+	func _flush_geometry() -> void:
+		boxes = _batches.duplicate()
+		super()
 
 func _initialize() -> void:
 	run.call_deferred()
@@ -78,6 +86,29 @@ func traversal() -> void:
 	pilot._physics_process(STEP)
 	expect(not pilot.alive and pilot.death_cause == "fall","Stepping off the bridge did not kill the pilot")
 
+# Check vertical faces of axis-aligned boxes. Only faces looking the same way
+# can fight for pixels. Ignore bevels and narrow joints between adjacent parts.
+func wall_faces() -> void:
+	var planes := {}
+	for batch: String in arena.boxes:
+		var paint := batch.trim_suffix("_detail")
+		for tr: Transform3D in arena.boxes[batch]:
+			var box := tr * AABB(-Vector3.ONE*.5,Vector3.ONE)
+			if not is_equal_approx(box.get_volume(),absf(tr.basis.determinant())): continue
+			for axis: int in [0,2]:
+				var across := 2-axis
+				var face := Rect2(box.position[across],box.position.y,box.size[across],box.size.y)
+				for side: int in [-1,1]:
+					var offset := tr.origin[axis]+side*box.size[axis]*.5
+					var key := Vector3i(axis,side,roundi(offset*1000))
+					var others: Array = planes.get_or_add(key,[])
+					for other in others:
+						if other.paint == paint: continue
+						var overlap := face.intersection(other.face)
+						expect(minf(overlap.size.x,overlap.size.y) < .15,
+							"Coplanar %s and %s walls at %s" % [paint,other.paint,tr.origin])
+					others.append({"paint":paint,"face":face})
+
 func sightlines() -> void:
 	var west := Vector3(-29,13.7,-5.5)
 	var east := Vector3(29,13.7,5.5)
@@ -136,6 +167,7 @@ func run() -> void:
 	root.add_child(pilot)
 	pilot.set_physics_process(false)
 	await physics_frame
+	wall_faces()
 	await traversal()
 	sightlines()
 	await bot_paths()

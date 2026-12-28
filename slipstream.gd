@@ -63,8 +63,8 @@ func _crossing() -> void:
 		_light(Vector3(s*6,3.7,-s*4),Color("#bedfff"),11,2.6)
 		_box(Vector3(s*6,5,-s*4),Vector3(.35,.2,5),"lamp")
 	_cover(-.7,-7,6,Vector3(3.6,2.6,1.1),"monolith")
-	_deck(-10,-3,-15,-10,0,"lamp")
-	_deck(-2,2,10,15,0,"lamp")
+	_deck(-10,-3,-15,-10,0,"lamp",[Vector3.BACK])
+	_deck(-2,2,10,15,0,"lamp",[Vector3.FORWARD])
 	_lift(Vector3(-6.5,0,-11.7),Vector3.BACK,"lamp",WHITE)
 	_lift(Vector3(0,0,11.7),Vector3.FORWARD,"lamp",WHITE)
 	_wall("x",-9.6,-9.2,9.2,0,5.4,"shell",[[-8.5,-4.5,0,4.5,"lamp"]])
@@ -87,7 +87,7 @@ func _approach(paint: String, stripe: String, tint: Color) -> void:
 
 	# The middle route is a lighted gallery. The offset bulkheads stop a
 	# player standing in one doorway from firing straight through the other.
-	_deck(10,28,-10,-2,L1,stripe)
+	_deck(10,28,-10,-2,L1,stripe,[Vector3.LEFT,Vector3.RIGHT])
 	_panel("z",10.4,-9.2,-5.8,6,11.5,paint)
 	_wall("x",-9.6,10,28,6,11.5,"shell",[[13,17,7.3,9.8,stripe],[21,25,7.3,9.8,stripe]])
 	_panel("x",-2.4,10,28,6,11.5,paint)
@@ -109,7 +109,7 @@ func _approach(paint: String, stripe: String, tint: Color) -> void:
 	# the lift courtyard. The upper floor is their ceiling.
 	_deck(28,48,-14,20,L1,stripe)
 	_deck(28,48,-2,20,HIGH,stripe)
-	_deck(20,28,-2,2,HIGH,stripe)
+	_deck(20,28,-2,2,HIGH,stripe,[Vector3.RIGHT])
 	_tower(47,10,paint,stripe,"01" if paint == "west" else "02",-1)
 	_wall("z",28.4,-2,20,6,11.5,paint,[[2.6,8.4,6,10.4,"lamp"]])
 	_wall("x",-1.6,28.8,47.2,6,11.5,"shell",[[31,36,6,10,stripe],[40,44,6,10,stripe]])
@@ -128,7 +128,7 @@ func _approach(paint: String, stripe: String, tint: Color) -> void:
 	_cover(36.5,2.2,12,Vector3(1.5,3.6,5),paint)
 	_cover(30,9.8,12,Vector3(1.5,1.25,4.5),"shell")
 	_panel("z",47.6,-2,20,12,13.2,"shell")
-	_panel("x",19.6,28,48,12,13.2,paint)
+	_panel("x",19.6,28,47.2,12,13.2,paint)
 	_start(Vector3(43,6,16),Vector3(40,6,9))
 	_start(Vector3(31,6,17),Vector3(36,6,16))
 	_start(Vector3(44,6,.6),Vector3(39,6,.6))
@@ -139,15 +139,15 @@ func _west() -> void:
 	_approach("west","amber",AMBER)
 	_quarter = 0
 	# The west wing overlooks the approach to Intake.
-	_deck(-28,-18,-20,-12,HIGH,"amber")
+	_deck(-28,-18,-20,-12,HIGH,"amber",[Vector3.LEFT])
 	_cover(-23,-18.6,12,Vector3(7,1.2,1.4),"west")
 	_panel("x",-12.5,-34,-23,12,15.8,"west")
-	_panel("x",13.6,-48,-38,6,10.8,"shell")
-	_panel("x",13.6,-30,-28,6,9.4,"shell")
+	_panel("x",13.6,-47.2,-38,6,10.8,"shell")
+	_panel("x",13.6,-30,-28.8,6,9.4,"shell")
 
 func _east() -> void:
 	_approach("east","mint",MINT)
-	_deck(28,48,-36,-14,L1,"mint")
+	_deck(28,48,-36,-14,L1,"mint",[Vector3.BACK])
 
 	_incline(Vector3(23,6,-24),Vector3(23,12,-10),4.5,"east",.4)
 	_cover(34,15,12,Vector3(7,3.2,1.5),"east")
@@ -161,7 +161,7 @@ func _east() -> void:
 func _north() -> void:
 	# Intake is a roofed switching hall with an east exit, sniper bridge
 	# and the outside climb to Tower 02.
-	_deck(-8,28,-36,-24,L1,"mint")
+	_deck(-8,28,-36,-24,L1,"mint",[Vector3.RIGHT])
 	_slab(-8,28,-36,-24,11.6,"shell",.6)
 	_panel("x",-35.6,-8,28,6,11,"east")
 	_wall("z",-7.6,-35.2,-24,6,11,"shell",[[-33,-27,7.6,10,"mint"]])
@@ -224,13 +224,15 @@ func _lift(at: Vector3, heading: Vector3, stripe: String, tint: Color) -> void:
 
 # ---- Fabrication -------------------------------------------------------------
 
-func _deck(x0: float, x1: float, z0: float, z1: float, top: float, stripe: String) -> void:
+func _deck(x0: float, x1: float, z0: float, z1: float, top: float, stripe: String, joined := []) -> void:
 	_slab(x0,x1,z0,z1,top,"deck",.6)
 	var center := Vector3((x0+x1)*.5,top,(z0+z1)*.5)
 	var size := Vector3(x1-x0,.38,z1-z0)
 	_box(center-Vector3.UP*.74,size-Vector3(.4,0,.4),"monolith")
 	for s: int in [-1,1]:
 		for axis in [Vector3.RIGHT,Vector3.BACK]:
+			# The neighbouring slab already supplies the trim on a shared edge.
+			if axis*s in joined: continue
 			var along: Vector3 = axis.cross(Vector3.UP).abs()
 			var edge: Vector3 = center+axis*s*size*.5
 			var span: Vector3 = along*size
@@ -245,7 +247,7 @@ func _bridge(a: Vector3, b: Vector3, width: float, stripe: String) -> void:
 	var side := along.cross(Vector3.UP)
 	for s: int in [-1,1]:
 		var edge := (a+b)*.5+side*s*width*.5
-		var span := (b-a).abs()+side.abs()*.14
+		var span := along.abs()*((b-a).length()-.08)+side.abs()*.14
 		_box(edge-Vector3.UP*.32,span+Vector3.UP*.45,"monolith")
 		_box(edge-Vector3.UP*.09,span+Vector3.UP*.085+side.abs()*.03,stripe)
 
@@ -257,11 +259,13 @@ func _pylon(at: Vector3, paint: String) -> void:
 
 func _tower(x: float, z: float, paint: String, stripe: String, number: String, face: int) -> void:
 	_pylon(Vector3(x+face*2,6,z),paint)
-	_box(Vector3(x,13,z),Vector3(2,14,6),paint,true)
+	# Keep the numbered face at x + face. Recess the back from the perimeter
+	# wall and let the end caps wrap past the paint on both sides.
+	_box(Vector3(x+face*.04,13,z),Vector3(1.92,14,6),paint,true)
 	_box(Vector3(x,20.2,z),Vector3(2.25,.45,6.25),"shell")
 	_label(number,Vector3(x+face*1.02,16.9,z),face*PI/2,.075,WHITE)
 	for s: int in [-1,1]:
-		var end := z+s*2.8
+		var end := z+s*2.86
 		_box(Vector3(x,13,end),Vector3(2.3,14,.4),"shell")
 		_box(Vector3(x+face*1.17,13,end),Vector3(.09,13.6,.13),stripe)
 	for i in 5:

@@ -147,7 +147,8 @@ func _frame(axis: String, at: float, hole: Array) -> void:
 	var bulk := clampf((high-low)/4.4,.8,1.25)*.5
 	for s: int in [-1,1]:
 		var edge := a if s < 0 else b
-		_place(axis,at,edge+s*bulk*.5,(low+high)*.5,Vector3(bulk,high-low+.3,T+.30),"monolith")
+		# Set the jamb just inside the wall. The thin lining below covers the reveal.
+		_place(axis,at,edge+s*(bulk*.5+.02),(low+high)*.5,Vector3(bulk,high-low+.3,T+.30),"monolith")
 		_place(axis,at,edge+s*.01,(low+high)*.5,Vector3(.05,high-low,T+.02),"monolith")
 		for f: int in [-1,1]: _place(axis,at+f*(T*.5+.13),edge+s*.07,(low+high)*.5,Vector3(.07,high-low,.07),"bronze")
 		_place(axis,at,edge-s*bulk*.5,high-bulk*.38,Vector3(bulk*1.7,bulk*.44,T+.16),"monolith",false,s*PI/4)
