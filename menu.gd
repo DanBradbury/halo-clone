@@ -16,8 +16,14 @@ signal resume_requested
 const Gamepad = preload("res://player/gamepad.gd")
 const Quality = preload("res://look/quality.gd")
 const VEIL = preload("res://look/veil.gdshader")
-const PREVIEWS := {"The Arena": "res://menu/the_arena.jpg", "Four Shrines": "res://menu/four_shrines.jpg", "Overgrowth": "res://menu/overgrowth.jpg"}
-const BLURB := {"The Arena": "Sunlit coastal platform. Power weapons on three exposed perches.", "Four Shrines": "Storm-lit temple. Four shrines, gates and lifts. 6 to 8 players, up to 16.", "Overgrowth": "Jungle ruin. Four grand districts on three floors. 6 to 8 players, up to 16."}
+const PREVIEWS := {
+	Matches.ORIGINAL: "res://menu/the_arena.jpg", Matches.TEMPLE: "res://menu/four_shrines.jpg",
+	Matches.JUNGLE: "res://menu/overgrowth.jpg", Matches.SLIPSTREAM: "res://menu/slipstream.jpg"}
+const BLURB := {
+	Matches.ORIGINAL: "Coastal platform with three exposed perches. 2 to 10 players.",
+	Matches.TEMPLE: "Storm-lit temple with gates and lifts. Best with 6 to 8 players, up to 16.",
+	Matches.JUNGLE: "Four jungle districts on three floors. Best with 6 to 8 players, up to 16.",
+	Matches.SLIPSTREAM: "Wind station with enclosed halls and exposed sky bridges. 2 to 8 players."}
 const UI = preload("res://look/ui.gd")
 const BASE := Color("#071016")
 const PANEL := Color(.055, .110, .145, .88)
@@ -613,7 +619,8 @@ func create_page() -> void:
 func map_card(parent: Control, map_name: String) -> void:
 	var chosen := host_map == map_name
 	var card := button(parent,"",choose_map.bind(map_name))
-	card.custom_minimum_size = Vector2(330,176)
+	card.custom_minimum_size = Vector2(260,186)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.clip_contents = true
 	card.disabled = host_size == 0 or host_size > Matches.ROOM[map_name]
 	if chosen:
@@ -627,18 +634,18 @@ func map_card(parent: Control, map_name: String) -> void:
 	picture.modulate = Color(1,1,1,.30) if card.disabled else (Color.WHITE if chosen else Color(.78,.82,.85))
 	card.add_child(picture)
 	picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT,Control.PRESET_MODE_MINSIZE,4)
-	picture.offset_bottom = -50
+	picture.offset_bottom = -62
 	var texts := VBoxContainer.new()
 	texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texts.add_theme_constant_override("separation",-3)
 	card.add_child(texts)
 	texts.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	texts.offset_left = 12
-	texts.offset_top = -48
+	texts.offset_top = -60
 	texts.offset_right = -8
 	label(texts,map_name.to_upper(),18,LIME if chosen else TEXT)
 	var blurb := label(texts,BLURB[map_name],11,MUTED)
-	blurb.clip_text = true
+	blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 func difficulty_picker(current: String, chosen: Callable) -> OptionButton:
 	var picker := OptionButton.new()

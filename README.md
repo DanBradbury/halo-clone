@@ -1,6 +1,6 @@
 # Vector Fall
 
-A Godot 4.5 multiplayer arena FPS with three maps. The Arena hosts 2, 4, 6, 8, or 10 players for Death Match (25 kills) or Team Death Match (50 team kills). Four Shrines hosts up to 16 players for Slayer, Oddball, or Capture the Flag. Overgrowth hosts up to 16 players for Death Match, Team Death Match, Oddball, or Capture the Flag. Both are built for 6 to 8. Every map also has Shotty/Sniper and Shotties & Swords. After six seconds the next round starts in the same lobby.
+A Godot 4.5 multiplayer arena FPS with four maps. The Arena hosts 2, 4, 6, 8, or 10 players for Death Match (25 kills) or Team Death Match (50 team kills). Four Shrines hosts up to 16 players for Slayer, Oddball, or Capture the Flag. Overgrowth hosts up to 16 players for Death Match, Team Death Match, Oddball, or Capture the Flag. Both are built for 6 to 8. Slipstream hosts 2 to 8 players for Death Match, Team Death Match, or Oddball. Every map also has Shotty/Sniper and Shotties & Swords. After six seconds the next round starts in the same lobby.
 
 ## Run from source
 
@@ -94,6 +94,19 @@ Custom modes are defined in `LOADOUTS` in `match_options.gd`.
 
 Press melee (default **F**) within about four meters of an enemy in your sights to lunge at them. Two blows kill, one finishes anyone whose shield is down, and a blow from behind always kills. A blow can follow a shot immediately, so a rifle burst and then a melee is the quickest finish up close.
 
+## Slipstream
+
+![Slipstream’s orange and teal towers above the clouds](menu/slipstream.jpg)
+
+The station spans 96 by 80 meters across three levels. Choose 2, 4, 6, or 8 slots in **Create match**. To start a four-player match with three bots, run `godot --path . -- --host --map=Slipstream --bots`.
+
+- **Switchyard** is the open middle deck. Follow the YARD signs through either covered gallery. Tall walls shield the rocket launcher from both towers. The Oddball starts on the central ring.
+- **Machinery bay** sits below the Switchyard. Take the descending ramp from either spawn hall and ride one of the two white lifts into the yard. They land at opposite ends of the central walls.
+- **Tower 01** overlooks the west side from its orange wing. **Tower 02** has a teal roof with an extra ramp from Intake. Both towers have a lift and a narrow ramp straight to the Switchyard.
+- **Intake** holds the north end of the sniper bridge. **Service** opens onto the lower shotgun crossing in the south. Side walls protect both pickups from distant fire. Check both ends of the crossing before stopping for a weapon.
+
+The exposed ramps and bridge ends have lethal drops.
+
 ## Overgrowth
 
 An ancient complex deep in the rainforest, 84 by 74 meters inside its walls, on three levels six meters apart. Four districts stand at the corners:
@@ -135,6 +148,7 @@ godot --headless --fixed-fps 60 --path . --script res://tests/weapon_switch.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/gamepad.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/four_shrines.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/overgrowth.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/slipstream.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/sword_lunge.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/melee.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/sniper.gd

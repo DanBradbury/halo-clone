@@ -73,7 +73,9 @@ func run() -> void:
 		expect(Matches.SHOTTY_SNIPER in Matches.modes(map),map+": mode missing")
 		await check(game,map)
 	game.queue_free()
-	await process_frame
+	# Give the audio thread time to release the last round's announcement.
+	var mix_until := Time.get_ticks_msec()+200
+	while Time.get_ticks_msec() < mix_until: await process_frame
 	for failure in failures: printerr(failure)
 	print("Shotty/Sniper: ",failures.size()," failures")
 	quit(int(not failures.is_empty()))

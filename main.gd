@@ -9,6 +9,7 @@ const Shrines = preload("res://four_shrines.gd")
 const Kit = preload("res://temple_kit.gd")
 const Arena = preload("res://arena.gd")
 const Jungle = preload("res://overgrowth/overgrowth.gd")
+const Slipstream = preload("res://slipstream.gd")
 const Menu = preload("res://menu.gd")
 const Gamepad = preload("res://player/gamepad.gd")
 const Discovery = preload("res://discovery.gd")
@@ -126,7 +127,8 @@ func _ready() -> void:
 			if argument.begins_with("--map="): level = argument.trim_prefix("--map=")
 			if argument.begins_with("--mode="): rules = argument.trim_prefix("--mode=")
 		if rules.is_empty():
-			rules = "Team Death Match" if level == Matches.ORIGINAL and "--teams" in args else Matches.modes(level)[0]
+			var modes := Matches.modes(level)
+			rules = "Team Death Match" if "--teams" in args and "Team Death Match" in modes else modes[0]
 		_host("Test lobby",4,level,rules,3 if "--bots" in args else 0,skill)
 	elif "--loopback" in args:
 		_join("127.0.0.1", PORT)
@@ -149,7 +151,7 @@ func _hide_backdrop() -> void:
 
 func _world() -> void:
 	_hide_backdrop()
-	arena = {Matches.TEMPLE: Shrines, Matches.JUNGLE: Jungle}.get(map_name,Arena).new()
+	arena = {Matches.TEMPLE: Shrines, Matches.JUNGLE: Jungle, Matches.SLIPSTREAM: Slipstream}.get(map_name,Arena).new()
 	arena.name = "Arena"
 	arena.bare = Matches.LOADOUTS.has(mode)
 	add_child(arena)
