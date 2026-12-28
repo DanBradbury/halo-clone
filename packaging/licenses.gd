@@ -5,6 +5,12 @@ func _initialize() -> void:
 	var text := "Vector Fall is built with Godot Engine and GodotSteam.\n\nGODOT ENGINE\n\n%s\n\nGODOTSTEAM\n\n%s\n" % [
 		Engine.get_license_text(), FileAccess.get_file_as_string("res://addons/godotsteam/license.md")]
 	text += "\nSteamworks SDK libraries are copyright Valve Corporation and distributed under the Steamworks SDK Access Agreement.\n"
+	text += "\nMULTIKILL ANNOUNCER\n\n"
+	text += "Old-school arena FPS announcer voice lines by jkerman\n"
+	text += "https://freesound.org/people/jkerman/sounds/718360/\n"
+	text += "Creative Commons Attribution 4.0 International (CC BY 4.0)\n"
+	text += "https://creativecommons.org/licenses/by/4.0/\n"
+	text += "Nine excerpts trimmed, faded, level-adjusted, sped up 12% and converted to mono.\n"
 	text += "\nCOMPONENTS INCLUDED IN GODOT ENGINE\n"
 	for component in Engine.get_copyright_info():
 		text += "\n%s\n" % component.name

@@ -3,6 +3,7 @@ extends SceneTree
 
 const Game = preload("res://main.gd")
 const Matches = preload("res://match_options.gd")
+const Medals = preload("res://player/medals.gd")
 var failures: Array[String] = []
 
 func _initialize() -> void:
@@ -11,9 +12,55 @@ func _initialize() -> void:
 func expect(ok: bool, message: String) -> void:
 	if not ok: failures.append(message)
 
+func check_medals() -> void:
+	var medals := Medals.new()
+	var clips := {}
+	for tier in range(1,12):
+		var won := medals.record(1,1,tier+1,"sniper",tier*Medals.MULTI_WINDOW_MS)
+		var best: Dictionary = won.back()
+		if tier == 1:
+			expect(best.title == "FIRST STRIKE" and not best.has("voice"),"Single kill triggered a call")
+		elif tier <= 10:
+			expect(best.cell == tier-2,"Wrong star count at %d" % tier)
+			var voice: AudioStream = best.voice
+			expect(voice != null and voice.get_length() > 1 and not clips.has(voice),"Missing or duplicate voice at %d" % tier)
+			clips[voice] = true
+		else:
+			expect(best.cell == 8 and best.voice == null and best.title.ends_with("×11"),"Overflow repeated the final call")
+	medals.record(1,1,2,"br",12*Medals.MULTI_WINDOW_MS+1)
+	expect(medals.chain == 1,"Expired multikill continued")
+	medals.record(1,2,1,"br",12*Medals.MULTI_WINDOW_MS+2)
+	expect(medals.chain == 0 and medals.spree == 0,"Death preserved a chain")
+
+func check_announcer(game: Game) -> void:
+	game._host("Callout test",2,Matches.ORIGINAL,"Death Match")
+	var hud = game.actors.get_node("1").hud
+	game.announcer.stop()
+	game._show_kill(2,3,"br")
+	game._show_kill(2,4,"br")
+	game._show_kill(1,2,"br")
+	expect(not game.announcer.playing,"Called another player's chain or a single kill")
+	game._show_kill(1,3,"sniper")
+	var double := load("res://player/audio/announcer/double_kill.wav")
+	expect(game.announcer.playing and game.announcer.stream == double,"Missing Double Kill")
+	expect(hud.medal_queue.back().title == "DOUBLE KILL","Weapon award obscured multikill")
+	game._show_kill(1,4,"br")
+	expect(game.pending_call == load("res://player/audio/announcer/triple_kill.wav"),"Missing Triple Kill")
+	game._show_kill(1,5,"br")
+	expect(game.announcer.stream == double,"Rapid kill interrupted the playing call")
+	game.announcer.stop()
+	game.announcer.finished.emit()
+	expect(game.announcer.playing and game.announcer.stream == load("res://player/audio/announcer/quad_kill.wav"),"Queued calls piled up")
+	game._show_kill(1,6,"br")
+	game._leave()
+	expect(not game.announcer.playing and not game.pending_call,"Call survived exit")
+
 func run() -> void:
 	var game := Game.new()
 	root.add_child(game)
+	check_medals()
+	check_announcer(game)
+	await process_frame
 	for map_name in Matches.MAPS:
 		for mode in Matches.modes(map_name):
 			game._host("Presentation test",2,map_name,mode)

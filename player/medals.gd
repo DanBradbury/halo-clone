@@ -3,12 +3,25 @@ extends RefCounted
 ## has already announced, and awards no score.
 
 const MULTI_WINDOW_MS := 4500
-const MULTI := {2: "DOUBLE KILL", 3: "TRIPLE KILL", 4: "OVERDRIVE", 5: "UNSTOPPABLE", 6: "ANNIHILATION"}
+# The first row of medals.svg runs from two to ten stars.
+const MULTI := {
+	2: ["DOUBLE KILL", preload("res://player/audio/announcer/double_kill.wav")],
+	3: ["TRIPLE KILL", preload("res://player/audio/announcer/triple_kill.wav")],
+	4: ["QUAD KILL", preload("res://player/audio/announcer/quad_kill.wav")],
+	5: ["PENTA-CRUSH", preload("res://player/audio/announcer/penta_crush.wav")],
+	6: ["OBLITERATED", preload("res://player/audio/announcer/obliterated.wav")],
+	7: ["UNSTOPPABLE", preload("res://player/audio/announcer/unstoppable.wav")],
+	8: ["DOMINATION", preload("res://player/audio/announcer/domination.wav")],
+	9: ["LUDICROUS GIBS", preload("res://player/audio/announcer/ludicrous_gibs.wav")],
+	10: ["GODLIKE", preload("res://player/audio/announcer/godlike.wav")]
+}
 const SPREE := {5: "ON A TEAR", 10: "RAMPAGE", 15: "UNTOUCHABLE", 20: "VECTOR ASCENDANT"}
-const CAUSE := {"melee": "BEATDOWN", "sword": "BLADEWORK", "frag_grenade": "FRAG OUT", "gate": "TELEFRAG", "rocket": "DEMOLITION", "sniper": "LONGSHOT"}
-const GOLD := Color("#ffd27a")
-const SILVER := Color("#d8f8ff")
-const CRIMSON := Color("#ff8a6a")
+enum Badge { FIRST = 9, PAYBACK, MELEE, SWORD, FRAG, GATE, ROCKET, SNIPER, SPREE }
+const CAUSE := {
+	"melee": ["BEATDOWN", Badge.MELEE], "sword": ["BLADEWORK", Badge.SWORD],
+	"frag_grenade": ["FRAG OUT", Badge.FRAG], "gate": ["TELEFRAG", Badge.GATE],
+	"rocket": ["DEMOLITION", Badge.ROCKET], "sniper": ["LONGSHOT", Badge.SNIPER]
+}
 
 var chain := 0
 var chain_until := 0
@@ -26,9 +39,9 @@ func reset_life() -> void:
 	chain_until = 0
 	spree = 0
 
-## Returns the medals this kill earned as [title, icon cause, badge text, colour].
-func record(me: int, killer: int, victim: int, cause: String, now: int) -> Array[Array]:
-	var won: Array[Array] = []
+## The last medal takes the most prominent spot in the HUD.
+func record(me: int, killer: int, victim: int, cause: String, now: int) -> Array[Dictionary]:
+	var won: Array[Dictionary] = []
 	if victim == me:
 		nemesis = killer if killer != me else 0
 		reset_life()
@@ -41,11 +54,15 @@ func record(me: int, killer: int, victim: int, cause: String, now: int) -> Array
 	chain = chain + 1 if now <= chain_until else 1
 	chain_until = now + MULTI_WINDOW_MS
 	spree += 1
-	if chain > 1: won.append([MULTI[mini(chain, 6)], "", "×%d" % chain, GOLD])
-	if SPREE.has(spree): won.append([SPREE[spree], "", str(spree), CRIMSON])
-	if first: won.append(["FIRST STRIKE", "", "1", GOLD])
+	if CAUSE.has(cause): won.append({"title": CAUSE[cause][0], "cell": CAUSE[cause][1]})
 	if victim == nemesis:
-		won.append(["PAYBACK", cause, "", CRIMSON])
+		won.append({"title": "PAYBACK", "cell": Badge.PAYBACK})
 		nemesis = 0
-	if CAUSE.has(cause): won.append([CAUSE[cause], cause, "", SILVER])
+	if first: won.append({"title": "FIRST STRIKE", "cell": Badge.FIRST})
+	if SPREE.has(spree): won.append({"title": SPREE[spree], "cell": Badge.SPREE, "count": spree})
+	if chain > 1:
+		var tier := mini(chain,10)
+		var title: String = MULTI[tier][0]
+		if chain > tier: title += " ×%d" % chain
+		won.append({"title": title, "cell": tier-2, "voice": MULTI[tier][1] if chain == tier else null})
 	return won

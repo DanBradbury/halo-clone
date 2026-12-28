@@ -35,6 +35,7 @@ var objective_label := Label.new()
 var oddball_hud := OddballHUD.new()
 var markers := Markers.new()
 var announcer := AudioStreamPlayer.new()
+var pending_call: AudioStream
 var round_announced := false
 var actors := Node3D.new()
 var teams := {}
@@ -95,6 +96,7 @@ func _ready() -> void:
 	overlay.add_child(markers)
 	overlay.add_child(oddball_hud)
 	announcer.volume_db = -3.0
+	announcer.finished.connect(_play_pending_call)
 	add_child(announcer)
 	overlay.add_child(board)
 	board.game = self
@@ -431,7 +433,11 @@ func _show_kill(killer: int, victim: int, cause: String) -> void:
 	var local = actors.get_node_or_null(str(multiplayer.get_unique_id()))
 	if not local or not local.hud:
 		return
-	local.hud.note_kill(multiplayer.get_unique_id(), killer, victim, _player_name(killer), _player_name(victim), cause)
+	var voice: AudioStream = local.hud.note_kill(multiplayer.get_unique_id(), killer, victim, _player_name(killer), _player_name(victim), cause)
+	if voice:
+		# A rapid chain can advance several tiers while a call is playing. Keep only the latest.
+		pending_call = voice
+		if not announcer.playing: _play_pending_call()
 	local.hud.add_kill(_player_name(killer), _player_name(victim), cause,
 			teams.get(killer,-1), teams.get(victim,-1))
 
@@ -463,7 +469,14 @@ func _oddball_final_ten(id: int) -> void:
 	var message := "You have 50 seconds" if local else "%s has 50 seconds" % _player_name(id)
 	oddball_hud.show_event("10 SECONDS TO WIN",message,OddballHUD.HUD.MINT if local else OddballHUD.OPPONENT)
 
+func _play_pending_call() -> void:
+	if not pending_call: return
+	announcer.stream = pending_call
+	pending_call = null
+	announcer.play()
+
 func _announce_round() -> void:
+	pending_call = null
 	round_announced = true
 	announcer.stream = load(Matches.announcement(mode))
 	announcer.play()
@@ -741,6 +754,7 @@ func _leave() -> void:
 	oddball_hud.clear_events()
 	oddball_hud.hide()
 	markers.hide()
+	pending_call = null
 	announcer.stop()
 	round_announced = false
 	objective_label.hide()

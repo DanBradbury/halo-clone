@@ -72,6 +72,10 @@ The 36-round battle rifle fires three-round bursts at 15 rounds per second withi
 
 Press Q once to switch, even in the middle of a burst or a melee swing: the switch happens as soon as that is over, without waiting for the gun to recover. The new gun is ready a quarter of a second later. A gun keeps recovering while it is away, so switching back and forth does not make it fire faster.
 
+## Medals
+
+Earn a Double Kill by getting two kills within 4.5 seconds. Each new kill resets that timer. The stars on the medal count your chain up to ten, from Double Kill through Godlike. Only you hear your multikill calls. If several kills land while the announcer is speaking, the highest new tier plays next. Death ends the chain.
+
 ## Weapons and grenades on the ground
 
 Press E to pick up a gun. It replaces the one in your hands, which is left on the ground with the rounds it had, so you can swap back. To keep your rifle, hold the sidearm first. If you already carry a power weapon in either slot, walk over a matching gun or pad to refill its reserve automatically. Any rounds from a dropped gun that won’t fit stay on the ground. You can also press E to collect ammo from a little farther away.
@@ -163,6 +167,10 @@ godot --headless --path . --script res://tests/steam_lobby.gd
 ```
 
 To test a local connection, run `godot --headless -- --host` in one terminal and `godot --headless -- --loopback` in another. Add `--bots` to the host command for three bots and `--bot-difficulty=Heroic` to pick their level. The default is Normal. To host Four Shrines headlessly, run `godot --headless -- --host "--map=Four Shrines" "--mode=Oddball"`.
+
+## Audio credits
+
+The nine multikill calls come from [Old-school arena FPS announcer voice lines by jkerman](https://freesound.org/people/jkerman/sounds/718360/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The excerpts were trimmed, faded, level-adjusted, sped up 12% and converted to mono.
 
 ## Distribution
 
