@@ -219,6 +219,8 @@ Custom weapons carry over when you switch to another mode, except to the three l
 
 Earn a Double Kill by getting two kills within 4.5 seconds. Each new kill resets that timer. The stars on the medal count your chain up to ten, from Double Kill through Godlike. Only you hear your multikill calls. If several kills land while the announcer is speaking, the highest new tier plays next. Death ends the chain.
 
+Earn a **Perfect** by killing an enemy who had full shield and health in the fewest shots possible, every one of them to the head: 10 rounds in a row with the battle rifle, which is the first round of the fourth burst, or 7 with the pistol. A miss, a body shot, a change of gun or help from anyone else costs you the medal.
+
 ## Movement and health
 
 | | |
@@ -315,6 +317,7 @@ After importing the project, run these checks from the repository root. Close an
 ```sh
 godot --headless --fixed-fps 60 --path . --script res://tests/battle_rifle.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/pistol.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/perfect_kill.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/reloads.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/kill_times.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/weapon_switch.gd

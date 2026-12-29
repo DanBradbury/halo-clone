@@ -16,7 +16,7 @@ const MULTI := {
 	10: ["GODLIKE", preload("res://player/audio/announcer/godlike.wav")]
 }
 const SPREE := {5: "ON A TEAR", 10: "RAMPAGE", 15: "UNTOUCHABLE", 20: "VECTOR ASCENDANT"}
-enum Badge { FIRST = 9, PAYBACK, MELEE, SWORD, FRAG, GATE, ROCKET, SNIPER, SPREE }
+enum Badge { FIRST = 9, PAYBACK, MELEE, SWORD, FRAG, GATE, ROCKET, SNIPER, SPREE, PERFECT }
 const CAUSE := {
 	"melee": ["BEATDOWN", Badge.MELEE], "sword": ["BLADEWORK", Badge.SWORD],
 	"frag_grenade": ["FRAG OUT", Badge.FRAG], "sticky_grenade": ["STICKY KILL", Badge.FRAG], "gate": ["TELEFRAG", Badge.GATE],
@@ -40,7 +40,7 @@ func reset_life() -> void:
 	spree = 0
 
 ## The last medal takes the most prominent spot in the HUD.
-func record(me: int, killer: int, victim: int, cause: String, now: int) -> Array[Dictionary]:
+func record(me: int, killer: int, victim: int, cause: String, now: int, perfect := false) -> Array[Dictionary]:
 	var won: Array[Dictionary] = []
 	if victim == me:
 		nemesis = killer if killer != me else 0
@@ -59,6 +59,7 @@ func record(me: int, killer: int, victim: int, cause: String, now: int) -> Array
 		won.append({"title": "PAYBACK", "cell": Badge.PAYBACK})
 		nemesis = 0
 	if first: won.append({"title": "FIRST STRIKE", "cell": Badge.FIRST})
+	if perfect: won.append({"title": "PERFECT", "cell": Badge.PERFECT})
 	if SPREE.has(spree): won.append({"title": SPREE[spree], "cell": Badge.SPREE, "count": spree})
 	if chain > 1:
 		var tier := mini(chain,10)

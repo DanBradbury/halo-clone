@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1152" height="256" viewBox="0 0 1152 256">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1152" height="384" viewBox="0 0 1152 384">
   <defs>
     <linearGradient id="gold" x1="0" y1="0" x2=".16" y2="1">
       <stop stop-color="#fffbd0"/><stop offset=".21" stop-color="#ffe086"/>
@@ -80,6 +80,9 @@
     </radialGradient>
     <radialGradient id="face17" cx=".45" cy=".35" r=".7">
       <stop stop-color="#ff7665"/><stop offset=".6" stop-color="#cf103c"/><stop offset="1" stop-color="#560123"/>
+    </radialGradient>
+    <radialGradient id="face18" cx=".45" cy=".35" r=".7">
+      <stop stop-color="#ffffff"/><stop offset=".55" stop-color="#ff5b6e"/><stop offset="1" stop-color="#8f0a2c"/>
     </radialGradient>
   </defs>
   <!-- Double Kill -->
@@ -253,5 +256,12 @@
     <circle r="48" fill="url(#face17)"/>
     <use xlink:href="#bevel"/>
     <g fill="white" stroke="#100c1a" stroke-width="5" stroke-linejoin="round"><path d="M-25 17L0 25L25 17L22 27L0 36L-22 27Z" fill="#ffdf75" stroke-width="3"/></g>
+  </g>
+  <!-- Perfect: a helmet in the crosshairs -->
+  <g transform="translate(64 320)">
+    <circle r="60" fill="url(#gold)" stroke="#100c1a" stroke-width="4"/>
+    <circle r="48" fill="url(#face18)"/>
+    <use xlink:href="#bevel"/>
+    <g fill="white" stroke="#100c1a" stroke-width="5" stroke-linejoin="round"><path d="M-5 -40H5V-26H-5Z M-5 40H5V30H-5Z M-40 -5V5H-27V-5Z M40 -5V5H27V-5Z"/><path d="M-22 4Q-23 -23 0 -24Q23 -23 22 4L19 17L9 26H-9L-19 17Z"/><path d="M-16 -5H16L13 8L4 11H-4L-13 8Z" fill="#ffc93c" stroke-width="4"/></g>
   </g>
 </svg>

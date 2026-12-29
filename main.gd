@@ -415,12 +415,15 @@ func _died(id: int,killer: int) -> void:
 	stats[id] = stats.get(id,Vector2i.ZERO) + Vector2i(0,1)
 	if killer != id and stats.has(killer):
 		stats[killer] += Vector2i(1,0)
+	var cause: String = actors.get_node(str(id)).death_cause
+	var shooter = actors.get_node_or_null(str(killer))
+	var perfect: bool = shooter != null and shooter.perfect_kill(id,cause)
 	if not scores.has(killer) or objectives:
 		if scores.has(killer):
-			_show_kill.rpc(killer,id,actors.get_node(str(id)).death_cause)
+			_show_kill.rpc(killer,id,cause,perfect)
 		_score_update.rpc(scores,team_scores,false,stats)
 		return
-	_show_kill.rpc(killer,id,actors.get_node(str(id)).death_cause)
+	_show_kill.rpc(killer,id,cause,perfect)
 	var point := -1 if id == killer else 1
 	scores[killer] += point
 	if teams[killer] >= 0:
@@ -448,11 +451,11 @@ func _player_name(id: int) -> String:
 	return names.get(id,"Pilot %d" % id)
 
 @rpc("authority","call_local","reliable")
-func _show_kill(killer: int, victim: int, cause: String) -> void:
+func _show_kill(killer: int, victim: int, cause: String, perfect := false) -> void:
 	var local = actors.get_node_or_null(str(multiplayer.get_unique_id()))
 	if not local or not local.hud:
 		return
-	var voice: AudioStream = local.hud.note_kill(multiplayer.get_unique_id(), killer, victim, _player_name(killer), _player_name(victim), cause)
+	var voice: AudioStream = local.hud.note_kill(multiplayer.get_unique_id(), killer, victim, _player_name(killer), _player_name(victim), cause, perfect)
 	if voice:
 		# A rapid chain can advance several tiers while a call is playing. Keep only the latest.
 		pending_call = voice
