@@ -90,6 +90,12 @@ You can carry two frags and two stickies. Press C to choose which G throws; the 
 
 A sticky glows blue and holds on to the first thing it touches, whether a wall, the floor or a player. It goes off 1.6 seconds later. Whoever is wearing it dies, full shield or not, and anyone close by is hurt as they would be by a frag. If its victim dies first it drops to the ground and still goes off.
 
+## Grenade jumping
+
+Your own grenade lifts you if it goes off beneath you, like a smaller rocket jump. Look straight down, throw, and jump about a third of a second before it blows. A good one reaches 5 to 6 metres, against 2.3 for a normal jump. The push is straight up, so steer in the air. Stickies stay where they land, so they are easier to line up than frags, which roll.
+
+It costs 20 to 35 points of shield, and more the closer you are to the blast. Your own grenades do half damage to you, and no longer strip your whole shield. Other players' grenades hurt as much as ever and never lift you. The numbers are the `BLAST_` constants and `FRAG_SELF` in `player.gd`.
+
 ## Shotty/Sniper
 
 A free-for-all to 25 kills, on every map. Everyone spawns with a sniper rifle and a shotgun, and no grenades. The map holds no weapons or grenades. The only guns on the ground are those of the fallen, which refill your ammunition. Camouflage stays where a map has it.
@@ -176,6 +182,7 @@ godot --headless --path . --script res://tests/pickups.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/shotty_sniper.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/shotties_swords.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/sticky_grenades.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/grenade_jump.gd
 godot --headless --path . --script res://tests/match_presentation.gd
 godot --headless --path . --script res://tests/steam_lobby.gd
 godot --headless --path . --script res://tests/menu_scroll.gd

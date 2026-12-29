@@ -19,6 +19,13 @@ const Moves = preload("res://player/moves.gd")
 const Gamepad = preload("res://player/gamepad.gd")
 const Matches = preload("res://match_options.gd")
 const FRAG_RADIUS := 6.0
+const FRAG_DAMAGE := 75.0
+# Grenade jumping: your own grenade going off beneath you throws you upward, like a smaller rocket jump. A blast adds
+# up to BLAST_LIFT to your climb but never takes it past BLAST_CLIMB, so the timing can be a little off.
+const BLAST_LIFT := 10.0
+const BLAST_CLIMB := 8.5
+## Your own grenade does this share of its damage to you. Your shield soaks it up first, and is not stripped outright.
+const FRAG_SELF := .5
 ## The most of each grenade type anyone can carry.
 const GRENADE_LIMIT := 2
 ## Metres per second along the line of sight, plus a little upward so a level throw carries.
@@ -537,7 +544,9 @@ func simulate(delta: float) -> void:
 	velocity.x = planar.x+motion_push.x
 	velocity.z = planar.y+motion_push.z
 	if jump_queued and is_on_floor():
-		velocity.y = JUMP_SPEED
+		# Jumping in the same instant as a blast must not lose what it gave, nor climb any faster than jumping just before.
+		var rising := maxf(velocity.y,0)
+		velocity.y = maxf(rising,minf(rising+JUMP_SPEED,BLAST_CLIMB))
 	elif not is_on_floor():
 		velocity.y -= GRAVITY*delta
 	jump_queued = false
@@ -1090,7 +1099,11 @@ func detonate_frag(point: Vector3, cause := "frag_grenade", wearer: Node3D = nul
 			continue
 		var damage: float = actor.shield
 		if damage <= 0.0:
-			damage = 75.0*(1.0-distance/FRAG_RADIUS)
+			damage = FRAG_DAMAGE*(1.0-distance/FRAG_RADIUS)
+		if actor == self:
+			damage = FRAG_DAMAGE*FRAG_SELF*(1.0-distance/FRAG_RADIUS)
+			var lift := _blast_jump(point)
+			if lift > 0: apply_impulse(Vector3.UP*lift)
 		if actor == wearer: damage = actor.shield+actor.health
 		actor.hurt(damage,peer_id,cause,point)
 		if actor != self:
@@ -1098,6 +1111,16 @@ func detonate_frag(point: Vector3, cause := "frag_grenade", wearer: Node3D = nul
 			if not actor.alive: killed = true
 	if hit_any:
 		feedback(killed)
+
+## The upward push from your own grenade going off at `point`. One that is beside you or overhead gives none.
+func _blast_jump(point: Vector3) -> float:
+	# Judged from the head, so that a frag still bouncing at your waist counts as beneath you.
+	var away := global_position+Vector3.UP*capsule.height*.85-point
+	var force := smoothstep(.35,.8,away.normalized().y)*maxf(0,1.0-away.length()/FRAG_RADIUS)
+	if force <= 0: return 0.0
+	# A fall is broken first, so a late blast still lifts. Someone already climbing faster keeps their speed.
+	var rising := maxf(velocity.y,0)
+	return maxf(rising,minf(rising+BLAST_LIFT*force,BLAST_CLIMB))-velocity.y
 
 func rockets_tick(delta: float) -> void:
 	for i in range(rocket_list.size()-1,-1,-1):
