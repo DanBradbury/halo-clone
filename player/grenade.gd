@@ -81,7 +81,7 @@ func advance(delta: float) -> void:
 	var normal_speed := -velocity.dot(normal)
 	if normal_speed > 0:
 		# Reduce tangential speed and reflect part of the normal speed.
-		velocity = velocity.slide(normal)*.52 + normal*normal_speed*.49
+		velocity = velocity.slide(normal)*.60 + normal*normal_speed*.49
 	if normal_speed > 1.7:
 		bounces += 1
 		Sound.play(self,global_position,"frag_bounce")

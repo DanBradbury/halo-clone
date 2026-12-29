@@ -309,7 +309,7 @@ func _pick_gun(distance: float) -> void:
 ## Where everyone spawns with stickies, bots throw their grenades too. At these distances a throw straight
 ## at someone lands on or near them.
 func _lob(distance: float) -> void:
-	if actor.loadout.stickies == 0 or grenade_in > 0 or distance < 6.0 or distance > 20.0: return
+	if actor.loadout.stickies == 0 or grenade_in > 0 or distance < 6.0 or distance > 17.0: return
 	grenade_in = rng.randf_range(2.5, 6.0)
 	if rng.randf() < 0.5: actor.perform_action("switch_grenade")
 	actor.perform_action("grenade")

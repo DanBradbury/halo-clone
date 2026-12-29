@@ -22,8 +22,8 @@ const FRAG_RADIUS := 6.0
 ## The most of each grenade type anyone can carry.
 const GRENADE_LIMIT := 2
 ## Metres per second along the line of sight, plus a little upward so a level throw carries.
-const THROW_SPEED := 30.0
-const THROW_LIFT := 3.4
+const THROW_SPEED := 24.0
+const THROW_LIFT := 3.7
 # The helmet, measured from the neck joint. A sniper round through it always kills.
 const HEAD_CENTER := Vector3(0,.17,0)
 const HEAD_RADIUS := .18
