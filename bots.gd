@@ -331,4 +331,8 @@ func _attack() -> void:
 		if other == "sword" or actor.rounds_left(other) > 0:
 			actor.perform_action("swap_weapon")
 	elif hold_fire <= 0.0:
-		actor.flags |= actor.S_SHOOT
+		if actor.weapon in Player.SEMI_AUTO:
+			# Pressed again for every shot, once the gun is ready. It goes off this tick, after the view has turned.
+			if actor.cooldown <= 0.000001 and actor.reload_left <= 0: actor.fire_queued = true
+		else:
+			actor.flags |= actor.S_SHOOT
