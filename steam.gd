@@ -149,6 +149,19 @@ func name_of(peer: MultiplayerPeer, id: int) -> String:
 	var account := int(peer.call("get_steam_id_for_peer_id",id))
 	return clean(str(api.getFriendPersonaName(account)),24) if account else ""
 
+## Ping and packet loss to the host, for the performance bar. Steam reports -1 until it has measured them.
+func connection_to_host(peer: MultiplayerPeer) -> Dictionary:
+	if not peer.has_method("get_peer"): return {}
+	var host: Object = peer.call("get_peer",1)
+	if host == null: return {}
+	var report: Dictionary = api.getConnectionRealTimeStatus(int(host.call("get_connection_handle")),0,true)
+	var status: Dictionary = report.get("connection_status",{})
+	var found := {}
+	if int(status.get("ping",-1)) >= 0: found.ping = int(status.ping)
+	var quality := float(status.get("local_quality",-1.0))
+	if quality >= 0.0: found.loss = (1.0-quality)*100.0
+	return found
+
 func leave() -> void:
 	creating = false
 	entering = 0

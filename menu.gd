@@ -46,6 +46,9 @@ var screen := ""
 var in_match := false
 var frame: ColorRect
 var body: VBoxContainer
+## The list on the current page, if it has one, and which page and tab it belongs to.
+var scroll: ScrollContainer
+var scroll_key := ""
 var notice: Label
 var server_table: Tree
 var server_empty: Label
@@ -170,6 +173,10 @@ func _pad_changed(device: int, connected: bool) -> void:
 
 func _input(event: InputEvent) -> void:
 	Gamepad.note(event)
+	# A click lands on something already in view, so only keys and controllers pull the list to the focus.
+	if is_instance_valid(scroll):
+		if event is InputEventMouseButton: scroll.follow_focus = false
+		elif event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion: scroll.follow_focus = true
 	if awaiting != "" and pad_slot >= 0:
 		_hear_pad(event)
 		return
@@ -301,6 +308,30 @@ func _page(id: String, section: String) -> void:
 	column.add_child(body)
 	notice = label(column,"",14,LIME)
 	notice.visible = false
+
+## A scrolling column for a page. Pages are rebuilt whenever a choice changes, so a rebuilt one stays where it was.
+func _scroll_list(key: String) -> VBoxContainer:
+	var at := scroll.scroll_vertical if is_instance_valid(scroll) and scroll_key == key else 0
+	scroll_key = key
+	scroll = ScrollContainer.new()
+	scroll.follow_focus = true
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation",10)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
+	if at > 0: _hold_scroll(scroll,at)
+	return list
+
+## The list has no length until it is laid out, so the position goes back in as the length arrives, before anything is drawn.
+func _hold_scroll(list: ScrollContainer, at: int) -> void:
+	var restore := func(): list.scroll_vertical = at
+	var bar := list.get_v_scroll_bar()
+	var tree := get_tree()
+	bar.changed.connect(restore)
+	for i in 2: await tree.process_frame
+	if is_instance_valid(list): bar.changed.disconnect(restore)
 
 func label(parent: Control, value: String, font_size: int = 16, color: Color = TEXT) -> Label:
 	var item := Label.new()
@@ -562,14 +593,7 @@ func new_match() -> void:
 func create_page() -> void:
 	_page("create","Match setup")
 	label(body,"Create match",36)
-	var scroll := ScrollContainer.new()
-	scroll.follow_focus = true
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_child(scroll)
-	var form := VBoxContainer.new()
-	form.add_theme_constant_override("separation",10)
-	form.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(form)
+	var form := _scroll_list("create")
 	label(form,"Server name",16,MUTED)
 	var field := LineEdit.new()
 	field.max_length = 48
@@ -687,14 +711,7 @@ func show_settings(tab: String = "General") -> void:
 	var tabs := row(body)
 	for title in ["General","Key bindings","Controller","Video","Audio"]:
 		button(tabs,title,show_settings.bind(title),tab == title)
-	var scroll := ScrollContainer.new()
-	scroll.follow_focus = true
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_child(scroll)
-	var settings := VBoxContainer.new()
-	settings.add_theme_constant_override("separation",10)
-	settings.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(settings)
+	var settings := _scroll_list("settings/"+tab)
 	match tab:
 		"General":
 			slider(settings,"Field of view","fov",60,140,1)
@@ -748,7 +765,7 @@ func video_settings(parent: Control) -> void:
 	var cap := int(config.get_value("video","cap",0))
 	choice(parent,"Frame rate limit","cap",caps,"Unlimited" if cap == 0 else str(cap),func(id: String): Quality.frame_cap(int(id)),func(id: String): return int(id))
 	toggle(parent,"Vertical sync","vsync",true,Quality.vsync)
-	toggle(parent,"Show frame rate","show_fps",false,func(on: bool): ProjectSettings.set_setting("arena/show_fps",on))
+	toggle(parent,"Show performance bar","show_fps",false,func(on: bool): ProjectSettings.set_setting("arena/show_fps",on))
 	var heading := row(parent)
 	label(heading,"Render scale (%)")
 	spacer(heading)
