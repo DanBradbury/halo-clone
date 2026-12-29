@@ -458,7 +458,7 @@ def sword(i):
 
 
 # --- Reloads ----------------------------------------------------------------
-# The sniper reloads are edited field recordings. See README.md for sources.
+# The arena guns use edited field recordings instead: see reload_audio.py and README.md.
 # Each lasts the 1.45 seconds the game gives a magazine reload, with every part where a hand would put it.
 
 def melee(i):
@@ -511,29 +511,6 @@ def magazine(k, out_at, in_at, size, metal_pitch):
     k.metal(in_at + .018, metal_pitch * 1.3, .35, .007)
 
 
-def reload_br(i):
-    k = Take("reload_br", i, 1.45)
-    magazine(k, .12, .70, 1.0, 1450)
-    # Charging handle back, then let go so the bolt slams home.
-    k.metal(1.0, 1900, .3, .007)
-    k.slide(1.01, .08, 1500, 6500, .08)
-    k.metal(1.12, 1150, 1.0, .016)
-    k.knock(1.12, 240, .05, .55)
-    k.metal(1.135, 1700, .45, .008)
-    k.tail(.012, .08, 2500, at=.004, swirl=4)
-    finish(k, f"reload_br_{i + 1}", floor=120, peak=.85)
-
-
-def reload_pistol(i):
-    k = Take("reload_pistol", i, 1.45)
-    magazine(k, .10, .66, .85, 1750)
-    # The slide release drops the slide shut.
-    k.metal(.98, 1300, 1.0, .014)
-    k.knock(.98, 280, .04, .45)
-    k.tail(.012, .08, 2500, at=.004, swirl=4)
-    finish(k, f"reload_pistol_{i + 1}", floor=130, peak=.85)
-
-
 def reload_smg(i):
     k = Take("reload_smg", i, 1.45)
     magazine(k, .12, .68, .9, 1600)
@@ -549,7 +526,7 @@ CUES = {br: 4, pistol: 3, smg: 4, shotgun: 3, sniper: 2, rocket: 2,
         repeater: 2, repeater_hum: 1, repeater_off: 1,
         rocket_fly: 1, rocket_blast: 2, blast: 2, lift: 3,
         casing: 2, shell: 2, hit: 2, kill: 1, sword: 2, melee: 2, smack: 3,
-        reload_br: 2, reload_pistol: 2, reload_smg: 2}
+        reload_smg: 2}
 
 if __name__ == "__main__":
     wanted = set(sys.argv[1:])
