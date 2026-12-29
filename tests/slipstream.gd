@@ -150,9 +150,14 @@ func bot_paths() -> void:
 	pilot.add_child(brain)
 	brain.set_physics_process(false)
 	var map := brain.navigation_map
-	for tick in 300:
+	# Routes come up on another thread, which fixed-FPS runs would outpace, so this waits in real time.
+	# Until this map's own are in, bots have nowhere to go and lookups give the world origin.
+	var routes_until := Time.get_ticks_msec()+15000
+	while NavigationServer3D.map_get_closest_point_owner(map,Vector3.ZERO) != arena.get_node("BotNavigation").get_rid():
+		if Time.get_ticks_msec() >= routes_until:
+			expect(false,"bot routes never came up")
+			return
 		await physics_frame
-		if NavigationServer3D.map_get_closest_point_owner(map,Vector3.ZERO).is_valid(): break
 	for spawn in arena.spawns:
 		for goal in arena.patrol_points:
 			var path := NavigationServer3D.map_get_path(map,spawn.origin,goal,true,3)

@@ -166,9 +166,21 @@ func sticking() -> void:
 	expect(state[4] and state.size() == 8,"snapshot leaves out the sticky")
 	await close()
 
+## Routes come up on another thread, which fixed-FPS runs would outpace, so this waits in real time.
+## Until this map's own are in, lookups use the last map's or give the world origin.
+func routes_up(map: String) -> bool:
+	var routes_until := Time.get_ticks_msec()+15000
+	while NavigationServer3D.map_get_closest_point_owner(brain.navigation_map,Vector3.ZERO) != game.arena.get_node("BotNavigation").get_rid():
+		if Time.get_ticks_msec() >= routes_until:
+			expect(false,map+": bot routes never came up")
+			return false
+		await physics_frame
+	return true
+
 func pads(map: String) -> void:
 	for mode: String in [Matches.modes(map)[0],Matches.ROCKETS_GRENADES,Matches.SHOTTIES_SWORDS]:
 		await open(map,mode)
+		if mode == Matches.modes(map)[0]: await routes_up(map)
 		var kinds := {}
 		var space: PhysicsDirectSpaceState3D = game.arena.get_world_3d().direct_space_state
 		for key: String in game.arena.pickup_nodes:
@@ -186,12 +198,7 @@ func pads(map: String) -> void:
 			ball.collision_mask = 1
 			expect(space.intersect_shape(ball).is_empty(),"%s: %s is inside something" % [map,key])
 			var foot: Vector3 = item.position+Vector3.DOWN*.68
-			var path := PackedVector3Array()
-			# Routes come up on another thread, which fixed-FPS runs would outpace.
-			var routes_until := Time.get_ticks_msec()+8000
-			while path.is_empty() and Time.get_ticks_msec() < routes_until:
-				path = NavigationServer3D.map_get_path(brain.navigation_map,game.arena.spawn_transform(-1,0).origin,foot,true,3)
-				if path.is_empty(): await physics_frame
+			var path := NavigationServer3D.map_get_path(brain.navigation_map,game.arena.spawn_transform(-1,0).origin,foot,true,3)
 			expect(not path.is_empty() and path[-1].distance_to(foot) < 1.0,"%s: %s cannot be reached: %s for %s" % [map,key,path[-1] if not path.is_empty() else Vector3.INF,foot])
 		print(map," / ",mode,": ",kinds)
 		if mode == Matches.SHOTTIES_SWORDS: expect(not kinds.has("stickies"),map+": stickies in Shotties & Swords")
@@ -232,9 +239,9 @@ func round_of(map: String) -> void:
 ## A bot left alone with someone uses its grenades as well as its rockets.
 func bots() -> void:
 	await open(Matches.ORIGINAL,Matches.ROCKETS_GRENADES)
-	for i in 600:
-		if NavigationServer3D.map_get_closest_point(brain.navigation_map,Vector3(30,0,30)) != Vector3.ZERO: break
-		await physics_frame
+	if not await routes_up(Matches.ORIGINAL):
+		await close()
+		return
 	var threw := 0
 	var causes := {}
 	for life in 8:
