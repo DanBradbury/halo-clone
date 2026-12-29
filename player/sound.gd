@@ -67,7 +67,7 @@ const LEVEL_DB := {
 	"repeater": -8.0, "repeater_off": -12.0,
 	"rocket": -4.0, "rocket_fly": -6.0, "rocket_blast": -1.0, "blast": -2.5,
 	"sword": -6.0, "melee": -9.0, "smack": -1.5,
-	"step": -6.0, "land": -4.0,
+	"step": -10.0, "land": -8.0,
 	"casing": -20.0, "shell": -18.0, "hit": -9.0, "kill": -6.0,
 }
 # How far a sound carries, as the distance in metres where it starts to fall off. Big guns are heard across the map.

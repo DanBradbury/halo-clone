@@ -207,7 +207,7 @@ The battle rifle, pistol, shotgun and rocket launcher reloads are also cut from 
 - **Shotgun:** [SPAS 12 loaded with 3 shells](https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/882671/) by serøutōnin//deprivəd and [Loading Shotgun](https://freesound.org/people/Dentrabert/sounds/673317/) by Dentrabert.
 - **Rocket launcher:** [Inserting a rocket into an RPG-7](https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/725401/) by serøutōnin//deprivəd and [Mortar Shell Loading Slide 3](https://freesound.org/people/qubodup/sounds/854481/) by qubodup.
 
-The footsteps and landings layer two CC0 Freesound recordings, cut by the same script: [Footsteps](https://freesound.org/people/jmdh/sounds/178990/) by jmdh and [Footsteps Knight team - Walk & run, castle hall](https://freesound.org/people/Vrymaa/sounds/770083/) by Vrymaa.
+The footsteps and landings are cut by the same script from a CC0 Freesound recording, [Jogging Past Footsteps Back and Forth in Tennis Shoes on Sidewalk 2](https://freesound.org/people/dhallcomposer/sounds/505296/) by dhallcomposer.
 
 ## Distribution
 

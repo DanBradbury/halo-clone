@@ -634,7 +634,7 @@ func noticeable() -> bool:
 ## How much quieter than a run this step is, in decibels. Crouched steps make no sound at all.
 func step_trim() -> float:
 	if crouched: return -INF
-	return 0.0 if noticeable() else -14.0
+	return 0.0 if noticeable() else -11.0
 
 # Every machine hears steps from the soldiers it animates, so none of this is sent over the network.
 func _footfall() -> void:
