@@ -163,7 +163,7 @@ func skull(game, map: String) -> void:
 	expect(o.waypoints(game.actors.get_node("-1"))[0][1] == "CARRIER",map+": opponents cannot find the carrier")
 	if map == Matches.SLIPSTREAM:
 		# A skull dropped off the sniper bridge must return before the normal timer.
-		me.position = Vector3(2.1,6,-11.5)
+		me.position = Vector3(3.3,6,-17.5)
 		o.release(1)
 		o.loose_skull.linear_velocity = Vector3(5,0,0)
 		me.position = game.arena.spawns[0].origin
