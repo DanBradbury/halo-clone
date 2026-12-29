@@ -38,4 +38,4 @@ func _process(delta: float) -> void:
 	camera.look_at(Vector3(-9.55, 5.95, 12.58))
 	for i in squad.size():
 		var member: Array = TEAM[i]
-		squad[i].pose(delta, Vector3.ZERO, true, false, false, member[4] + sin(clock * .35 + i) * .035, member[3], 0.0)
+		squad[i].pose(delta, Vector3.ZERO, true, 0.0, false, member[4] + sin(clock * .35 + i) * .035, member[3], 0.0)

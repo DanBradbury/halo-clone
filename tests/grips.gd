@@ -27,7 +27,7 @@ func run() -> void:
 		for pose in ["idle","aim","crouch","up","down"]:
 			var pitch := 1.2 if pose == "up" else -1.2 if pose == "down" else 0.0
 			for tick in 90:
-				pilot.avatar.pose(STEP,Vector3.ZERO,true,pose=="crouch",pose=="aim",pitch,gun,0.0)
+				pilot.avatar.pose(STEP,Vector3.ZERO,true,float(pose=="crouch"),pose=="aim",pitch,gun,0.0)
 			var trigger := pilot.world_mount.to_local(pilot.avatar.arms[1][2].global_position)
 			expect(trigger.distance_to(right.position)<.001,gun+" trigger hand slipped during "+pose)
 			if gun != "sword":

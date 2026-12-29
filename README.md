@@ -316,6 +316,7 @@ godot --headless --fixed-fps 60 --path . --script res://tests/shotty_sniper.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/shotties_swords.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/sticky_grenades.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/motion_tracker.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/crouch.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/grenade_jump.gd
 godot --headless --path . --script res://tests/match_presentation.gd
 godot --headless --path . --script res://tests/steam_lobby.gd
