@@ -65,6 +65,11 @@ var draw := 0.0
 var since_shot := 9.0
 var shot := ""
 var reload_clock := 0.0
+## Which rocket tube is being loaded: see Moves.handling().
+var reload_tube := 0
+## Falls from 1 to 0 while the gun is lowered after a reload. The clock stands still until it is down.
+var reload_raised := 1.0
+var lowering := 0.0
 var held := ""
 var parts := {}
 var still := 0.0
@@ -194,6 +199,7 @@ func arm(model: Node3D, id: String) -> void:
 	held = id
 	since_shot = 9.0
 	reload_clock = 0.0
+	_raise_again()
 
 func play_action(id: String) -> void:
 	match id:
@@ -355,12 +361,27 @@ func _sense(delta: float, here: Transform3D, yaw: float, motion: Vector3, look: 
 		bounce[1] = -clampf(fall_speed*.50,.5,3.2)
 		fall_speed = 0.0
 
+func reload_handling(weapon: String) -> Dictionary:
+	return Moves.handling(weapon,reload_clock,reload_tube,reload_raised)
+
+func _raise_again() -> void:
+	lowering = 0.0
+	reload_raised = 1.0
+
 func _track_reload(delta: float, weapon: String, reload_left: float) -> void:
 	if reload_left <= 0:
+		# Guns that load one round at a time can stop anywhere, so they are lowered from wherever they were.
+		if reload_clock > 0 and weapon in ["shotgun","rocket"]:
+			lowering += delta/Moves.LOWER_TIME
+			reload_raised = 1.0-smoothstep(0.0,1.0,lowering)
+			reload_weight = minf(reload_weight,reload_raised)
+			if lowering < 1.0: return
 		if reload_clock > 0: Moves.feed(parts,{},false)
 		reload_clock = 0.0
 		reload_weight = 0.0
+		_raise_again()
 		return
+	_raise_again()
 	# Remote players' timers arrive in steps; run a smooth clock and only correct real drift.
 	var truth := Moves.duration(weapon)-reload_left
 	reload_clock += delta
@@ -655,7 +676,7 @@ func _pose_arms(look: float, weapon: String, weight: float) -> void:
 	var wrist: Vector3 = Moves.SUPPORT.get(weapon,Moves.SUPPORT.br)
 	var wrist_basis := Basis.IDENTITY
 	if reload_clock > 0:
-		var grips := Moves.handling(weapon,reload_clock)
+		var grips := reload_handling(weapon)
 		turn += grips.turn
 		slide += grips.move
 		wrist = grips.hand

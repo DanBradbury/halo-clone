@@ -172,7 +172,7 @@ func _work_parts() -> float:
 			actor.support_hand.position = actor.support_pose + Vector3(0, 0, PUMP_TRAVEL * work)
 	var clock_in: float = actor.avatar.reload_clock
 	if clock_in > 0:
-		var handling := Moves.handling(weapon, clock_in)
+		var handling: Dictionary = actor.avatar.reload_handling(weapon)
 		Moves.feed(parts, handling, true)
 		if parts.has("Bolt"): parts.Bolt.node.position = parts.Bolt.rest + Vector3(0, 0, (.085 if weapon == "sniper" else .055) * handling.bolt)
 		# A slide that locked open on the last round stays back until it is released.
