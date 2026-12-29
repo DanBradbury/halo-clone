@@ -206,7 +206,7 @@ func _stock_station() -> void:
 	skull_place = "Back at the switchyard"
 	_arms([["rocket",Vector3(0,6,3.5),45],["sniper",Vector3(0,6,-17),35],
 		["shotgun",Vector3(6,0,21),25],["frags",Vector3(-33,6,8),18],
-		["frags",Vector3(33,6,-8),18]])
+		["frags",Vector3(33,6,-8),18],["stickies",Vector3(-8,0,39),30],["stickies",Vector3(2,6,-31),30]])
 	patrol_points = [skull_home,Vector3(-31,12,-5),Vector3(32,12,5),Vector3(-21,12,-15),
 		Vector3(-33,6,-5),Vector3(33,6,5),Vector3(0,0,0),Vector3(-8,0,39),Vector3(2,6,-31)]
 	for item: Node3D in pickup_nodes.values():

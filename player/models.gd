@@ -62,6 +62,25 @@ static func frag(parent: Node3D) -> Node3D:
 	Firearm.fit(shell,Firearm.Part.GRENADE,false)
 	return shell
 
+static func sticky(parent: Node3D) -> Node3D:
+	var shell := Node3D.new()
+	parent.add_child(shell)
+	Firearm.fit(shell,Firearm.Part.STICKY,false)
+	# The plasma inside, showing through the gaps in the casing.
+	var core := SphereMesh.new()
+	core.radius = .088
+	core.height = .176
+	core.radial_segments = 20
+	core.rings = 10
+	var orb := part(shell,core,Vector3.ZERO,Color("#0a3cc8"),true)
+	orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Any brighter and it blooms to white instead of blue.
+	var plasma: StandardMaterial3D = orb.material_override
+	plasma.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	plasma.albedo_color = Color("#2a8cff")
+	plasma.emission_enabled = false
+	return shell
+
 static func gun(id: String, hands := true, tint := Color("#5a5f52")) -> Node3D:
 	var root := Node3D.new()
 	match id:

@@ -163,7 +163,8 @@ func _world() -> void:
 	_hide_backdrop()
 	arena = {Matches.TEMPLE: Shrines, Matches.JUNGLE: Jungle, Matches.SLIPSTREAM: Slipstream}.get(map_name,Arena).new()
 	arena.name = "Arena"
-	arena.bare = Matches.LOADOUTS.has(mode)
+	arena.pads = Matches.LOADOUTS.get(mode,{}).get("pads","")
+	arena.bare = Matches.LOADOUTS.has(mode) and arena.pads.is_empty()
 	add_child(arena)
 	if mode in ["Capture the Flag","Oddball"]:
 		objectives = Objectives.new()
@@ -655,8 +656,8 @@ func _gather_supplies() -> void:
 			var gap: Vector3 = item.position-p.position
 			if gap.y < -.3 or gap.y > 1.9 or Vector2(gap.x,gap.z).length() > 1.15: continue
 			var kind: String = item.get_meta("weapon")
-			if kind == "frags":
-				if p.grenades >= 2: continue
+			if kind in ["frags","stickies"]:
+				if p.grenades_full(kind): continue
 			elif not Player.special(kind) or not p.inventory.has(kind) or p.reserve[kind] >= p.CAPACITY[kind]*3:
 				continue
 			if _can_reach(p,item): _collect_item(p,key,kind)
@@ -723,7 +724,7 @@ func _nearby_item(p) -> String:
 		if not item.visible or distance >= best: continue
 		if not _can_reach(p,item): continue
 		var kind: String = item.get_meta("weapon")
-		if kind == "frags" and p.grenades >= 2: continue
+		if p.grenades_full(kind): continue
 		if p.inventory.has(kind) and p.reserve[kind] >= p.CAPACITY[kind]*3: continue
 		# Bots keep a special gun until it is spent, or two of them on the ground would be swapped forever.
 		if p.peer_id < 0 and p.CAPACITY.has(kind) and (not Player.special(kind) or not p.droppable().is_empty()): continue

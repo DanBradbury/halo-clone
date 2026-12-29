@@ -40,13 +40,13 @@ const FEED_FADE_MS := 800
 const FEED_ICON_ATLAS := preload("res://player/kill_feed_icons.svg")
 const FEED_ICON_SIZE := Vector2(48,21)
 # Each cause indexes one cell of the horizontal silhouette strip.
-const FEED_ICON_CAUSES := ["br","pistol","shotgun","sniper","rocket","sword","frag_grenade","melee","fall","damage","smg","repeater","crystal","turret","gate"]
+const FEED_ICON_CAUSES := ["br","pistol","shotgun","sniper","rocket","sword","frag_grenade","melee","fall","damage","smg","repeater","crystal","turret","gate","sticky_grenade"]
 const UI = preload("res://look/ui.gd")
 const MINT := UI.ICE
 const WHITE := Color("#effaff")
 const DIM := Color("#a9c8d4")
 const PANEL := UI.FILL_DARK
-const NAMES := {"br":"BATTLE RIFLE","pistol":"SIDEARM","shotgun":"SHOTGUN","sniper":"SNIPER RIFLE","rocket":"ROCKET LAUNCHER","sword":"SUPER SWORD","smg":"AUTO SIDEARM","repeater":"ENERGY REPEATER","crystal":"CRYSTAL SEEKER","gate":"PHASE GATE","camo":"CAMOUFLAGE","frags":"FRAG GRENADES","flag":"ENEMY FLAG"}
+const NAMES := {"br":"BATTLE RIFLE","pistol":"SIDEARM","shotgun":"SHOTGUN","sniper":"SNIPER RIFLE","rocket":"ROCKET LAUNCHER","sword":"SUPER SWORD","smg":"AUTO SIDEARM","repeater":"ENERGY REPEATER","crystal":"CRYSTAL SEEKER","gate":"PHASE GATE","camo":"CAMOUFLAGE","frags":"FRAG GRENADES","stickies":"STICKY GRENADES","flag":"ENEMY FLAG"}
 
 func add_kill(killer: String, victim: String, cause: String, killer_team: int, victim_team: int) -> void:
 	kill_feed.push_front({
@@ -296,11 +296,24 @@ func draw_vitals(bottom: float) -> void:
 		words(Vector2(left+10,bottom-64),"CAMO   %ds" % ceili(actor.cloak_left),14,MINT,HORIZONTAL_ALIGNMENT_LEFT,-1,true)
 
 func draw_grenades() -> void:
-	var rect := Rect2(27,24,112,34)
-	UI.panel(self,rect,Vector4(0,10,0,10))
-	words(Vector2(41,49),str(actor.grenades),24,UI.GLOW,HORIZONTAL_ALIGNMENT_LEFT,-1,true)
-	words(Vector2(59,47),"×",15,MINT)
-	icon("frag_grenade",Rect2(74,28,FEED_ICON_SIZE.x*.8,FEED_ICON_SIZE.y*1.2),Color(UI.GLOW,1.0 if actor.grenades > 0 else .35))
+	# The type that will be thrown next is lit.
+	var sticky: bool = actor.sticky_next()
+	_grenade_panel(27,"frag_grenade",actor.grenades,not sticky,UI.GLOW)
+	_grenade_panel(147,"sticky_grenade",actor.stickies,sticky,Color("#7cc4ff"))
+
+func _grenade_panel(left: float, cause: String, count: int, next: bool, tint: Color) -> void:
+	var fade := 1.0 if next else .55
+	UI.panel(self,Rect2(left,24,112,34),Vector4(0,10,0,10),1.0,UI.FILL if next else UI.FILL_DARK,Color(UI.EDGE,.8 if next else .25))
+	words(Vector2(left+14,49),str(count),24,Color(tint,fade),HORIZONTAL_ALIGNMENT_LEFT,-1,true)
+	words(Vector2(left+32,47),"×",15,Color(MINT,fade))
+	icon(cause,Rect2(left+47,28,FEED_ICON_SIZE.x*.8,FEED_ICON_SIZE.y*1.2),Color(tint,fade if count > 0 else .30))
+
+## Whether someone's sticky is on this player.
+func stuck() -> bool:
+	for other in actor.get_tree().get_nodes_in_group("arena_players"):
+		for grenade in other.active_grenades.values():
+			if is_instance_valid(grenade.host) and grenade.host == actor: return true
+	return false
 
 func draw_weapon(bounds: Vector2) -> void:
 	var right := bounds.x-27
@@ -444,6 +457,7 @@ func _draw() -> void:
 	draw_vitals(bottom)
 	draw_grenades()
 	draw_weapon(bounds)
+	if stuck(): prompt(center,-70,"STUCK",Color(UI.ALERT,.6+.4*sin(Time.get_ticks_msec()*.03)))
 	if not interaction.is_empty():
 		prompt(center,78,interaction,MINT)
 	if actor.reload_left>0:

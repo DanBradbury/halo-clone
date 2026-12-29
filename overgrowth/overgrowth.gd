@@ -513,7 +513,8 @@ func _arm() -> void:
 			["br",Vector3(0,L1,-31.4),25],["br",Vector3(-31,L1,17.4),25],["br",Vector3(39.8,0,3.0),25],["br",Vector3(23.2,L1,18.4),25],["br",Vector3(-13.0,0,-32.0),25],
 			["smg",Vector3(35.0,L1,-21.2),25],["smg",Vector3(-15.6,L1,31.4),25],["repeater",Vector3(23.4,0,34.2),35],
 			["crystal",Vector3(-28.8,0,-23.2),40],["crystal",Vector3(13.4,L1,34.8),40],["pistol",Vector3(-39.8,L1,2.9),20],
-			["frags",Vector3(24.9,L1,0),35],["frags",Vector3(0,L1,-18.2),35],["frags",Vector3(0,0,35.6),35],["frags",Vector3(-38.0,L1,-13.0),35],["frags",Vector3(39.4,L1,0),35]])
+			["frags",Vector3(24.9,L1,0),35],["frags",Vector3(0,L1,-18.2),35],["frags",Vector3(0,0,35.6),35],["frags",Vector3(-38.0,L1,-13.0),35],["frags",Vector3(39.4,L1,0),35],
+			["stickies",Vector3(-28.8,0,-28),40],["stickies",Vector3(32,L1,-26),40],["stickies",Vector3(24,0,12.6),40],["stickies",Vector3(-24,0,-3.2),40]])
 
 func _wire_bots() -> void:
 	patrol_points.assign([Vector3(-28.8,.1,-28),Vector3(-26,6.1,-26.6),Vector3(-32,12.1,-24),Vector3(0,.1,-31.6),Vector3(0,6.1,-31.2),

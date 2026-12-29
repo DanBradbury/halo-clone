@@ -146,7 +146,7 @@ func run() -> void:
 	root.add_child(pilot)
 	pilot.set_physics_process(false)
 	await physics_frame
-	expect(arena.spawns.size() == 28 and arena.pickup_nodes.size() == 22,"Wrong spawn or item count")
+	expect(arena.spawns.size() == 28 and arena.pickup_nodes.size() == 26,"Wrong spawn or item count")
 	var routes := {
 		"Lower Sunspire ramp": [Vector3(-38.4,0,-10),Vector3(-38.8,0,-17.6),Vector3(-39.7,6,-30.6),Vector3(-30,6,-33.4),Vector3(-16,6,-34.6)],
 		"Upper Sunspire ramp": [Vector3(-22,6,-17.9),Vector3(-24,6,-17.9),Vector3(-36.4,12,-17.9),Vector3(-37,12,-22)],

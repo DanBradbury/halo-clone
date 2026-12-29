@@ -54,6 +54,7 @@ var hold_fire := 0.0
 var last_ammo := -1
 # Chosen anew each life: whether a bot with both draws its sword up close, or only when the shotgun is empty.
 var likes_sword := true
+var grenade_in := 0.0
 
 func _ready() -> void:
 	actor = get_parent()
@@ -95,6 +96,7 @@ func _physics_process(delta: float) -> void:
 	if waiting_for_spawn:
 		waiting_for_spawn = false
 		likes_sword = rng.randf() < 0.5
+		grenade_in = rng.randf_range(1.0, 4.0)
 		target = null
 		memory = 0.0
 		scan_in = 0.0
@@ -120,6 +122,7 @@ func _physics_process(delta: float) -> void:
 		_scan()
 	reaction = maxf(0, reaction - delta)
 	hold_fire = maxf(0, hold_fire - delta)
+	grenade_in = maxf(0, grenade_in - delta)
 	link_time = maxf(0,link_time-delta)
 	if replan_in <= 0.0 and link_time <= 0 and NavigationServer3D.map_get_iteration_id(navigation_map) > 0:
 		_plan()
@@ -293,10 +296,23 @@ func _pick_gun(distance: float) -> void:
 		var pick := "sword" if near or actor.rounds_left("shotgun") == 0 else ("shotgun" if distance > 8.0 else actor.weapon)
 		if actor.weapon != pick: actor.perform_action("swap_weapon")
 		return
+	if actor.inventory.has("rocket") and actor.inventory.has("sword"):
+		# A rocket at arm's length hurts its owner too.
+		var choice := "sword" if distance < 4.0 or actor.rounds_left("rocket") == 0 else ("rocket" if distance > 7.0 else actor.weapon)
+		if actor.weapon != choice: actor.perform_action("swap_weapon")
+		return
 	if not (actor.inventory.has("sniper") and actor.inventory.has("shotgun")): return
 	var wanted := "shotgun" if distance < 9.0 else ("sniper" if distance > 13.0 else actor.weapon)
 	if actor.weapon in ["sniper","shotgun"] and actor.weapon != wanted and actor.rounds_left(wanted) > 0:
 		actor.perform_action("swap_weapon")
+
+## Where everyone spawns with stickies, bots throw their grenades too. At these distances a throw straight
+## at someone lands on or near them.
+func _lob(distance: float) -> void:
+	if actor.loadout.stickies == 0 or grenade_in > 0 or distance < 6.0 or distance > 17.0: return
+	grenade_in = rng.randf_range(2.5, 6.0)
+	if rng.randf() < 0.5: actor.perform_action("switch_grenade")
+	actor.perform_action("grenade")
 
 func _attack() -> void:
 	_pick_gun(actor.global_position.distance_to(target.global_position))
@@ -314,6 +330,7 @@ func _attack() -> void:
 	var forward := -Basis.from_euler(Vector3(actor.pitch, actor.rotation.y, 0)).z
 	if toward.normalized().dot(forward) < 0.996:
 		return
+	_lob(toward.length())
 	if actor.weapon=="repeater" and toward.length() > Player.Repeater.REACH:
 		return
 	# Past this a blast barely scratches, so the shells are saved for closer in.

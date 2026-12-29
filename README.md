@@ -1,6 +1,6 @@
 # Vector Fall
 
-A Godot 4.5 multiplayer arena FPS with four maps. The Arena hosts 2, 4, 6, 8, or 10 players for Death Match (25 kills) or Team Death Match (50 team kills). Four Shrines hosts up to 16 players for Slayer, Oddball, or Capture the Flag. Overgrowth hosts up to 16 players for Death Match, Team Death Match, Oddball, or Capture the Flag. Both are built for 6 to 8. Slipstream hosts 2 to 8 players for Death Match, Team Death Match, or Oddball. Every map also has Shotty/Sniper and Shotties & Swords. After six seconds the next round starts in the same lobby.
+A Godot 4.5 multiplayer arena FPS with four maps. The Arena hosts 2, 4, 6, 8, or 10 players for Death Match (25 kills) or Team Death Match (50 team kills). Four Shrines hosts up to 16 players for Slayer, Oddball, or Capture the Flag. Overgrowth hosts up to 16 players for Death Match, Team Death Match, Oddball, or Capture the Flag. Both are built for 6 to 8. Slipstream hosts 2 to 8 players for Death Match, Team Death Match, or Oddball. Every map also has Shotty/Sniper, Shotties & Swords and Rockets & Grenades. After six seconds the next round starts in the same lobby.
 
 ## Run from source
 
@@ -41,7 +41,7 @@ Running from the editor uses Valve's sample app (480) until `steam/app_id` is se
 | Jump / crouch | Space / Ctrl |
 | Fire / aim | Left / right mouse |
 | Melee / reload | F / R |
-| Throw frag grenade | G |
+| Throw grenade / switch grenade type | G / C |
 | Switch weapon / take nearby weapon | Q / E |
 | Scoreboard / settings | Tab / Esc |
 
@@ -57,7 +57,7 @@ Plug one in and use it; menus and prompts follow whichever you touched last.
 | Melee | B or right bumper |
 | Reload / pick up, take or throw a flag | X / hold X |
 | Switch weapon | Y |
-| Throw frag grenade | Left bumper |
+| Throw grenade / switch grenade type | Left bumper / D-pad left |
 | Scoreboard / match menu | Back / Start |
 
 In menus, the D-pad or left stick moves, A selects, B goes back and the bumpers step through everything on the page. **Settings → Controller** has stick sensitivity, inverted look, the aim assist and the buttons.
@@ -66,7 +66,7 @@ Each action there takes up to two buttons or triggers. Select one and press what
 
 The aim assist only works while a controller is in use. Near a visible enemy the look slows down, and while a stick is held the view follows part of their movement. It never bends a shot, turns the view by itself or reacts to cloaked enemies. Its strength and range are set at the top of `player/gamepad.gd`.
 
-Each life starts with a battle rifle, a pistol, and two frag grenades. Aim and press G to throw. Frags bounce off the arena before detonating. An exposed player with shield loses the shield and keeps their health. Against an unshielded player, damage falls off with distance. Solid cover blocks the blast. On The Arena, the shotgun sits beneath the central platform. Take a perimeter ramp for the sniper or sword, then jump the exposed gap to the rocket launcher. To climb the striped cover blocks directly, jump toward an edge and tuck your legs with Ctrl near the apex.
+Each life starts with a battle rifle, a pistol, and two frag grenades. Aim and press G to throw. Frags bounce off the arena before detonating. An exposed player with shield loses the shield and keeps their health. Against an unshielded player, damage falls off with distance. Solid cover blocks the blast. You can also carry two sticky grenades, found on every map. On The Arena, the shotgun sits beneath the central platform. Take a perimeter ramp for the sniper or sword, then jump the exposed gap to the rocket launcher. To climb the striped cover blocks directly, jump toward an edge and tuck your legs with Ctrl near the apex.
 
 The 36-round battle rifle fires three-round bursts at 15 rounds per second within each burst. There is a 0.35-second pause after the last shot before the next burst, averaging about 372 rounds per minute. The rifle has 2× zoom. Headshots deal 12 damage and body shots 8, so a fully shielded player falls to the first round of the fourth burst with perfect headshots (1.45 seconds) or to five bursts of body shots (2.07 seconds). A sniper headshot always kills, whatever the target's health and shield; a body shot deals 70 damage. The shotgun reloads one shell at a time. Press fire to interrupt the reload and shoot as soon as the pump is ready. If the shotgun is empty, it loads one shell first. A centred shotgun blast kills in one shot up to 4 metres. Beyond that its pellets fade as well as spread, down to a fifth of their damage at 14 metres: two blasts kill at 6 metres and four at 10. The pistol fires once per click, up to three or four shots per second; holding fire does nothing more. Headshots deal 18 damage and body shots 14, so it needs seven headshots (1.70 seconds) or nine body shots (2.27 seconds), always a little behind the rifle. Every weapon's reticle turns red when it points at a visible enemy. Aim a rocket at the floor to trade some health for extra height.
 
@@ -82,7 +82,13 @@ Press E to pick up a gun. It replaces the one in your hands, which is left on th
 
 Special guns are never lost with their owner. When someone dies, theirs drop where they stood and stay until taken. Only an empty gun disappears. Up to 40 guns can lie on a map at once; past that the oldest goes, starting weapons first. The sword never runs out, so its pad waits until the last one is gone. Everything resets between rounds.
 
-Run over grenades to fill up to two. There is no need to press anything.
+Run over grenades to fill up to two of that type. There is no need to press anything.
+
+## Sticky grenades
+
+You can carry two frags and two stickies. Press C to choose which G throws; the lit counter at the top left is next. When one type runs out, the other takes over.
+
+A sticky glows blue and holds on to the first thing it touches, whether a wall, the floor or a player. It goes off 1.6 seconds later. Whoever is wearing it dies, full shield or not, and anyone close by is hurt as they would be by a frag. If its victim dies first it drops to the ground and still goes off.
 
 ## Shotty/Sniper
 
@@ -91,6 +97,10 @@ A free-for-all to 25 kills, on every map. Everyone spawns with a sniper rifle an
 ## Shotties & Swords
 
 A free-for-all to 25 kills, on every map. Everyone spawns with a shotgun, a sword and two frag grenades. The map holds no weapons or grenades, so the two frags have to last a whole life. The fallen leave their shotguns, which refill your ammunition, but not their swords. Bots shoot on the way in. Up close some draw the sword, and others stay with the shotgun until it is empty.
+
+## Rockets & Grenades
+
+A free-for-all to 25 kills, on every map. Everyone spawns with a rocket launcher, a sword, two frags and two stickies. Sticky grenades lie where the weapons would be; frags and camouflage stay where a map has them. The fallen leave their rocket launchers, which refill your ammunition, but not their swords. In this mode bots throw grenades too.
 
 Custom modes are defined in `LOADOUTS` in `match_options.gd`.
 
@@ -165,6 +175,7 @@ godot --headless --path . --script res://tests/objectives.gd
 godot --headless --path . --script res://tests/pickups.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/shotty_sniper.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/shotties_swords.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/sticky_grenades.gd
 godot --headless --path . --script res://tests/match_presentation.gd
 godot --headless --path . --script res://tests/steam_lobby.gd
 godot --headless --path . --script res://tests/menu_scroll.gd

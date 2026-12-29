@@ -206,7 +206,7 @@ func run() -> void:
 	root.add_child(pilot)
 	pilot.set_physics_process(false)
 	await physics_frame
-	expect(arena.spawns.size() == 24 and arena.pickup_nodes.size() == 39,"Wrong spawn or item count")
+	expect(arena.spawns.size() == 24 and arena.pickup_nodes.size() == 43,"Wrong spawn or item count")
 	expect(get_nodes_in_group("shrine_turrets").is_empty(),"A turret survived")
 	var routes := {
 		"Causeway ramp": [Vector3(26,0,17.5),Vector3(23.5,0,14.6),Vector3(23.5,6,1.0),Vector3(14,6,.6),Vector3(8,6,1.5)],

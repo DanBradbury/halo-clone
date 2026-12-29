@@ -6,7 +6,7 @@ const Look = preload("res://look/look.gd")
 const FINISH := preload("res://look/firearm.gdshader")
 enum Part { FRAME, SLIDE, PISTOL_MAG, RECEIVER, BOLT, RIFLE_MAG,
 	SMG, SIDE_MAG, SMG_BOLT, SHOTGUN, PUMP, SHELL_CASE, SNIPER, SNIPER_MAG, SNIPER_BOLT,
-	LAUNCHER, ROCKET, MISSILE, REPEATER, CELL, SEEKER, RACK, SHARD, HILT, GRENADE }
+	LAUNCHER, ROCKET, MISSILE, REPEATER, CELL, SEEKER, RACK, SHARD, HILT, GRENADE, STICKY }
 
 # The screen recess and its live label share the same position and tilt.
 const PISTOL_SCREEN := {"at": Vector3(0,31,55), "tilt": -.25, "width": 43.0, "height": 27.0}
@@ -88,6 +88,7 @@ static func fit(parent: Node3D, part: Part, view: bool) -> void:
 		Part.SHARD: piece.shard()
 		Part.HILT: piece.hilt()
 		Part.GRENADE: piece.grenade()
+		Part.STICKY: piece.sticky()
 	piece.attach(parent,materials[view],false)
 	meshes[part] = parent.get_child(-1).mesh
 
@@ -843,6 +844,15 @@ func hilt() -> void:
 		block(Vector3(78,-7,-134)*mirror,Vector3(49,30,37),ICE,5)
 		for i in 3:
 			bar(Vector3(47+i*14,18,-84-i*4)*mirror,Vector3(48+i*14,18,-120-i*4)*mirror,7,5,OXIDE,1)
+
+# Two dark caps and four claws around a core of plasma, which models.gd adds.
+func sticky() -> void:
+	for s in [-1,1]:
+		turned(Vector3.ZERO,[34,86,40,95,66,80,88,50,97,20,97,0],SLATE,Vector3.UP*s,28)
+		turned(Vector3.ZERO,[97,24,103,20,103,0],STEEL,Vector3.UP*s,20)
+	for i in 4:
+		var a := TAU*i/4
+		block(Vector3(cos(a)*92,0,sin(a)*92),Vector3(16,84,30),OXIDE,4,Vector3(0,-a,0))
 
 # A segmented shell with a continuous amber recognition band.
 func grenade() -> void:
