@@ -89,6 +89,7 @@ func check_parts(pilot: Pilot, gun: String) -> void:
 	pilot.feel._work_parts()
 	expect(mag.visible != loose and mag.position.is_equal_approx(seat),gun+" failed to reset feed")
 	if gun == "crystal": check_crystals(pilot,mag)
+	if gun == "repeater": check_cell(pilot,mag)
 	if not action: return
 	var display := "Slide/Readout/Rounds" if gun == "pistol" else "Readout/Rounds"
 	expect(pilot.ammo_counter != null and view.get_node_or_null(display) == pilot.ammo_counter,
@@ -102,6 +103,19 @@ func check_parts(pilot: Pilot, gun: String) -> void:
 	pilot.feel.since = 1.0
 	pilot.feel._work_parts()
 	expect(moving.position.is_equal_approx(rest),gun+" failed to return to battery")
+
+func check_cell(pilot: Pilot, mag: Node3D) -> void:
+	var arc := mag.get_parent().get_node("Arc") as Node3D
+	for step in [[.05,0.0,true],[.40,Pilot.Moves.CELL_TWIST,false],[.75,Pilot.Moves.CELL_TWIST,false],[1.05,0.0,true]]:
+		pilot.avatar.reload_clock = step[0]
+		pilot.feel._work_parts()
+		expect(is_equal_approx(mag.rotation.z,step[1]),"Cell turned wrongly at %.2f s" % step[0])
+		expect(arc.visible == step[2],"Arc ignored the missing cell at %.2f s" % step[0])
+	pilot.avatar.reload_clock = .75
+	pilot.feel._work_parts()
+	pilot.avatar.reload_clock = 0.0
+	pilot.feel._work_parts()
+	expect(arc.visible and mag.rotation.z == 0.0,"Interrupted reload left the cell unlocked")
 
 func check_crystals(pilot: Pilot, mag: Node3D) -> void:
 	var rack := mag.get_node_or_null("Spikes")
@@ -118,6 +132,10 @@ func check_crystals(pilot: Pilot, mag: Node3D) -> void:
 	expect(rack.get_child(4).scale.x > .98 and rack.get_child(5).scale.x < .02,
 		"Replacement rack did not reflect the remaining reserve")
 	expect(pilot.ammo.crystal == 0 and pilot.reserve.crystal == 9,"Reload preview changed ammunition")
+	expect(rack.get_child(4).scale.z < .5,"Needles rose before the rack was slapped home")
+	pilot.avatar.reload_clock = 1.25
+	for i in 15: pilot.feel._work_parts()
+	expect(rack.get_child(4).scale.z > .98,"Needles stayed low after the slap")
 	pilot.avatar.reload_clock = 0
 	pilot.ammo.crystal = ammo
 	pilot.reserve.crystal = reserve
