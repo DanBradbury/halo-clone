@@ -39,14 +39,23 @@ const POUCH := Vector3(-.170,-.400,.160)
 const SHELL_TIME := .45
 const SHOTGUN_LIFT := .20
 const MAG_SWAP := .46
+# A rocket reload lifts the launcher, loads one tube at a time, then lowers it again.
+const ROCKET_LIFT := .16
+const ROCKET_TIME := .89
+const ROCKET_CLOSE := .16
+# How long a gun takes to come back down when its reload is cut short.
+const LOWER_TIME := .30
+# What is left on the reload timer when a rocket reaches the bottom of its tube, 70% of the way through its turn.
+const ROCKET_SEATED := ROCKET_CLOSE+ROCKET_TIME*.30
 # The crystal seeker's rack is slapped home and its needles spring up. The repeater's cell locks with a twist.
 const CRYSTAL_SLAP := 1.02
 const CELL_TWIST := .75
 const CELL_LOCK := .98
 
+## How long a reload takes. For guns that load one round at a time, this is the time for a single round.
 static func duration(id: String) -> float:
 	if id == "shotgun": return SHOTGUN_LIFT+SHELL_TIME
-	return 2.1 if id == "rocket" else 1.45
+	return ROCKET_LIFT+ROCKET_TIME+ROCKET_CLOSE if id == "rocket" else 1.45
 
 ## Eases between [time, value] keys, coming to rest at each one.
 static func track(keys: Array, t: float) -> Vector3:
@@ -59,31 +68,33 @@ static func track(keys: Array, t: float) -> Vector3:
 static func bump(t: float, at: float, rise: float, fall: float) -> float:
 	return smoothstep(at-rise,at,t)*(1.0-smoothstep(at,at+fall,t))
 
-## `t` is seconds since the reload began. Returns:
+## `t` is seconds since the reload began, and `tube` is the rocket tube being filled, 0 or 1.
+## `raised` falls from 1 to 0 as a gun that loads one round at a time is lowered again. Returns:
 ## move, turn: how the gun shifts. hand, wrist: support hand position and orientation.
 ## feed: how far the magazine is from its seat. spin: how far it is turned about the barrel.
 ## live: whether the gun has power.
 ## shown: whether the magazine (or the loose round) can be seen. bolt: 0 to 1.
-static func handling(id: String, t: float) -> Dictionary:
+static func handling(id: String, t: float, tube := 0, raised := 1.0) -> Dictionary:
 	var rest: Vector3 = SUPPORT.get(id,SUPPORT.br)
 	var seat: Vector3 = FEED.get(id,FEED.br)
 	var hold := seat+HOLD
 	var out := {"move": Vector3.ZERO, "turn": Vector3.ZERO, "hand": rest, "wrist": Basis.IDENTITY, "feed": Vector3.ZERO, "spin": 0.0, "live": true, "shown": true, "bolt": 0.0}
 	if id in ["shotgun","rocket"]:
-		# The shotgun clock loops back to the end of the lift for each additional shell.
+		# The clock loops back to the end of the lift for each additional round.
 		var held := smoothstep(0.0,SHOTGUN_LIFT,t)
 		var u := clampf((t-SHOTGUN_LIFT)/SHELL_TIME,0,1)
-		var index := 0
+		var across := 0.0
 		if id == "rocket":
-			var local := clampf(t-.16,0,1.779)
-			index = int(local/.89)
-			u = fmod(local,.89)/.89
-			held = smoothstep(0.0,.16,t)*(1.0-smoothstep(1.90,2.10,t))
-			hold.x += .156*index
+			var loaded := ROCKET_LIFT+ROCKET_TIME
+			u = clampf((t-ROCKET_LIFT)/ROCKET_TIME,0,1)
+			held = smoothstep(0.0,ROCKET_LIFT,t)*(1.0-smoothstep(loaded,loaded+ROCKET_CLOSE,t))
+			across = .156*tube
+			hold.x += across
+		held *= raised
 		var reach := hold+(Vector3(-.10,-.24,.20) if id == "shotgun" else Vector3(-.16,-.20,.30))
 		var cycle := track([[0.0,reach],[.18,reach],[.55,hold+Vector3(0,-.03,.05)],[.70,hold],[1.0,reach]],u)
 		out.hand = rest.lerp(cycle,held)
-		out.feed = out.hand-hold+Vector3(.156*index,0,0)
+		out.feed = out.hand-hold+Vector3(across,0,0)
 		out.shown = held > .9 and u > .12 and u < .72
 		var press := bump(u,.70,.10,.25)*held
 		out.turn = Vector3(.34,.22,.42)*held+Vector3(.05,-.02,.03)*press if id == "shotgun" else Vector3(-.30,.20,-.10)*held+Vector3(-.05,0,0)*press

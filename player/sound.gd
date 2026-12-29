@@ -41,6 +41,8 @@ const TAKES := {
 	"reload_shotgun": [preload("res://player/audio/reload_shotgun_1.wav"), preload("res://player/audio/reload_shotgun_2.wav")],
 	"load_shell": [preload("res://player/audio/load_shell_1.wav"), preload("res://player/audio/load_shell_2.wav"), preload("res://player/audio/load_shell_3.wav")],
 	"reload_rocket": [preload("res://player/audio/reload_rocket_1.wav"), preload("res://player/audio/reload_rocket_2.wav")],
+	"load_rocket": [preload("res://player/audio/load_rocket_1.wav"), preload("res://player/audio/load_rocket_2.wav")],
+	"close_rocket": [preload("res://player/audio/close_rocket_1.wav"), preload("res://player/audio/close_rocket_2.wav")],
 	"reload_crystal": [preload("res://player/audio/reload_crystal_1.wav"), preload("res://player/audio/reload_crystal_2.wav")],
 	"reload_repeater": [preload("res://player/audio/reload_repeater_1.wav"), preload("res://player/audio/reload_repeater_2.wav")],
 	"reload_smg": [preload("res://player/audio/reload_smg_1.wav"), preload("res://player/audio/reload_smg_2.wav")],
@@ -57,7 +59,7 @@ const LEVEL_DB := {
 	"lift": -15.0,
 	"reload_open": -8.0, "reload_close": -8.0,
 	"reload_br": -6.0, "reload_sniper": -6.0, "reload_pistol": -6.0, "reload_smg": -6.0,
-	"reload_shotgun": -10.0, "load_shell": -7.0, "reload_rocket": -6.0, "reload_crystal": -6.0, "reload_repeater": -6.0,
+	"reload_shotgun": -10.0, "load_shell": -7.0, "reload_rocket": -6.0, "load_rocket": -6.0, "close_rocket": -12.5, "reload_crystal": -6.0, "reload_repeater": -6.0,
 	"frag_throw": -7.5, "frag_bounce": -6.5, "sticky_stick": -4.0,
 	"crystal": -8.0, "crystal_stick": -11.0, "crystal_break": -9.0,
 	"br": -7.0, "smg": -8.5, "pistol": -5.0, "shotgun": -2.5, "sniper": -2.0,
@@ -112,9 +114,9 @@ static func loop(parent: Node3D, id: String) -> void:
 	parent.add_child(voice)
 	voice.play()
 
-static func play(parent: Node3D, where: Vector3, id: String, first_person := false) -> void:
+static func play(parent: Node3D, where: Vector3, id: String, first_person := false) -> Node:
 	if DisplayServer.get_name() == "headless" or not TAKES.has(id):
-		return
+		return null
 	setup_bus()
 	var variants: Array = TAKES[id]
 	var index := 0 if variants.size() == 1 else (int(last_take.get(id, -1)) + randi_range(1, variants.size()-1)) % variants.size()
@@ -130,6 +132,7 @@ static func play(parent: Node3D, where: Vector3, id: String, first_person := fal
 		parent.add_child(close)
 		close.finished.connect(close.queue_free)
 		close.play()
+		return close
 	else:
 		var spatial := AudioStreamPlayer3D.new()
 		spatial.stream = variants[index]
@@ -145,3 +148,4 @@ static func play(parent: Node3D, where: Vector3, id: String, first_person := fal
 		spatial.global_position = where
 		spatial.finished.connect(spatial.queue_free)
 		spatial.play()
+		return spatial
