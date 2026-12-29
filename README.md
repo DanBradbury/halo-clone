@@ -189,6 +189,13 @@ The nine multikill calls come from [Old-school arena FPS announcer voice lines b
 
 The sniper reloads layer three [CC0](https://creativecommons.org/publicdomain/zero/1.0/) recordings from Freesound. Both takes use excerpts from [Bolt Action Rifle Reload by AugustSandberg](https://freesound.org/people/AugustSandberg/sounds/508747/), [LoadMagazine.wav by TampaJoey](https://freesound.org/people/TampaJoey/sounds/588734/) and [Assault Rifle Reload by qubodup](https://freesound.org/people/qubodup/sounds/815879/). The clips were trimmed, pitch-shifted, filtered and mixed to fit the 1.45-second animation.
 
+The battle rifle, pistol, shotgun and rocket launcher reloads are also cut from CC0 Freesound recordings, by `tools/reload_audio.py`:
+
+- **Battle rifle:** [AK-47 unloaded and reloaded](https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/674742/) and [M16 reloaded while empty](https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/725397/) by serøutōnin//deprivəd, and [Assault Rifle Manipulation 01](https://freesound.org/people/GreenFireSound/sounds/348157/) by GreenFireSound.
+- **Pistol:** [Browning Hi-Power reloaded while empty](https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/674569/) by serøutōnin//deprivəd and [Beretta pistol reload](https://freesound.org/people/Physon712/sounds/580869/) by Physon712.
+- **Shotgun:** [SPAS 12 loaded with 3 shells](https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/882671/) by serøutōnin//deprivəd and [Loading Shotgun](https://freesound.org/people/Dentrabert/sounds/673317/) by Dentrabert.
+- **Rocket launcher:** [Inserting a rocket into an RPG-7](https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/725401/) by serøutōnin//deprivəd and [Mortar Shell Loading Slide 3](https://freesound.org/people/qubodup/sounds/854481/) by qubodup.
+
 ## Distribution
 
 The native build and SteamPipe workflow, OS-specific launch paths, and Playtest onboarding steps are in [the packaging guide](packaging/README.md). Publishing through Steam requires the publisher's Steamworks application, depot assignments, and Valve review.

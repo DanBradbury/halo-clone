@@ -482,8 +482,11 @@ func start_reload() -> void:
 
 @rpc("authority","call_local","reliable")
 func reload_sound(finished: bool, gun := "") -> void:
-	# Magazine guns play one recording of the whole reload, timed to its length.
-	if Sound.TAKES.has("reload_"+gun):
+	# The shotgun loads shell by shell, so each one is heard as it goes into the tube.
+	if finished and weapon=="shotgun":
+		Sound.play(self,eye(),"load_shell",local_player())
+	# Every other gun with its own recording plays the whole reload at once, timed to its length.
+	elif Sound.TAKES.has("reload_"+gun):
 		Sound.play(self,eye(),"reload_"+gun,local_player())
 	elif not Sound.TAKES.has("reload_"+weapon) or not finished:
 		Sound.play(self,eye(),"reload_close" if finished else "reload_open",local_player())
