@@ -54,6 +54,43 @@ func leap(from: Vector3, to: Vector3) -> void:
 		if tick > 10 and pilot.is_on_floor(): break
 	expect(absf(pilot.position.y-to.y) < .12 and Vector2(pilot.position.x-to.x,pilot.position.z-to.z).length() < 1.2,"Jump %s to %s landed at %s" % [from,to,pilot.position])
 
+## One jump at a run, tucking the feet after `tuck` ticks. A negative `tuck` never crouches.
+func hop(from: Vector3, to: Vector3, tuck: int) -> void:
+	pilot.flags = 0
+	await place(from+Vector3.UP*.03,to-from)
+	for tick in 12:
+		await physics_frame
+		pilot.simulate(STEP)
+	pilot.velocity = ((to-from)*Vector3(1,0,1)).normalized()*Pilot.RUN
+	pilot.wish = Vector2.UP
+	pilot.jump_queued = true
+	for tick in 200:
+		if tick == tuck: pilot.flags = Pilot.S_CROUCH
+		await physics_frame
+		pilot.simulate(STEP)
+		if tick > 5 and pilot.is_on_floor(): break
+	pilot.flags = 0
+	pilot.wish = Vector2.ZERO
+
+## The west yard's tall block is a skilled way up to the Rootway balcony: crouch jump, walk up the rock, crouch jump.
+func check_block_climb() -> void:
+	var turned := Basis(Vector3.UP,.3)
+	var block := Vector3(-28.6,0,-7.4)
+	var ground := block+turned*Vector3(2.6,0,-1.3)
+	var top := block+turned*Vector3(0,2.8,-1.3)
+	var rock := block+turned*Vector3(-.3,3.2,1.3)
+	var balcony := Vector3(-32.4,6,-2.4)
+	for climb: Array in [["block",ground,top],["balcony",rock,balcony]]:
+		for tuck in [6,24,42]:
+			await hop(climb[1],climb[2],tuck)
+			expect(absf(pilot.position.y-climb[2].y) < .1,"Crouch jump at tick %d to the %s ended at %s" % [tuck,climb[0],pilot.position])
+		await hop(climb[1],climb[2],-1)
+		expect(pilot.position.y < climb[2].y-.5,"A plain jump reaches the %s" % climb[0])
+	for side in [-.45,0.0,.45]:
+		await walk("Up the rock",[block+turned*Vector3(side,2.8,-1.5),block+turned*Vector3(side*.8,3.2,1.2)])
+	await walk("Down the rock",[rock,top])
+	pilot.wish = Vector2.ZERO
+
 func ray(a: Vector3, b: Vector3, mask := 1) -> Dictionary:
 	return arena.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a,b,mask))
 
@@ -172,6 +209,7 @@ func run() -> void:
 	for title: String in routes: await walk(title,routes[title])
 	for link in arena.travel_links:
 		if link.kind == "jump": await leap(link.from,link.to)
+	await check_block_climb()
 	await check_lifts()
 	check_spawns()
 	check_bounds()
