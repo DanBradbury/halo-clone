@@ -31,6 +31,7 @@ func _build() -> void:
 	_service()
 	_relay()
 	_dynamo()
+	_man_cannons()
 	_stock_station()
 	if DisplayServer.get_name() != "headless":
 		_weather()
@@ -252,7 +253,6 @@ func _relay() -> void:
 	_cover(-58,-34.6,6,Vector3(2,2.6,4.4),"relay")
 	_incline(Vector3(-38,6,-48),Vector3(-38,12,-30),5,"relay",.4)
 	_panel("x",-53.7,-42,-30,6,8.6,"shell",.6)
-	_cover(-32,-38.8,6,Vector3(1.6,1.25,3.4),"shell")
 	_bridge(Vector3(-30,6,-45),Vector3(-12,6,-45),8,"amber")
 	_panel("z",-24,-49,-44.4,6,8.6,"relay",.45)
 	_panel("z",-18,-45.6,-41,6,8.6,"east",.45)
@@ -304,6 +304,32 @@ func _dynamo() -> void:
 	_start(Vector3(51.5,0,32.5),Vector3(53,0,38))
 	_start(Vector3(57.5,0,33.5),Vector3(54,0,38))
 	_pylon(Vector3(38,0,51),"dynamo")
+
+func _man_cannons() -> void:
+	# Two pairs, one along each open side of the yard. Each joins a tower to the wing diagonally beyond it,
+	# the longest walks on the station, and leaves over a lethal drop.
+	_launcher(Vector3(-62,6,17.5),Vector3(26.5,0,51.5),3.6,"amber")
+	_launcher(Vector3(20,0,37.5),Vector3(-50.5,6,18),3.6,"amber")
+	_launcher(Vector3(60,6,-34.5),Vector3(-51,6,-35),3.9,"mint")
+	_launcher(Vector3(-32,6,-38.5),Vector3(57,6,-29.5),3.6,"mint")
+
+## A cannon and its housing: a dark pad between two rails, with a pair of raked fins aimed up the arc.
+func _launcher(at: Vector3, landing: Vector3, seconds: float, stripe: String) -> void:
+	_cannon(at,landing,seconds,AMBER if stripe == "amber" else MINT)
+	var launch: Vector3 = cannons[-1].launch
+	var yaw := atan2(-launch.x,-launch.z)
+	var tilt := atan2(launch.y,Vector2(launch.x,launch.z).length())
+	var frame := Basis(Vector3.UP,yaw)
+	var place := func(offset: Vector3, size: Vector3, surface: String, solid := false, pitch := 0.0) -> void:
+		_box(at+frame*offset,size,surface,solid,Vector3(pitch,yaw,0))
+	place.call(Vector3(0,.012,0),Vector3(2.3,.03,3.0),"monolith")
+	for i in 3: place.call(Vector3(0,.03,.85-i*.75),Vector3(1.5,.02,.12),stripe)
+	for s: int in [-1,1]:
+		place.call(Vector3(s*1.32,.4,.1),Vector3(.36,.8,3.0),"shell",true)
+		place.call(Vector3(s*1.32,.08,.1),Vector3(.44,.16,3.08),"monolith")
+		place.call(Vector3(s*1.32,.82,.1),Vector3(.2,.05,2.9),stripe)
+		place.call(Vector3(s*1.36,1.15,-1.2),Vector3(.3,.75,2.6),"monolith",true,tilt)
+		place.call(Vector3(s*1.19,1.15,-1.2),Vector3(.06,.14,2.3),stripe,false,tilt)
 
 func _stock_station() -> void:
 	skull_home = Vector3(0,6,0)

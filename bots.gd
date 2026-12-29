@@ -235,7 +235,8 @@ func _follow_route() -> Vector3:
 			return (flat/(maxf(flight,.1)*Player.RUN)).limit_length(1.0)
 		if flat.length() > .35 or absf(to_exit.y) > .45:
 			var steering := to_exit
-			if (link_kind == "gate" and to_exit.length() > 5) or (link_kind == "lift" and actor.jet_time <= 0 and actor.position.y < link_goal.y-.5):
+			if (link_kind == "gate" and to_exit.length() > 5) or (link_kind == "lift" and actor.jet_time <= 0 and actor.position.y < link_goal.y-.5) \
+					or (link_kind == "cannon" and not actor.cannon_flight and flat.length() > 12):
 				steering = link_entry-actor.position
 			return Vector3(steering.x,0,steering.z).normalized()
 		link_time = 0
@@ -252,11 +253,12 @@ func _follow_route() -> Vector3:
 				link_kind = link.kind
 				link_entry = link.from
 				link_time = 1.75 if link.kind == "lift" else 1.35
+				if link.kind == "cannon": link_time = link.seconds+1.0
 				if link.kind == "jump":
 					link_time = _landing_time(Player.JUMP_SPEED,link_goal.y-actor.position.y) + .30
 					actor.perform_action("jump")
 				var toward: Vector3 = link.to-actor.position
-				if link.kind in ["gate","lift"]: toward = link.from-actor.position
+				if link.kind in ["gate","lift","cannon"]: toward = link.from-actor.position
 				return Vector3(toward.x,0,toward.z).normalized()
 		var to_waypoint: Vector3 = route[waypoint] - actor.global_position
 		to_waypoint.y = 0
