@@ -68,7 +68,7 @@ The aim assist only works while a controller is in use. Near a visible enemy the
 
 Each life starts with a battle rifle, a pistol, and two frag grenades. Aim and press G to throw. Frags bounce off the arena before detonating. An exposed player with shield loses the shield and keeps their health. Against an unshielded player, damage falls off with distance. Solid cover blocks the blast. You can also carry two sticky grenades, found on every map. On The Arena, the shotgun sits beneath the central platform. Take a perimeter ramp for the sniper or sword, then jump the exposed gap to the rocket launcher. To climb the striped cover blocks directly, jump toward an edge and tuck your legs with Ctrl near the apex.
 
-The 36-round battle rifle fires three-round bursts at 15 rounds per second within each burst. There is a 0.35-second pause after the last shot before the next burst, averaging about 372 rounds per minute. The rifle has 2× zoom. Headshots deal 12 damage and body shots 8, so a fully shielded player falls to the first round of the fourth burst with perfect headshots (1.45 seconds) or to five bursts of body shots (2.07 seconds). A sniper headshot always kills, whatever the target's health and shield; a body shot deals 70 damage. The shotgun reloads one shell at a time. Press fire to interrupt the reload and shoot as soon as the pump is ready. If the shotgun is empty, it loads one shell first. A centred shotgun blast kills in one shot up to 4 metres. Beyond that its pellets fade as well as spread, down to a fifth of their damage at 14 metres: two blasts kill at 6 metres and four at 10. The pistol fires once per click, up to three or four shots per second; holding fire does nothing more. Headshots deal 18 damage and body shots 14, so it needs seven headshots (1.70 seconds) or nine body shots (2.27 seconds), always a little behind the rifle. Every weapon's reticle turns red when it points at a visible enemy. Aim a rocket at the floor to trade some health for extra height.
+The 36-round battle rifle fires three-round bursts at 15 rounds per second within each burst. There is a 0.35-second pause after the last shot before the next burst, averaging about 372 rounds per minute. The rifle has 2× zoom. Headshots deal 12 damage and body shots 8, so a fully shielded player falls to the first round of the fourth burst with perfect headshots (1.45 seconds) or to five bursts of body shots (2.07 seconds). A sniper headshot always kills, whatever the target's health and shield; a body shot deals 70 damage. The rocket launcher and sniper start reloading by themselves after the last loaded round, if there is spare ammo. The shotgun and rocket launcher reload one round at a time. Once a round is in, press fire to stop reloading and lower the gun, which takes 0.3 seconds, then press again to shoot. A centred shotgun blast kills in one shot up to 4 metres. Beyond that its pellets fade as well as spread, down to a fifth of their damage at 14 metres: two blasts kill at 6 metres and four at 10. The pistol fires once per click, up to three or four shots per second; holding fire does nothing more. Headshots deal 18 damage and body shots 14, so it needs seven headshots (1.70 seconds) or nine body shots (2.27 seconds), always a little behind the rifle. Every weapon's reticle turns red when it points at a visible enemy. Aim a rocket at the floor to trade some health for extra height.
 
 Press Q once to switch, even in the middle of a burst or a melee swing: the switch happens as soon as that is over, without waiting for the gun to recover. The new gun is ready a quarter of a second later. A gun keeps recovering while it is away, so switching back and forth does not make it fire faster.
 
@@ -89,6 +89,12 @@ Run over grenades to fill up to two of that type. There is no need to press anyt
 You can carry two frags and two stickies. Press C to choose which G throws; the lit counter at the top left is next. When one type runs out, the other takes over.
 
 A sticky glows blue and holds on to the first thing it touches, whether a wall, the floor or a player. It goes off 1.6 seconds later. Whoever is wearing it dies, full shield or not, and anyone close by is hurt as they would be by a frag. If its victim dies first it drops to the ground and still goes off.
+
+## Grenade jumping
+
+Your own grenade lifts you if it goes off beneath you, like a smaller rocket jump. Look straight down, throw, and jump about a third of a second before it blows. A good one reaches 5 to 6 metres, against 2.3 for a normal jump. The push is straight up, so steer in the air. Stickies stay where they land, so they are easier to line up than frags, which roll.
+
+It costs 20 to 35 points of shield, and more the closer you are to the blast. Your own grenades do half damage to you, and no longer strip your whole shield. Other players' grenades hurt as much as ever and never lift you. The numbers are the `BLAST_` constants and `FRAG_SELF` in `player.gd`.
 
 ## Shotty/Sniper
 
@@ -169,6 +175,7 @@ After importing the project, run these checks from the repository root. Close an
 ```sh
 godot --headless --fixed-fps 60 --path . --script res://tests/battle_rifle.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/pistol.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/reloads.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/kill_times.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/weapon_switch.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/gamepad.gd
@@ -187,6 +194,7 @@ godot --headless --fixed-fps 60 --path . --script res://tests/shotty_sniper.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/shotties_swords.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/sticky_grenades.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/motion_tracker.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/grenade_jump.gd
 godot --headless --path . --script res://tests/match_presentation.gd
 godot --headless --path . --script res://tests/steam_lobby.gd
 godot --headless --path . --script res://tests/menu_scroll.gd
@@ -200,12 +208,15 @@ The nine multikill calls come from [Old-school arena FPS announcer voice lines b
 
 The sniper reloads layer three [CC0](https://creativecommons.org/publicdomain/zero/1.0/) recordings from Freesound. Both takes use excerpts from [Bolt Action Rifle Reload by AugustSandberg](https://freesound.org/people/AugustSandberg/sounds/508747/), [LoadMagazine.wav by TampaJoey](https://freesound.org/people/TampaJoey/sounds/588734/) and [Assault Rifle Reload by qubodup](https://freesound.org/people/qubodup/sounds/815879/). The clips were trimmed, pitch-shifted, filtered and mixed to fit the 1.45-second animation.
 
-The battle rifle, pistol, shotgun and rocket launcher reloads are also cut from CC0 Freesound recordings, by `tools/reload_audio.py`:
+The other reloads are also cut from CC0 Freesound recordings, by `tools/reload_audio.py`:
 
 - **Battle rifle:** [AK-47 unloaded and reloaded](https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/674742/) and [M16 reloaded while empty](https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/725397/) by serøutōnin//deprivəd, and [Assault Rifle Manipulation 01](https://freesound.org/people/GreenFireSound/sounds/348157/) by GreenFireSound.
 - **Pistol:** [Browning Hi-Power reloaded while empty](https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/674569/) by serøutōnin//deprivəd and [Beretta pistol reload](https://freesound.org/people/Physon712/sounds/580869/) by Physon712.
 - **Shotgun:** [SPAS 12 loaded with 3 shells](https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/882671/) by serøutōnin//deprivəd and [Loading Shotgun](https://freesound.org/people/Dentrabert/sounds/673317/) by Dentrabert.
 - **Rocket launcher:** [Inserting a rocket into an RPG-7](https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/725401/) by serøutōnin//deprivəd and [Mortar Shell Loading Slide 3](https://freesound.org/people/qubodup/sounds/854481/) by qubodup.
+- **SMG:** [Uzi reloaded while empty](https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/677160/) by serøutōnin//deprivəd.
+- **Crystal seeker:** [SciFi Gun Magazine In and Out](https://freesound.org/people/Lilrandy2009/sounds/836546/) by Lilrandy2009, [Ice dropped into glass](https://freesound.org/people/dr19/sounds/427090/) by dr19 and [Atonal Crystal Chime Transition](https://freesound.org/people/newlocknew/sounds/773403/) by newlocknew.
+- **Energy repeater:** [SciFi Gun Magazine In and Out](https://freesound.org/people/Lilrandy2009/sounds/836546/) by Lilrandy2009, [Arming a Sci-Fi Gun](https://freesound.org/people/jackolous/sounds/645778/) by jackolous, [Tesla Tower Zap](https://freesound.org/people/el_boss/sounds/853286/) by el_boss and [Mortar Shell Loading Slide 3](https://freesound.org/people/qubodup/sounds/854481/) by qubodup.
 
 The footsteps and landings are cut by the same script from a CC0 Freesound recording, [Jogging Past Footsteps Back and Forth in Tennis Shoes on Sidewalk 2](https://freesound.org/people/dhallcomposer/sounds/505296/) by dhallcomposer.
 

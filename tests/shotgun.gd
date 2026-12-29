@@ -31,25 +31,15 @@ func check_reload(p: Pilot) -> void:
 	expect(p.ammo.shotgun == 1 and p.reserve.shotgun == 3 and p.reload_left > 0,"first shell did not load alone")
 	p.weapons_tick(Pilot.Moves.SHELL_TIME+.05)
 	expect(p.ammo.shotgun == 2 and p.reserve.shotgun == 2,"second shell did not load alone")
-	p.perform_action("fire")
-	expect(p.ammo.shotgun == 1 and p.reload_left == 0 and p.reserve.shotgun == 2,"tap did not interrupt reload")
-	p.perform_action("reload")
-	p.perform_action("fire")
-	expect(p.ammo.shotgun == 1 and p.reload_left == 0,"reload bypassed pump recovery")
-	p.weapons_tick(p.cooldown)
-	expect(p.ammo.shotgun == 0 and p.reserve.shotgun == 2,"tap lost during pump recovery")
-	p.weapons_tick(p.cooldown)
+	p.ammo.shotgun = 0
+	p.reserve.shotgun = 2
 	p.start_reload()
 	p.perform_action("fire")
 	p.weapons_tick(first)
-	expect(p.ammo.shotgun == 0 and p.reserve.shotgun == 1 and p.cooldown > 0 and p.reload_left == 0,"empty tap did not fire first shell")
-	p.weapons_tick(p.cooldown)
-	p.reserve.shotgun = 3
-	p.start_reload()
-	p.flags = Pilot.S_SHOOT
-	p.weapons_tick(first)
-	p.flags = 0
-	expect(p.ammo.shotgun == 0 and p.reserve.shotgun == 2 and p.reload_left == 0,"held fire did not interrupt on first shell")
+	expect(p.ammo.shotgun == 1 and p.reload_left > 0,"click before the first shell was in stopped the reload")
+	p.reload_left = 0
+	p.ammo.shotgun = 0
+	p.reserve.shotgun = 2
 	p.start_reload()
 	p.weapons_tick(5)
 	expect(p.ammo.shotgun == 2 and p.reserve.shotgun == 0 and p.reload_left == 0,"reload did not stop at empty reserve")

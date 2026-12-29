@@ -24,11 +24,13 @@ SOURCES = {
     "spas": "882671_7157894", "handling": "673317_14265036",
     "rpg": "725401_7157894", "mortar": "854481_71257",
     "jogger": "505296_7678208",
+    "uzi": "677160_7157894", "scifi": "836546_14143165", "charge": "645778_3371712",
+    "zap": "853286_9129912", "ice": "427090_5984825", "chime": "773403_5828667",
 }
 
-# Each cue is its length, then takes made of (source, from, to, hit, at, gain, pitch).
+# Each cue is its length, then takes made of (source, from, to, hit, at, gain, pitch[, fade]).
 # from, to and hit are seconds into the recording. The hit lands `at` seconds into the cue,
-# matching the hands in player/moves.gd. Below 1, pitch makes a part sound bigger and slower.
+# matching the hands in player/moves.gd. fade is how long the end takes to die away. Below 1, pitch makes a part sound bigger and slower.
 CUES = {
     # Magazine out at .27 and home at .71, then the bolt back at 1.10 and released at 1.20.
     "reload_br": (1.45, [
@@ -55,16 +57,47 @@ CUES = {
         [("spas", .945, 1.20, .985, .045, .9, .92)],
         [("spas", 1.655, 1.90, 1.70, .045, .9, .92)],
     ]),
-    # Unlatched, a rocket seated in each tube at .78 and 1.67, then latched.
-    "reload_rocket": (2.10, [
+    # Unlatched, then the first rocket seated at .78.
+    "reload_rocket": (1.04, [
         [("rpg", .25, .50, .32, .12, .45, .85),
-         ("rpg", 6.28, 6.80, 6.60, .78, .85, .84), ("mortar", .13, .32, .18, .78, .55, .80),
-         ("rpg", 6.28, 6.80, 6.60, 1.67, .85, .80), ("mortar", .13, .32, .18, 1.67, .55, .76),
-         ("rpg", 7.46, 7.74, 7.52, 1.92, .50, .85)],
+         ("rpg", 6.28, 6.80, 6.60, .78, .85, .84), ("mortar", .13, .32, .18, .78, .55, .80)],
         [("rpg", .25, .50, .32, .12, .45, .82),
-         ("rpg", 6.28, 6.80, 6.60, .78, .85, .80), ("mortar", .13, .32, .18, .78, .55, .76),
-         ("rpg", 3.62, 4.02, 3.84, 1.67, .85, .80), ("mortar", .13, .32, .18, 1.67, .55, .80),
-         ("rpg", 7.46, 7.74, 7.52, 1.92, .50, .82)],
+         ("rpg", 6.28, 6.80, 6.60, .78, .85, .80), ("mortar", .13, .32, .18, .78, .55, .76)],
+    ]),
+    # A second rocket, from the moment the hand goes back for it.
+    "load_rocket": (.88, [
+        [("rpg", 6.28, 6.80, 6.60, .62, .85, .80), ("mortar", .13, .32, .18, .62, .55, .76)],
+        [("rpg", 3.62, 4.02, 3.84, .62, .85, .80), ("mortar", .13, .32, .18, .62, .55, .80)],
+    ]),
+    # Latched as the launcher comes down.
+    "close_rocket": (.30, [
+        [("rpg", 7.46, 7.74, 7.52, .07, .50, .85)],
+        [("rpg", 7.46, 7.74, 7.52, .07, .50, .82)],
+    ]),
+    # Side magazine out at .28 and home at .71, then the bolt back at 1.10 and released at 1.20.
+    "reload_smg": (1.45, [
+        [("uzi", .20, .46, .395, .28, .45, 1.04), ("uzi", 1.80, 2.22, 2.055, .71, .85, 1.04),
+         ("uzi", 3.04, 3.26, 3.14, 1.10, .50, 1.05), ("uzi", 3.40, 3.72, 3.52, 1.20, .90, 1.04)],
+        [("uzi", .20, .46, .395, .28, .45, 1.0), ("uzi", 1.80, 2.22, 2.055, .71, .85, 1.0),
+         ("uzi", 3.04, 3.26, 3.14, 1.10, .50, 1.01), ("uzi", 3.40, 3.72, 3.52, 1.20, .90, 1.0)],
+    ]),
+    # Spent rack lifted at .23, a fresh one set down at .70 and slapped home at 1.02, where the needles ring.
+    "reload_crystal": (1.45, [
+        [("scifi", 1.17, 1.50, 1.21, .22, .35, .95), ("ice", 5.86, 6.02, 5.89, .26, .30, .90),
+         ("scifi", 6.48, 6.80, 6.60, .70, .60, 1.0), ("ice", 4.81, 5.15, 4.84, .71, .40, .85, .2),
+         ("scifi", 2.94, 3.20, 3.05, 1.02, .90, .90), ("chime", 1.10, 1.52, 1.12, 1.04, .24, 1.0, .3)],
+        [("scifi", 1.17, 1.50, 1.21, .22, .35, .91), ("ice", 6.06, 6.24, 6.09, .26, .30, .92),
+         ("scifi", 6.48, 6.80, 6.60, .70, .60, .96), ("ice", 1.72, 2.05, 1.75, .71, .40, .85, .2),
+         ("scifi", 10.22, 10.52, 10.35, 1.02, .90, .88), ("chime", 7.00, 7.42, 7.02, 1.04, .24, 1.0, .3)],
+    ]),
+    # Cell unlocked at .19, drawn out at .27, seated at .70 and locked at .98, when the arc comes back.
+    "reload_repeater": (1.45, [
+        [("charge", .22, .32, .24, .19, .45, .90), ("scifi", 1.17, 1.50, 1.21, .27, .30, .75),
+         ("scifi", 6.48, 6.80, 6.60, .70, .80, .75), ("mortar", .13, .32, .18, .70, .45, .85),
+         ("charge", .43, .76, .553, .98, .85, .85), ("zap", .30, .72, .32, 1.00, .5, 1.0, .3)],
+        [("charge", .22, .32, .24, .19, .45, .86), ("scifi", 1.17, 1.50, 1.21, .27, .30, .72),
+         ("scifi", 2.94, 3.25, 3.05, .70, .80, .74), ("mortar", .13, .32, .18, .70, .45, .81),
+         ("charge", .43, .76, .553, .98, .85, .82), ("zap", .60, 1.02, .62, 1.00, .5, .97, .3)],
     ]),
 }
 # A jogger in tennis shoes. Light, short steps that stay out of the way of the guns.
@@ -96,10 +129,10 @@ def recording(name):
 def mix(name, seconds, takes):
     for number, parts in enumerate(takes, 1):
         out = np.zeros(round(seconds * RATE))
-        for source, start, stop, hit, at, gain, pitch in parts:
+        for source, start, stop, hit, at, gain, pitch, *fade in parts:
             x = recording(source)[round(start * RATE):round(stop * RATE)]
             x = np.interp(np.arange(0, len(x) - 1, pitch), np.arange(len(x)), x)
-            ease = [round(.004 * RATE), round(.05 * RATE)]
+            ease = [round(.004 * RATE), round((fade[0] if fade else .05) * RATE)]
             x[:ease[0]] *= np.linspace(0, 1, ease[0])
             x[-ease[1]:] *= np.linspace(1, 0, ease[1]) ** 2
             x *= gain / np.max(np.abs(x))

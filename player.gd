@@ -19,6 +19,13 @@ const Moves = preload("res://player/moves.gd")
 const Gamepad = preload("res://player/gamepad.gd")
 const Matches = preload("res://match_options.gd")
 const FRAG_RADIUS := 6.0
+const FRAG_DAMAGE := 75.0
+# Grenade jumping: your own grenade going off beneath you throws you upward, like a smaller rocket jump. A blast adds
+# up to BLAST_LIFT to your climb but never takes it past BLAST_CLIMB, so the timing can be a little off.
+const BLAST_LIFT := 10.0
+const BLAST_CLIMB := 8.5
+## Your own grenade does this share of its damage to you. Your shield soaks it up first, and is not stripped outright.
+const FRAG_SELF := .5
 ## The most of each grenade type anyone can carry.
 const GRENADE_LIMIT := 2
 ## Metres per second along the line of sight, plus a little upward so a level throw carries.
@@ -40,6 +47,10 @@ const SHOTGUN_FAINT := .2
 const INTERVAL := {"br":BR_BURST_INTERVAL,"pistol":.28,"shotgun":.88,"rocket":1.0,"sniper":.9,"sword":.8,"smg":.088,"repeater":.14,"crystal":.19}
 # These fire once per press of the trigger. Holding it down does nothing more.
 const SEMI_AUTO := ["pistol"]
+# These take one round at a time. Once there is a round to fire, pressing fire ends the reload and lowers the gun.
+const LOADS_SINGLY := ["shotgun","rocket"]
+# These start reloading by themselves once the last loaded round is gone.
+const AUTO_RELOAD := ["rocket","sniper"]
 const HEIGHT := 1.90
 const CROUCH_HEIGHT := 1.14
 const RUN := 5.6
@@ -107,6 +118,11 @@ var stowed := "br"
 var ammo := {}
 var reserve := {}
 var reload_left := 0.0
+# Time left bringing the gun down from a reload that was cut short.
+var lower_left := 0.0
+# The press that cut a reload short fires nothing, however long it is held.
+var trigger_spent := false
+var reload_voice: Node
 var kick := 0.0
 var targeted := false
 var aiming := false
@@ -258,6 +274,8 @@ func equip(id: String) -> void:
 	if id == "flag" and weapon != "flag": stowed = weapon
 	weapon = id
 	reload_left = 0
+	lower_left = 0
+	trigger_spent = false
 	swap_wanted = false
 	fire_queued = false
 	burst_left = 0
@@ -445,12 +463,12 @@ func perform_action(action: String) -> void:
 			if weapon=="flag":
 				# Both hands are on the pole: all it can do is swing.
 				melee_wanted = .22
-			elif weapon=="shotgun" and reload_left>0:
-				# Remember even a short tap until a shell is seated and the pump is ready.
+			elif weapon in LOADS_SINGLY and reload_left>0:
+				_cut_reload()
+			elif lower_left>0:
+				# A second press on the way down goes off as soon as the gun is ready.
+				trigger_spent = false
 				fire_queued = true
-				if ammo.shotgun>0:
-					reload_left = 0
-					if cooldown<=0.000001: trigger()
 			elif weapon in SEMI_AUTO:
 				# A press just before the gun has recovered still counts, so quick clicking loses no shots.
 				if reload_left<=0 and cooldown<=INTERVAL[weapon]:
@@ -472,28 +490,40 @@ func perform_action(action: String) -> void:
 
 ## Only a burst, a lunge or a melee swing holds a switch up. A gun recovers from its last shot in its holster.
 func _try_swap() -> void:
-	if not swap_wanted or burst_left>0 or dash_left>0 or melee_rest>MELEE_REST-MELEE_SWING+.000001: return
+	if not swap_wanted or burst_left>0 or _swinging(): return
 	gun_rest[weapon] = cooldown
 	equip(inventory[1] if weapon==inventory[0] else inventory[0])
 	cooldown = maxf(DRAW_TIME,gun_rest.get(weapon,0.0))
+
+func _swinging() -> bool:
+	return dash_left>0 or melee_rest>MELEE_REST-MELEE_SWING+.000001
+
+## Lowers the gun with the rounds it has so far. An empty gun carries on, and so does one that is nearly down already.
+func _cut_reload() -> void:
+	if ammo[weapon]<=0 or (not _wants_rounds() and reload_left<=Moves.LOWER_TIME): return
+	reload_left = 0
+	lower_left = Moves.LOWER_TIME
+	cooldown = maxf(cooldown,Moves.LOWER_TIME)
+	trigger_spent = true
+	actor_event(reload_sound,["close_rocket" if weapon=="rocket" else "",true])
 
 func start_reload() -> void:
 	if weapon!="sword" and reload_left<=0 and burst_left==0 and ammo[weapon]<CAPACITY.get(weapon,0) and reserve[weapon]>0:
 		tether.stop()
 		if weapon in SEMI_AUTO: fire_queued = false
 		reload_left = Moves.duration(weapon)
-		actor_event(reload_sound,[false,weapon])
+		lower_left = 0
+		trigger_spent = false
+		# Most guns have one recording of the whole reload, timed to its length. The shotgun and
+		# rocket launcher follow it with a sound for each further step.
+		var cue := "reload_"+weapon
+		actor_event(reload_sound,[cue if Sound.TAKES.has(cue) else "reload_open"])
 
 @rpc("authority","call_local","reliable")
-func reload_sound(finished: bool, gun := "") -> void:
-	# The shotgun loads shell by shell, so each one is heard as it goes into the tube.
-	if finished and weapon=="shotgun":
-		Sound.play(self,eye(),"load_shell",local_player())
-	# Every other gun with its own recording plays the whole reload at once, timed to its length.
-	elif Sound.TAKES.has("reload_"+gun):
-		Sound.play(self,eye(),"reload_"+gun,local_player())
-	elif not Sound.TAKES.has("reload_"+weapon) or not finished:
-		Sound.play(self,eye(),"reload_close" if finished else "reload_open",local_player())
+func reload_sound(cue: String, cut := false) -> void:
+	# A round that never went in should not be heard going in.
+	if cut and is_instance_valid(reload_voice): reload_voice.queue_free()
+	reload_voice = Sound.play(self,eye(),cue,local_player())
 
 func set_stance(low: bool) -> void:
 	crouched = low
@@ -541,7 +571,9 @@ func simulate(delta: float) -> void:
 	velocity.x = planar.x+motion_push.x
 	velocity.z = planar.y+motion_push.z
 	if jump_queued and is_on_floor():
-		velocity.y = JUMP_SPEED
+		# Jumping in the same instant as a blast must not lose what it gave, nor climb any faster than jumping just before.
+		var rising := maxf(velocity.y,0)
+		velocity.y = maxf(rising,minf(rising+JUMP_SPEED,BLAST_CLIMB))
 	elif not is_on_floor():
 		velocity.y -= GRAVITY*delta
 	jump_queued = false
@@ -646,7 +678,7 @@ func _landed() -> void:
 
 func _boots(id: String, trim: float) -> void:
 	# Your own boots stay well under everyone else's.
-	Sound.play(get_parent(),global_position,id,local_player(),trim-(11.0 if local_player() else 0.0))
+	Sound.play(self,global_position,id,local_player(),trim-(11.0 if local_player() else 0.0))
 
 func _physics_process(delta: float) -> void:
 	var server := multiplayer.is_server()
@@ -709,6 +741,7 @@ func _physics_process(delta: float) -> void:
 			input_state.rpc_id(1,wish,flags,rotation.y,pitch,travel_revision)
 	if alive:
 		var replica := _replica()
+		if weapon=="rocket" and reload_left>0: avatar.reload_tube = clampi(ammo.rocket-int(reload_left<=Moves.ROCKET_SEATED),0,1)
 		avatar.pose(delta,global_basis.inverse()*motion(),net_grounded if replica else is_on_floor(),
 			crouched,net_aiming if replica else aiming,pitch,weapon,reload_left)
 	elif server and ragdoll and not snapshot_peers.is_empty():
@@ -798,10 +831,10 @@ func view_tick(delta: float) -> void:
 	offset.y -= .045*avatar.throw_weight
 	var handling := {}
 	if avatar.reload_clock > 0:
-		handling = Moves.handling(weapon,avatar.reload_clock)
+		handling = avatar.reload_handling(weapon)
 		var length := Moves.duration(weapon)
-		var up := smoothstep(0.0,.20,avatar.reload_clock)
-		if weapon != "shotgun": up *= 1.0-smoothstep(length-.30,length,avatar.reload_clock)
+		var up := smoothstep(0.0,.20,avatar.reload_clock)*avatar.reload_raised
+		if weapon != "shotgun": up *= 1.0-smoothstep(length-(Moves.ROCKET_CLOSE if weapon == "rocket" else .30),length,avatar.reload_clock)
 		# Bring the gun up into view so the hands can be seen working.
 		offset += (Vector3(-.03,.035,-.10) if weapon == "pistol" else Vector3(-.08,-.02,-.27) if weapon == "rocket" else Vector3(-.06,.075,-.17))*up
 		offset += Basis.from_euler(handling.turn)*(handling.move as Vector3)
@@ -905,22 +938,44 @@ func aimed_enemy(distance: float, min_dot: float):
 			best_dot = dot
 	return best
 
-func _reload_tick(delta: float, firing: bool) -> void:
-	if weapon=="shotgun" and firing and ammo.shotgun>0:
-		reload_left = 0
+func _reload_tick(delta: float) -> void:
+	if weapon=="rocket":
+		_rocket_reload_tick(delta)
 		return
 	reload_left -= delta
 	# Carry any fractional tick into the next shell.
 	while reload_left<=0.000001:
-		var count := mini(CAPACITY[weapon]-ammo[weapon],reserve[weapon])
-		if weapon=="shotgun": count = mini(1,count)
-		reserve[weapon] -= count
-		ammo[weapon] += count
-		actor_event(reload_sound,[true,""])
-		if weapon!="shotgun" or firing or ammo.shotgun>=CAPACITY.shotgun or reserve.shotgun<=0:
+		_load_rounds(1 if weapon=="shotgun" else CAPACITY[weapon])
+		if weapon=="shotgun": actor_event(reload_sound,["load_shell"])
+		elif not Sound.TAKES.has("reload_"+weapon): actor_event(reload_sound,["reload_close"])
+		if weapon!="shotgun" or not _wants_rounds():
 			reload_left = 0
 			return
 		reload_left += Moves.SHELL_TIME
+
+## A rocket counts once it is seated, a little before the hand comes away. Then the next goes in, or the launcher comes down.
+func _rocket_reload_tick(delta: float) -> void:
+	var before := reload_left
+	reload_left -= delta
+	while true:
+		if before>Moves.ROCKET_SEATED and reload_left<=Moves.ROCKET_SEATED:
+			_load_rounds(1)
+		if before<=Moves.ROCKET_CLOSE or reload_left>Moves.ROCKET_CLOSE: break
+		if not _wants_rounds():
+			actor_event(reload_sound,["close_rocket"])
+			break
+		before = Moves.ROCKET_CLOSE+Moves.ROCKET_TIME
+		reload_left += Moves.ROCKET_TIME
+		actor_event(reload_sound,["load_rocket"])
+	reload_left = maxf(0,reload_left)
+
+func _wants_rounds() -> bool:
+	return ammo[weapon]<CAPACITY[weapon] and reserve[weapon]>0
+
+func _load_rounds(most: int) -> void:
+	var count := mini(most,mini(CAPACITY[weapon]-ammo[weapon],reserve[weapon]))
+	reserve[weapon] -= count
+	ammo[weapon] += count
 
 func weapons_tick(delta: float) -> void:
 	recovery = maxf(0,recovery-delta)
@@ -932,7 +987,10 @@ func weapons_tick(delta: float) -> void:
 	melee_wanted = maxf(0,melee_wanted-delta)
 	if melee_wanted>0 and melee_rest<=0 and dash_left<=0 and not (weapon=="sword" and cooldown>0): _melee()
 	if reload_left>0:
-		_reload_tick(delta,(flags & S_SHOOT)!=0 or fire_queued)
+		_reload_tick(delta)
+	lower_left = maxf(0,lower_left-delta)
+	# Waits for the gun to be down, since a remote player's button can be reported a moment after the press.
+	if lower_left<=0 and (flags & S_SHOOT)==0: trigger_spent = false
 	if burst_left>0:
 		burst_clock -= delta
 		if burst_clock<=0.000001:
@@ -946,8 +1004,10 @@ func weapons_tick(delta: float) -> void:
 			trigger()
 		else:
 			tether.stop()
-	elif (((flags & S_SHOOT)!=0 and weapon not in SEMI_AUTO) or fire_queued) and cooldown<=0.000001 and reload_left<=0:
+	elif (((flags & S_SHOOT)!=0 and weapon not in SEMI_AUTO and not trigger_spent) or fire_queued) and cooldown<=0.000001 and reload_left<=0:
 		trigger()
+	# Checked every tick, not just on the shot, so an empty gun also reloads after a switch, a blow or an ammo pickup.
+	if weapon in AUTO_RELOAD and ammo[weapon]<=0 and not _swinging(): start_reload()
 
 func trigger() -> void:
 	fire_queued = false
@@ -1122,7 +1182,11 @@ func detonate_frag(point: Vector3, cause := "frag_grenade", wearer: Node3D = nul
 			continue
 		var damage: float = actor.shield
 		if damage <= 0.0:
-			damage = 75.0*(1.0-distance/FRAG_RADIUS)
+			damage = FRAG_DAMAGE*(1.0-distance/FRAG_RADIUS)
+		if actor == self:
+			damage = FRAG_DAMAGE*FRAG_SELF*(1.0-distance/FRAG_RADIUS)
+			var lift := _blast_jump(point)
+			if lift > 0: apply_impulse(Vector3.UP*lift)
 		if actor == wearer: damage = actor.shield+actor.health
 		actor.hurt(damage,peer_id,cause,point)
 		if actor != self:
@@ -1130,6 +1194,16 @@ func detonate_frag(point: Vector3, cause := "frag_grenade", wearer: Node3D = nul
 			if not actor.alive: killed = true
 	if hit_any:
 		feedback(killed)
+
+## The upward push from your own grenade going off at `point`. One that is beside you or overhead gives none.
+func _blast_jump(point: Vector3) -> float:
+	# Judged from the head, so that a frag still bouncing at your waist counts as beneath you.
+	var away := global_position+Vector3.UP*capsule.height*.85-point
+	var force := smoothstep(.35,.8,away.normalized().y)*maxf(0,1.0-away.length()/FRAG_RADIUS)
+	if force <= 0: return 0.0
+	# A fall is broken first, so a late blast still lifts. Someone already climbing faster keeps their speed.
+	var rising := maxf(velocity.y,0)
+	return maxf(rising,minf(rising+BLAST_LIFT*force,BLAST_CLIMB))-velocity.y
 
 func rockets_tick(delta: float) -> void:
 	for i in range(rocket_list.size()-1,-1,-1):
