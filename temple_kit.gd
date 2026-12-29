@@ -271,7 +271,7 @@ func _cannon(at: Vector3, landing: Vector3, seconds: float, tint: Color) -> void
 	var launch := lob(goal-pad,seconds,Pilot.GRAVITY)
 	var light: ManCannon
 	if DisplayServer.get_name() != "headless":
-		light = ManCannon.new(pad,launch,Pilot.GRAVITY,tint)
+		light = ManCannon.new(pad,launch,tint)
 		add_child(light)
 		Look.glow_pool(self,goal+Vector3.UP*.06,1.5,tint,.4,1.0)
 	cannons.append({"at": pad, "to": goal, "seconds": seconds, "launch": launch, "light": light})

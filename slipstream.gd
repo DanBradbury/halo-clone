@@ -313,23 +313,20 @@ func _man_cannons() -> void:
 	_launcher(Vector3(60,6,-34.5),Vector3(-51,6,-35),3.9,"mint")
 	_launcher(Vector3(-32,6,-38.5),Vector3(57,6,-29.5),3.6,"mint")
 
-## A cannon and its housing: a dark pad between two rails, with a pair of raked fins aimed up the arc.
+## A cannon and the two arms of its housing, which look/man_cannon.gd draws.
 func _launcher(at: Vector3, landing: Vector3, seconds: float, stripe: String) -> void:
 	_cannon(at,landing,seconds,AMBER if stripe == "amber" else MINT)
 	var launch: Vector3 = cannons[-1].launch
 	var yaw := atan2(-launch.x,-launch.z)
 	var tilt := atan2(launch.y,Vector2(launch.x,launch.z).length())
-	var frame := Basis(Vector3.UP,yaw)
-	var place := func(offset: Vector3, size: Vector3, surface: String, solid := false, pitch := 0.0) -> void:
-		_box(at+frame*offset,size,surface,solid,Vector3(pitch,yaw,0))
-	place.call(Vector3(0,.012,0),Vector3(2.3,.03,3.0),"monolith")
-	for i in 3: place.call(Vector3(0,.03,.85-i*.75),Vector3(1.5,.02,.12),stripe)
 	for s: int in [-1,1]:
-		place.call(Vector3(s*1.32,.4,.1),Vector3(.36,.8,3.0),"shell",true)
-		place.call(Vector3(s*1.32,.08,.1),Vector3(.44,.16,3.08),"monolith")
-		place.call(Vector3(s*1.32,.82,.1),Vector3(.2,.05,2.9),stripe)
-		place.call(Vector3(s*1.36,1.15,-1.2),Vector3(.3,.75,2.6),"monolith",true,tilt)
-		place.call(Vector3(s*1.19,1.15,-1.2),Vector3(.06,.14,2.3),stripe,false,tilt)
+		for part: Array in [[Vector3(s*1.32,.4,.1),Vector3(.36,.8,3.0),0.0],[Vector3(s*1.36,1.15,-1.2),Vector3(.3,.75,2.6),tilt]]:
+			var collider := CollisionShape3D.new()
+			collider.shape = BoxShape3D.new()
+			collider.shape.size = part[1]
+			collider.position = at+Basis(Vector3.UP,yaw)*part[0]
+			collider.rotation = Vector3(part[2],yaw,0)
+			_static_body.add_child(collider)
 
 func _stock_station() -> void:
 	skull_home = Vector3(0,6,0)
