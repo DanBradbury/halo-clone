@@ -6,7 +6,7 @@ A Godot 4.5 multiplayer arena FPS with four maps. The Arena hosts 2, 4, 6, 8, or
 
 Clone this repository and open `project.godot` in the Godot 4.5 standard editor on Windows, Linux, or macOS. Wait for the initial asset import, then press **F5**. The project uses the Forward+ renderer (falling back to OpenGL where Vulkan, Direct3D 12 or Metal is unavailable) and ENet networking.
 
-**Settings → Video** has four quality presets, plus display mode, frame rate limit, vertical sync, a frame rate counter and render scale. *Competitive* gives the highest frame rate and the cleanest image; map geometry, armour colours and distance fog are the same in every preset.
+**Settings → Video** has four quality presets, plus display mode, frame rate limit, vertical sync, a performance bar and render scale. The performance bar runs along the top of the screen with FPS, frame time, CPU and GPU times and a UTC clock, plus ping and packet loss when joined to someone else's match. *Competitive* gives the highest frame rate and the cleanest image; map geometry, armour colours and distance fog are the same in every preset.
 
 The surface detail textures in `look/` are generated. To change them, edit and run `python tools/surface_maps.py` (needs NumPy and Pillow).
 
@@ -167,6 +167,7 @@ godot --headless --fixed-fps 60 --path . --script res://tests/shotty_sniper.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/shotties_swords.gd
 godot --headless --path . --script res://tests/match_presentation.gd
 godot --headless --path . --script res://tests/steam_lobby.gd
+godot --headless --path . --script res://tests/menu_scroll.gd
 ```
 
 To test a local connection, run `godot --headless -- --host` in one terminal and `godot --headless -- --loopback` in another. Add `--bots` to the host command for three bots and `--bot-difficulty=Heroic` to pick their level. The default is Normal. To host Four Shrines headlessly, run `godot --headless -- --host "--map=Four Shrines" "--mode=Oddball"`.

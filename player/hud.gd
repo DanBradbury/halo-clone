@@ -436,8 +436,6 @@ func _draw() -> void:
 	draw_kill_feed(bounds)
 	draw_standing(bounds,bottom)
 	draw_medals(center)
-	if ProjectSettings.get_setting("arena/show_fps",false):
-		words(Vector2(bounds.x-127,bottom-62),"%d FPS" % Engine.get_frames_per_second(),13,Color(UI.GLOW,.8),HORIZONTAL_ALIGNMENT_RIGHT,100)
 	if not actor.alive:
 		draw_death(center)
 		return
