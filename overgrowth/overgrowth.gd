@@ -477,10 +477,12 @@ func _yards() -> void:
 	_cover(28.4,-8.6,0,Vector3(1.4,1.3,4.2),"slate",.2)
 	_cover(28.2,8.8,0,Vector3(4.2,1.3,1.3),"wet",.4)
 	_cover(-28.6,-7.4,0,Vector3(1.6,2.8,3.8),"mossy",.3)
-	# A capstone on its south end makes a skilled way up: crouch jump onto the block, then from the cap to the balcony.
-	# A crouch jump clears 3.0 metres, so neither the block nor the last climb leaves more than 20 cm to spare.
-	var cap := Vector3(-28.6,2.8,-7.4)+Basis(Vector3.UP,.3)*Vector3(0,0,1.1)
+	# A capstone on its south end makes a skilled way up: crouch jump onto the block, walk up the short ramp to the cap,
+	# then crouch jump to the balcony. A crouch jump clears 3.0 metres, so both climbs leave about 20 cm to spare.
+	var block := Transform3D(Basis(Vector3.UP,.3),Vector3(-28.6,2.8,-7.4))
+	var cap := block*Vector3(0,0,1.1)
 	_cover(cap.x,cap.z,cap.y,Vector3(1.6,.4,1.6),"mossy",.3)
+	_incline(block*Vector3(0,0,-.7),block*Vector3(0,.4,.3),1.5,"mossy",.4)
 	_cover(-28.6,3.2,0,Vector3(1.3,1.3,3.6),"mossy",-.15)
 	# A toppled obelisk makes a second, narrower way up from the west yard.
 	_incline(Vector3(-21.4,0,1.2),Vector3(-10.03,L1,.4),2.8,"monolith",1.3)

@@ -72,12 +72,12 @@ func hop(from: Vector3, to: Vector3, tuck: int) -> void:
 	pilot.flags = 0
 	pilot.wish = Vector2.ZERO
 
-## The west yard's tall block is a skilled way up to the Rootway balcony: every climb but the cap takes a crouch jump.
+## The west yard's tall block is a skilled way up to the Rootway balcony: crouch jump, walk up to the cap, crouch jump.
 func check_block_climb() -> void:
 	var turned := Basis(Vector3.UP,.3)
 	var block := Vector3(-28.6,0,-7.4)
-	var ground := block+turned*Vector3(2.6,0,-.6)
-	var top := block+turned*Vector3(0,2.8,-.6)
+	var ground := block+turned*Vector3(2.6,0,-1.3)
+	var top := block+turned*Vector3(0,2.8,-1.3)
 	var cap := block+turned*Vector3(-.3,3.2,1.3)
 	var balcony := Vector3(-32.4,6,-2.4)
 	for climb: Array in [["block",ground,top],["balcony",cap,balcony]]:
@@ -86,16 +86,8 @@ func check_block_climb() -> void:
 			expect(absf(pilot.position.y-climb[2].y) < .1,"Crouch jump at tick %d to the %s ended at %s" % [tuck,climb[0],pilot.position])
 		await hop(climb[1],climb[2],-1)
 		expect(pilot.position.y < climb[2].y-.5,"A plain jump reaches the %s" % climb[0])
-	# The cap itself is an ordinary jump.
-	pilot.flags = 0
-	await place(top+Vector3.UP*.03,cap-top)
-	pilot.jump_queued = true
-	pilot.wish = Vector2.UP*.25
-	for tick in 100:
-		await physics_frame
-		pilot.simulate(STEP)
-		if tick > 5 and pilot.is_on_floor(): break
-	expect(absf(pilot.position.y-cap.y) < .1,"Jump onto the cap ended at %s" % pilot.position)
+	await walk("Ramp to the cap",[top,cap])
+	await walk("Ramp from the cap",[cap,top])
 	pilot.wish = Vector2.ZERO
 
 func ray(a: Vector3, b: Vector3, mask := 1) -> Dictionary:
