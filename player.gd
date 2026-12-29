@@ -63,6 +63,8 @@ const MELEE_SWING := .60
 const DRAW_TIME := .25
 const WALK := 3.0
 const CROUCH_SPEED := 1.9
+## Between a walk and a run. Anyone faster shows on motion trackers and has loud footsteps.
+const QUIET_SPEED := 3.6
 const S_WALK := 1
 const S_CROUCH := 2
 const S_AIM := 4
@@ -178,6 +180,8 @@ func _ready() -> void:
 		tint = Color("#a24a32") if team==0 else Color("#56769a")
 	suit_color = tint
 	avatar.build(tint, local_player())
+	avatar.footfall.connect(_footfall)
+	avatar.landed.connect(_landed)
 	add_child(avatar)
 	avatar.probe = DisplayServer.get_name() != "headless"
 	world_mount = avatar.weapon_mount
@@ -615,6 +619,35 @@ func _open_line(other: Node3D) -> bool:
 	var hit := ray(eye(),other.global_position+Vector3.UP*other.body_shape.position.y,[get_rid()])
 	return hit.is_empty() or hit.collider == other
 
+## Someone else's soldier on a client, which only follows the server's snapshots.
+func _replica() -> bool:
+	return not multiplayer.is_server() and not local_player()
+
+func motion() -> Vector3:
+	return net_vel if _replica() else velocity
+
+## Moving fast enough to show on a motion tracker. Walking, crouching and standing still are not; a jump or a fall is.
+func noticeable() -> bool:
+	var speed := motion()
+	return alive and (Vector2(speed.x,speed.z).length() > QUIET_SPEED or absf(speed.y) > QUIET_SPEED)
+
+## How much quieter than a run this step is, in decibels. Crouched steps make no sound at all.
+func step_trim() -> float:
+	if crouched: return -INF
+	return 0.0 if noticeable() else -14.0
+
+# Every machine hears steps from the soldiers it animates, so none of this is sent over the network.
+func _footfall() -> void:
+	var trim := step_trim()
+	if trim > -INF: _boots("step",trim)
+
+func _landed() -> void:
+	_boots("land",0.0)
+
+func _boots(id: String, trim: float) -> void:
+	# Your own boots stay well under everyone else's.
+	Sound.play(get_parent(),global_position,id,local_player(),trim-(11.0 if local_player() else 0.0))
+
 func _physics_process(delta: float) -> void:
 	var server := multiplayer.is_server()
 	if cloak_left > 0:
@@ -675,9 +708,8 @@ func _physics_process(delta: float) -> void:
 		elif local_player():
 			input_state.rpc_id(1,wish,flags,rotation.y,pitch,travel_revision)
 	if alive:
-		var replica := not server and not local_player()
-		var motion := net_vel if replica else velocity
-		avatar.pose(delta,global_basis.inverse()*motion,net_grounded if replica else is_on_floor(),
+		var replica := _replica()
+		avatar.pose(delta,global_basis.inverse()*motion(),net_grounded if replica else is_on_floor(),
 			crouched,net_aiming if replica else aiming,pitch,weapon,reload_left)
 	elif server and ragdoll and not snapshot_peers.is_empty():
 		ragdoll_clock += delta

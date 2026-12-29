@@ -31,6 +31,11 @@ const TAKES := {
 	],
 	"rocket_fly": [preload("res://player/audio/rocket_fly.wav")],
 	"rocket_blast": [preload("res://player/audio/rocket_blast_1.wav"), preload("res://player/audio/rocket_blast_2.wav")],
+	"step": [
+		preload("res://player/audio/step_1.wav"), preload("res://player/audio/step_2.wav"), preload("res://player/audio/step_3.wav"),
+		preload("res://player/audio/step_4.wav"), preload("res://player/audio/step_5.wav"), preload("res://player/audio/step_6.wav"),
+	],
+	"land": [preload("res://player/audio/land_1.wav"), preload("res://player/audio/land_2.wav")],
 	"casing": [preload("res://player/audio/casing_1.wav"), preload("res://player/audio/casing_2.wav")],
 	"shell": [preload("res://player/audio/shell_1.wav"), preload("res://player/audio/shell_2.wav")],
 	"hit": [preload("res://player/audio/hit_1.wav"), preload("res://player/audio/hit_2.wav")],
@@ -62,6 +67,7 @@ const LEVEL_DB := {
 	"repeater": -8.0, "repeater_off": -12.0,
 	"rocket": -4.0, "rocket_fly": -6.0, "rocket_blast": -1.0, "blast": -2.5,
 	"sword": -6.0, "melee": -9.0, "smack": -1.5,
+	"step": -6.0, "land": -4.0,
 	"casing": -20.0, "shell": -18.0, "hit": -9.0, "kill": -6.0,
 }
 # How far a sound carries, as the distance in metres where it starts to fall off. Big guns are heard across the map.
@@ -69,8 +75,10 @@ const CARRY := {
 	"lift": 4.5,
 	"sniper": 24.0, "rocket_blast": 26.0, "blast": 18.0, "shotgun": 15.0, "rocket": 14.0,
 	"br": 11.0, "pistol": 11.0, "crystal_stick": 5.0, "sticky_stick": 9.0, "crystal_break": 6.0, "rocket_fly": 7.0,
-	"casing": 3.0, "shell": 3.0,
+	"casing": 3.0, "shell": 3.0, "step": 7.0, "land": 7.0,
 }
+## Metres at which a sound has faded to nothing, for those that do not carry across the map.
+const REACH := {"step": 30.0, "land": 30.0}
 static var last_take := {}
 
 static func setup_bus() -> void:
@@ -110,15 +118,18 @@ static func loop(parent: Node3D, id: String) -> void:
 	parent.add_child(voice)
 	voice.play()
 
-static func play(parent: Node3D, where: Vector3, id: String, first_person := false) -> void:
+static func play(parent: Node3D, where: Vector3, id: String, first_person := false, trim := 0.0) -> void:
 	if DisplayServer.get_name() == "headless" or not TAKES.has(id):
 		return
+	if not first_person and REACH.has(id):
+		var listener := parent.get_viewport().get_camera_3d()
+		if listener and listener.global_position.distance_to(where) > REACH[id]: return
 	setup_bus()
 	var variants: Array = TAKES[id]
 	var index := 0 if variants.size() == 1 else (int(last_take.get(id, -1)) + randi_range(1, variants.size()-1)) % variants.size()
 	last_take[id] = index
 	var pitch := randf_range(.968, 1.033)
-	var level := float(LEVEL_DB[id]) + randf_range(-.65, .25)
+	var level := float(LEVEL_DB[id]) + randf_range(-.65, .25) + trim
 	if first_person:
 		var close := AudioStreamPlayer.new()
 		close.stream = variants[index]
@@ -133,7 +144,7 @@ static func play(parent: Node3D, where: Vector3, id: String, first_person := fal
 		spatial.stream = variants[index]
 		spatial.bus = BUS
 		spatial.unit_size = CARRY.get(id, 8.0)
-		spatial.max_distance = 100.0
+		spatial.max_distance = REACH.get(id, 100.0)
 		spatial.max_db = level
 		spatial.volume_db = level
 		spatial.attenuation_filter_cutoff_hz = 4200

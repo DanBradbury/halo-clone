@@ -28,7 +28,9 @@ var shield_ghost := 80.0
 var shield_seen := 80.0
 var charging := 0.0
 var vignette: ColorRect
+var tracker := MotionTracker.new()
 const Medals = preload("res://player/medals.gd")
+const MotionTracker = preload("res://player/motion_tracker.gd")
 const MEDAL_ATLAS := preload("res://player/medals.svg")
 const MEDAL_SECONDS := 2.6
 const RESPAWN_SECONDS := 2.5
@@ -95,6 +97,7 @@ func _ready() -> void:
 	vignette.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 func _tick_state(delta: float) -> void:
+	tracker.tick(delta,actor,actor.get_tree().get_nodes_in_group("arena_players"))
 	for medal in medal_queue: medal.age += delta
 	medal_queue = medal_queue.filter(func(medal): return medal.age < MEDAL_SECONDS)
 	victim_time = maxf(victim_time-delta,0)
@@ -292,8 +295,8 @@ func draw_vitals(bottom: float) -> void:
 	draw_rect(Rect2(x0,bottom-17,span-3,4),UI.EMPTY)
 	draw_rect(Rect2(x0,bottom-17,(span-3)*hp,4),UI.HEALTH if hp > .35 else UI.ALERT)
 	if actor.cloak_left > 0:
-		UI.panel(self,Rect2(left,bottom-82,150,24),Vector4(8,0,8,0),1.0,UI.FILL_DARK,Color(UI.EDGE,.5))
-		words(Vector2(left+10,bottom-64),"CAMO   %ds" % ceili(actor.cloak_left),14,MINT,HORIZONTAL_ALIGNMENT_LEFT,-1,true)
+		UI.panel(self,Rect2(rect.end.x+10,bottom-37,110,24),Vector4(8,0,8,0),1.0,UI.FILL_DARK,Color(UI.EDGE,.5))
+		words(Vector2(rect.end.x+20,bottom-19),"CAMO   %ds" % ceili(actor.cloak_left),14,MINT,HORIZONTAL_ALIGNMENT_LEFT,-1,true)
 
 func draw_grenades() -> void:
 	# The type that will be thrown next is lit.
@@ -455,6 +458,7 @@ func _draw() -> void:
 	# While recoil throws the view, the reticle stays on the point a shot would actually hit.
 	draw_reticle(center+actor.feel.aim_offset()*center.x,bounds)
 	draw_vitals(bottom)
+	tracker.draw(self,Vector2(93,bottom-130),66,actor)
 	draw_grenades()
 	draw_weapon(bounds)
 	if stuck(): prompt(center,-70,"STUCK",Color(UI.ALERT,.6+.4*sin(Time.get_ticks_msec()*.03)))

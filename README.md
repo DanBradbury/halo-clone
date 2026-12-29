@@ -108,6 +108,16 @@ Custom modes are defined in `LOADOUTS` in `match_options.gd`.
 
 Press melee (default **F**) within about four meters of an enemy in your sights to lunge at them. Two blows kill, one finishes anyone whose shield is down, and a blow from behind always kills. A blow can follow a shot immediately, so a rifle burst and then a melee is the quickest finish up close.
 
+## Footsteps and the motion tracker
+
+The round tracker above your shield covers 20 meters, with the way you face at the top. Enemies who move at speed show as red dots and teammates as yellow ones. An arrow instead of a dot means they are on a floor above or below you. Camouflage does not hide a runner.
+
+Walk (hold **Shift**, or push the stick about halfway), crouch or stand still to stay off it. Slowing down leaves a dot that fades within a second where you were last noticed. Jumping and falling show.
+
+Running footsteps and landings can be heard up to 30 meters away and come from where the player is. Walking is much quieter, and crouched steps are silent. Your own steps are kept low so you can hear everyone else's.
+
+The range and colors are at the top of `player/motion_tracker.gd`, and the speed that gives you away is `QUIET_SPEED` in `player.gd`.
+
 ## Slipstream
 
 ![Slipstream’s orange and teal towers above the clouds](menu/slipstream.jpg)
@@ -176,6 +186,7 @@ godot --headless --path . --script res://tests/pickups.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/shotty_sniper.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/shotties_swords.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/sticky_grenades.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/motion_tracker.gd
 godot --headless --path . --script res://tests/match_presentation.gd
 godot --headless --path . --script res://tests/steam_lobby.gd
 godot --headless --path . --script res://tests/menu_scroll.gd
@@ -195,6 +206,8 @@ The battle rifle, pistol, shotgun and rocket launcher reloads are also cut from 
 - **Pistol:** [Browning Hi-Power reloaded while empty](https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/674569/) by serøutōnin//deprivəd and [Beretta pistol reload](https://freesound.org/people/Physon712/sounds/580869/) by Physon712.
 - **Shotgun:** [SPAS 12 loaded with 3 shells](https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/882671/) by serøutōnin//deprivəd and [Loading Shotgun](https://freesound.org/people/Dentrabert/sounds/673317/) by Dentrabert.
 - **Rocket launcher:** [Inserting a rocket into an RPG-7](https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/725401/) by serøutōnin//deprivəd and [Mortar Shell Loading Slide 3](https://freesound.org/people/qubodup/sounds/854481/) by qubodup.
+
+The footsteps and landings layer two CC0 Freesound recordings, cut by the same script: [Footsteps](https://freesound.org/people/jmdh/sounds/178990/) by jmdh and [Footsteps Knight team - Walk & run, castle hall](https://freesound.org/people/Vrymaa/sounds/770083/) by Vrymaa.
 
 ## Distribution
 

@@ -1,4 +1,4 @@
-"""Cuts the recorded reload sounds in player/audio from CC0 Freesound recordings.
+"""Cuts the recorded reload and footstep sounds in player/audio from CC0 Freesound recordings.
 
 Run from the repository root with numpy, scipy and ffmpeg installed, then let Godot re-import:
     python tools/reload_audio.py [cue ...]
@@ -23,6 +23,7 @@ SOURCES = {
     "hipower": "674569_7157894", "beretta": "580869_12681134",
     "spas": "882671_7157894", "handling": "673317_14265036",
     "rpg": "725401_7157894", "mortar": "854481_71257",
+    "boots": "178990_2417094", "knight": "770083_13973196",
 }
 
 # Each cue is its length, then takes made of (source, from, to, hit, at, gain, pitch).
@@ -66,6 +67,18 @@ CUES = {
          ("rpg", 7.46, 7.74, 7.52, 1.92, .50, .82)],
     ]),
 }
+# Heavy boots, with an armoured pair on tiles for the hard floor and a little rattle.
+CUES["step"] = (.30, [
+    [("boots", at - .01, at + .27, at, .012, .9, pitch), ("knight", armour - .01, armour + .27, armour, .012, .45, .92)]
+    for at, armour, pitch in [(.95, 2.73, .94), (1.62, 4.04, .97), (5.63, 5.35, .92), (9.23, 8.0, .95), (17.47, 9.3, .98), (20.36, 10.69, .93)]
+])
+# Both boots at once, near enough.
+CUES["land"] = (.45, [
+    [("boots", 21.54, 21.95, 21.55, .012, .9, .80), ("boots", 19.73, 20.10, 19.74, .045, .6, .84),
+     ("knight", 27.75, 27.95, 27.76, .015, .40, .85)],
+    [("boots", 11.24, 11.65, 11.25, .012, .9, .78), ("boots", .94, 1.35, .95, .038, .6, .82),
+     ("knight", 10.68, 11.05, 10.69, .015, .45, .82)],
+])
 # Matches the loudness of the sniper reloads.
 LOUDEST = .067
 
