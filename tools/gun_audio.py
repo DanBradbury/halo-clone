@@ -457,9 +457,8 @@ def sword(i):
     finish(k, f"sword_{i + 1}", floor=55, fade=.18, drive=.8, peak=.8)
 
 
-# --- Reloads ----------------------------------------------------------------
-# The arena guns use edited field recordings instead: see reload_audio.py and README.md.
-# Each lasts the 1.45 seconds the game gives a magazine reload, with every part where a hand would put it.
+# --- Handling ---------------------------------------------------------------
+# Reloads are edited field recordings instead: see reload_audio.py and README.md.
 
 def melee(i):
     """A heavy gun swung hard: air only, because the hit has its own sound."""
@@ -500,33 +499,11 @@ def lift(i):
     finish(k, f"lift_{i + 1}", floor=92, fade=.28, drive=.85, peak=.82)
 
 
-def magazine(k, out_at, in_at, size, metal_pitch):
-    """Release, magazine drawn out, a new one slid home and latched."""
-    k.metal(out_at - .045, metal_pitch * 1.6, .25, .006)
-    k.slide(out_at, .11, 700, 3200, .09)
-    k.knock(out_at + .11, 300 * size, .03, .30)
-    k.slide(in_at - .12, .12, 600, 2800, .10)
-    k.knock(in_at, 260 * size, .04, .75)
-    k.metal(in_at + .004, metal_pitch, .85, .012)
-    k.metal(in_at + .018, metal_pitch * 1.3, .35, .007)
-
-
-def reload_smg(i):
-    k = Take("reload_smg", i, 1.45)
-    magazine(k, .12, .68, .9, 1600)
-    k.metal(1.0, 2100, .3, .006)
-    k.slide(1.01, .06, 1700, 7000, .07)
-    k.metal(1.09, 1350, .9, .012)
-    k.tail(.012, .08, 2500, at=.004, swirl=4)
-    finish(k, f"reload_smg_{i + 1}", floor=130, peak=.85)
-
-
 CUES = {br: 4, pistol: 3, smg: 4, shotgun: 3, sniper: 2, rocket: 2,
         crystal_launch: 3, crystal_stick: 3, crystal_break: 3,
         repeater: 2, repeater_hum: 1, repeater_off: 1,
         rocket_fly: 1, rocket_blast: 2, blast: 2, lift: 3,
-        casing: 2, shell: 2, hit: 2, kill: 1, sword: 2, melee: 2, smack: 3,
-        reload_smg: 2}
+        casing: 2, shell: 2, hit: 2, kill: 1, sword: 2, melee: 2, smack: 3}
 
 if __name__ == "__main__":
     wanted = set(sys.argv[1:])

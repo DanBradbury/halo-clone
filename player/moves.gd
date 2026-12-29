@@ -39,6 +39,10 @@ const POUCH := Vector3(-.170,-.400,.160)
 const SHELL_TIME := .45
 const SHOTGUN_LIFT := .20
 const MAG_SWAP := .46
+# The crystal seeker's rack is slapped home and its needles spring up. The repeater's cell locks with a twist.
+const CRYSTAL_SLAP := 1.02
+const CELL_TWIST := .75
+const CELL_LOCK := .98
 
 static func duration(id: String) -> float:
 	if id == "shotgun": return SHOTGUN_LIFT+SHELL_TIME
@@ -57,13 +61,14 @@ static func bump(t: float, at: float, rise: float, fall: float) -> float:
 
 ## `t` is seconds since the reload began. Returns:
 ## move, turn: how the gun shifts. hand, wrist: support hand position and orientation.
-## feed: how far the magazine is from its seat.
+## feed: how far the magazine is from its seat. spin: how far it is turned about the barrel.
+## live: whether the gun has power.
 ## shown: whether the magazine (or the loose round) can be seen. bolt: 0 to 1.
 static func handling(id: String, t: float) -> Dictionary:
 	var rest: Vector3 = SUPPORT.get(id,SUPPORT.br)
 	var seat: Vector3 = FEED.get(id,FEED.br)
 	var hold := seat+HOLD
-	var out := {"move": Vector3.ZERO, "turn": Vector3.ZERO, "hand": rest, "wrist": Basis.IDENTITY, "feed": Vector3.ZERO, "shown": true, "bolt": 0.0}
+	var out := {"move": Vector3.ZERO, "turn": Vector3.ZERO, "hand": rest, "wrist": Basis.IDENTITY, "feed": Vector3.ZERO, "spin": 0.0, "live": true, "shown": true, "bolt": 0.0}
 	if id in ["shotgun","rocket"]:
 		# The shotgun clock loops back to the end of the lift for each additional shell.
 		var held := smoothstep(0.0,SHOTGUN_LIFT,t)
@@ -85,7 +90,7 @@ static func handling(id: String, t: float) -> Dictionary:
 		out.move = Vector3(-.02,-.03,.02)*held+Vector3(0,.010,-.012)*press
 		return out
 	var seated := .66 if id == "pistol" else .70
-	var rack := .98 if id == "pistol" else 1.10
+	var rack := .98 if id == "pistol" else CRYSTAL_SLAP if id == "crystal" else CELL_LOCK if id == "repeater" else 1.10
 	var bolt: Vector3 = BOLT.get(id,seat)+Vector3(-.064,.057,.052)
 	# Roll the palm over before reaching across the action. The repeater
 	# takes its cell from behind and needs an underhand push instead.
@@ -103,7 +108,8 @@ static func handling(id: String, t: float) -> Dictionary:
 	if id == "crystal": yank = Vector3(0,.07,.02)
 	if id == "repeater": yank = Vector3(0,0,.07)
 	var clear := bolt+Vector3(-.115,.01,.015)
-	if id in ["crystal","repeater"]: clear = hold+yank*.4
+	if id == "crystal": clear = hold+Vector3(-.015,.105,.030)
+	if id == "repeater": clear = hold
 	out.hand = track([[0.0,rest],[.16,hold],[.21,hold],[.29,hold+yank*1.3],[.42,POUCH],[.48,POUCH],[seated-.09,hold+yank],
 		[seated,hold],[seated+.08,hold+yank*.25],[rack-.13,clear],[rack-.05,bolt],[rack+.05,bolt+Vector3(0,0,.05)],[rack+.16,clear],[1.42,rest]],t)
 	if id == "crystal":
@@ -111,8 +117,20 @@ static func handling(id: String, t: float) -> Dictionary:
 		# the underside grip, the top rack and the ammo pouch.
 		var around := bump(t,.08,.08,.08)+bump(t,.34,.05,.08)+bump(t,.56,.08,.05)+bump(t,1.34,.08,.08)
 		out.hand.x -= .15*around
+	if id == "repeater":
+		# The hand stays on the cell through both turns: unlock, swap, lock.
+		out.hand = track([[0.0,rest],[.13,hold],[.21,hold],[.30,hold+yank*1.3],[.42,POUCH],[.48,POUCH],[seated-.09,hold+yank],
+			[seated,hold],[rack+.10,hold],[1.42,rest]],t)
+		out.spin = CELL_TWIST*(smoothstep(.13,.21,t)-smoothstep(rack-.12,rack,t))
+		out.live = t < .18 or t > rack
 	if t > .21 and t < seated: out.feed = out.hand-hold
 	out.shown = t < .36 or t > MAG_SWAP
+	if id == "repeater":
+		var holding := smoothstep(.10,.13,t)*(1.0-smoothstep(rack+.10,rack+.20,t))
+		var turned := Basis(Vector3.BACK,out.spin*holding)
+		var from_axis: Vector3 = out.hand-seat
+		out.hand = seat+turned*from_axis
+		out.wrist = turned
 	out.bolt = pull
 	# The gun rolls its feed toward the off hand, jolts as the magazine seats, then rolls back over to be charged.
 	out.turn = track([[0.0,Vector3.ZERO],[.17,Vector3(.24,.12,-.42)],[.45,Vector3(.30,.16,-.50)],[seated,Vector3(.26,.12,-.44)],
@@ -121,6 +139,14 @@ static func handling(id: String, t: float) -> Dictionary:
 	var jolt := bump(t,seated+.02,.03,.16)
 	var tug := bump(t,.25,.04,.12)
 	out.turn += Vector3(.09,0,.03)*jolt+Vector3(-.07,0,0)*tug+Vector3(.05,-.02,0)*pull
+	if id == "crystal":
+		# The slap knocks the whole gun down.
+		var slap := bump(t,rack+.02,.03,.16)
+		out.turn += Vector3(-.10,0,.05)*slap
+		out.move += Vector3(0,-.022,0)*slap
+	elif id == "repeater":
+		# Turning the cell twists the gun against the other hand.
+		out.turn += Vector3(0,0,.16)*(bump(t,.20,.06,.10)-bump(t,rack,.10,.14))
 	out.move += Vector3(0,.022,0)*jolt+Vector3(0,-.012,0)*tug+Vector3(0,0,.014)*pull
 	return out
 
@@ -132,6 +158,9 @@ static func feed(parts: Dictionary, state: Dictionary, active: bool) -> void:
 	var loose: bool = node.has_meta("loose")
 	node.visible = state.shown if active else not loose
 	node.position = parts.Mag.rest+(state.feed if active else Vector3.ZERO)
+	node.rotation.z = state.spin if active else 0.0
+	var arc := node.get_parent().get_node_or_null("Arc") as Node3D
+	if arc: arc.visible = not active or state.live
 
 static func parts_of(model: Node3D, ids: Array) -> Dictionary:
 	var found := {}
