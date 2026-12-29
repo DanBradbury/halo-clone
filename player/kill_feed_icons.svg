@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="56" viewBox="0 0 960 28">
+<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="56" viewBox="0 0 1024 28">
   <g fill="white" fill-rule="evenodd">
     <!-- Battle rifle: bullpup stock, raised optic and short barrel. -->
     <path d="M3 9h14l4-4h11l3 4h11l3 2h11v4H48l-3 3H32l-3 6h-5l2-7h-6l-2 5h-6v-5l-9 3ZM22 9h9l-2-2h-5Z"/>
@@ -30,5 +30,10 @@
     <path transform="translate(768)" d="M7 14l7-4-2-8 8 7-1-8 8 9 2-8 5 10 5-7 2 8 13 2-5 4H31l-5 6h-6l1-7-11 1Z"/>
     <path transform="translate(832)" d="M4 9l7-5h22v2h24v4H34v2h23v3H31l-5 4h-6v3h11v4H7v-4h7v-4L6 16Z"/>
     <path transform="translate(896)" d="M15 25V6l5-4h24l5 4v19h-6V8H21v17Zm13-6 12-6-12-7v5h-5v4h5Z"/>
+    <!-- Sticky grenade: a split orb, throwing off plasma. -->
+    <g transform="translate(960)">
+      <path d="M22 12a10 10 0 0 1 20 0ZM22 16a10 10 0 0 0 20 0Z"/>
+      <path d="M14 13h5v2h-5ZM45 13h5v2h-5ZM18 4l4 3-1 2-4-3ZM46 4l-4 3 1 2 4-3ZM18 24l4-3-1-2-4 3ZM46 24l-4-3 1-2 4 3Z"/>
+    </g>
   </g>
 </svg>

@@ -18,6 +18,7 @@ const DUST := Color(.36, .37, .33)
 const SOOT := Color(.09, .09, .09)
 const ION := Color("#62cbff")
 const PINK := Color("#d873ff")
+const PLASMA := Color("#2f86ff")
 
 # Tracer: speed and streak length in metres, colour, width. `trail` leaves a lingering vapour line.
 # Impact: hole radius, seconds it glows, sparks, dust size and puffs, chips knocked loose.
@@ -386,6 +387,25 @@ func crystal_pose(item: Dictionary) -> Transform3D:
 	if item.victim != null and is_instance_valid(item.victim):
 		return item.victim.global_transform * item.pose
 	return item.pose
+
+## A sticky goes off as a clean burst of blue plasma, with little smoke and no metal.
+func plasma_burst(at: Vector3, normal: Vector3) -> void:
+	var up := normal if normal != Vector3.ZERO else Vector3.UP
+	light(at + up * .5, PLASMA, 14.0, 10.0, .36)
+	glow(at, 2.6, 3.0, .10, Color("#a8d4ff"), 1.0)
+	glow(at + up * .05, .9, 20.0, .26, PLASMA, .8, 2, up)
+	for i in 9:
+		var dir := (normal * .6 + scatter(1, .8, 1) + Vector3.UP * .2).normalized()
+		glow(at + dir * randf_range(.2, .9), randf_range(1.0, 1.8), 2.2, randf_range(.26, .50), PLASMA.lerp(ION, randf() * .5), .55, 1, Vector3.ZERO, randf() * .05)
+	for i in 5:
+		var dir := (normal * .5 + scatter(1, .55, 1) + Vector3.UP * .4).normalized()
+		puff(at + dir * .4, dir * randf_range(1.0, 2.8), .7, 1.2, randf_range(.7, 1.3), Color(.40, .58, .80), .34, randf_range(.02, .10))
+	for i in 38:
+		var dir := (normal * .4 + scatter(1, .8, 1) + Vector3.UP * .2).normalized()
+		spark(at, dir * randf_range(5, 19), randf_range(.25, .65), .024, PLASMA.lerp(Color.WHITE, randf() * .5), 2.6, .5)
+	if normal == Vector3.ZERO: return
+	var fit := _clear_radius(at, normal, 1.2)
+	if fit > 0: mark(at, normal, fit, 1.1, 1, PLASMA)
 
 ## Rockets are broader and dirtier than frags; frags throw more metal.
 func explosion(at: Vector3, normal: Vector3, rocket: bool) -> void:

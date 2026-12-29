@@ -19,6 +19,8 @@ const Moves = preload("res://player/moves.gd")
 const Gamepad = preload("res://player/gamepad.gd")
 const Matches = preload("res://match_options.gd")
 const FRAG_RADIUS := 6.0
+## The most of each grenade type anyone can carry.
+const GRENADE_LIMIT := 2
 # The helmet, measured from the neck joint. A sniper round through it always kills.
 const HEAD_CENTER := Vector3(0,.17,0)
 const HEAD_RADIUS := .18
@@ -77,9 +79,13 @@ var snapshot_peers := {}
 var shield := 80.0
 var health := 40.0
 var grenades := 2
+var stickies := 0
+## The type picked with the switch key. It only counts while there is one left: see sticky_next().
+var prefers_sticky := false
 var grenade_cooldown := 0.0
 var grenade_serial := 0
-var last_detonated := 0
+## Serials that have gone off. They do not go off in the order they were thrown.
+var detonated := {}
 var active_grenades := {}
 var tether := Repeater.new()
 var hit_feedback := HitFeedback.new()
@@ -223,6 +229,8 @@ func _ready_for_snapshots() -> void:
 
 func reset_loadout() -> void:
 	grenades = loadout.grenades
+	stickies = loadout.stickies
+	prefers_sticky = false
 	grenade_cooldown = 0.0
 	inventory = loadout.guns.duplicate()
 	# A carried flag is held like a weapon, but never has rounds.
@@ -391,7 +399,7 @@ func collect_input() -> void:
 		if Input.is_action_pressed("crouch"): flags |= S_CROUCH
 		if Input.is_action_pressed("zoom"): flags |= S_AIM
 		if Input.is_action_pressed("fire"): flags |= S_SHOOT
-		for action in ["jump","reload","swap_weapon","melee","fire","grenade"]:
+		for action in ["jump","reload","swap_weapon","melee","fire","grenade","switch_grenade"]:
 			if not fresh and Input.is_action_just_pressed(action):
 				if multiplayer.is_server():
 					perform_action(action)
@@ -420,6 +428,8 @@ func perform_action(action: String) -> void:
 	match action:
 		"jump": jump_queued = true
 		"grenade": throw_frag()
+		"switch_grenade":
+			if grenades > 0 and stickies > 0: prefers_sticky = not prefers_sticky
 		"fire":
 			if weapon=="flag":
 				# Both hands are on the pole: all it can do is swing.
@@ -596,11 +606,14 @@ func _physics_process(delta: float) -> void:
 	grenade_cooldown = maxf(0,grenade_cooldown-delta)
 	for serial in active_grenades.keys():
 		var frag: Frag = active_grenades[serial]
+		var stuck_before := frag.armed
 		frag.advance(delta)
+		if server and frag.armed and not stuck_before and enemy(frag.host): feedback()
 		if server and frag.fuse <= 0:
 			var point := frag.global_position
-			actor_event(_finish_frag,[serial,point])
-			detonate_frag(point)
+			var victim := frag.host
+			actor_event(_finish_frag,[serial,point,frag.sticky,frag.facing if frag.resting else Vector3.ZERO])
+			detonate_frag(point,"sticky_grenade" if frag.sticky else "frag_grenade",victim)
 	if local_player():
 		collect_input()
 	aiming = (flags & S_AIM)!=0 and weapon not in ["sword","flag"] and alive
@@ -642,7 +655,7 @@ func _physics_process(delta: float) -> void:
 		if server:
 			var frags := frag_states()
 			for id in snapshot_peers:
-				snapshot.rpc_id(id,global_position,velocity,rotation.y,pitch,crouched,alive,shield,health,weapon,ammo[weapon],reserve[weapon],reload_left,grenades,frags,is_on_floor(),aiming,cloak_left,travel_revision,tether.target_id,tether.hit_offset,tether.active)
+				snapshot.rpc_id(id,global_position,velocity,rotation.y,pitch,crouched,alive,shield,health,weapon,ammo[weapon],reserve[weapon],reload_left,grenades,stickies,prefers_sticky,frags,is_on_floor(),aiming,cloak_left,travel_revision,tether.target_id,tether.hit_offset,tether.active)
 		elif local_player():
 			input_state.rpc_id(1,wish,flags,rotation.y,pitch,travel_revision)
 	if alive:
@@ -663,7 +676,7 @@ func _physics_process(delta: float) -> void:
 		view_tick(delta)
 
 @rpc("authority","call_remote","unreliable_ordered",2)
-func snapshot(p: Vector3, v: Vector3, yaw: float, tilt: float, low: bool, live: bool, s: float, h: float, gun_id: String, rounds: int, stock: int, loading: float, frags: int, projectiles: Dictionary, grounded := true, ads := false, cloak := 0.0, revision := 0, linked_id := 0, contact_offset := Vector3.ZERO, beam_active := false) -> void:
+func snapshot(p: Vector3, v: Vector3, yaw: float, tilt: float, low: bool, live: bool, s: float, h: float, gun_id: String, rounds: int, stock: int, loading: float, frags: int, sticky_count: int, sticky_picked: bool, projectiles: Dictionary, grounded := true, ads := false, cloak := 0.0, revision := 0, linked_id := 0, contact_offset := Vector3.ZERO, beam_active := false) -> void:
 	if revision < travel_revision: return
 	if revision > travel_revision:
 		has_snapshot = false
@@ -699,12 +712,14 @@ func snapshot(p: Vector3, v: Vector3, yaw: float, tilt: float, low: bool, live: 
 	else:
 		tether.stop()
 	grenades = frags
+	stickies = sticky_count
+	prefers_sticky = sticky_picked
 	for serial in projectiles:
-		if serial <= last_detonated:
+		if detonated.has(serial):
 			continue
 		var state: Array = projectiles[serial]
-		var frag := get_or_create_frag(serial)
-		frag.synchronize(state[0],state[1],state[2],state[3])
+		var wearer := get_parent().get_node_or_null(str(state[5])) as Node3D if state[5] != 0 else null
+		get_or_create_frag(serial,state[4]).synchronize(state[0],state[1],state[2],state[3],wearer,state[6],state[7])
 
 func magnification() -> float:
 	return 4.0 if weapon=="sniper" else (2.0 if weapon=="br" else 1.35)
@@ -823,7 +838,7 @@ func head_in_line(start: Vector3, end: Vector3, impact: Dictionary) -> Dictionar
 	return found
 
 func enemy(actor) -> bool:
-	return actor != self and actor.is_in_group("arena_players") and actor.alive and (team<0 or team!=actor.team)
+	return actor != null and actor != self and actor.is_in_group("arena_players") and actor.alive and (team<0 or team!=actor.team)
 
 func aimed_enemy(distance: float, min_dot: float):
 	var best
@@ -983,50 +998,66 @@ func surface_of(hit: Dictionary) -> int:
 	if not hit.collider.is_in_group("arena_players"): return GunFx.WORLD
 	return GunFx.SHIELD if hit.collider.shield > 0 else GunFx.ARMOR
 
+## Whether the next throw is a sticky. When one type runs out the other takes over.
+func sticky_next() -> bool:
+	return stickies > 0 and (prefers_sticky or grenades <= 0)
+
+func grenades_full(kind: String) -> bool:
+	match kind:
+		"frags": return grenades >= GRENADE_LIMIT
+		"stickies": return stickies >= GRENADE_LIMIT
+	return false
+
+## Throws whichever grenade is up next.
 func throw_frag() -> void:
-	if not multiplayer.is_server() or not alive or not controls_enabled or grenades <= 0 or grenade_cooldown > 0:
+	if not multiplayer.is_server() or not alive or not controls_enabled or grenades+stickies <= 0 or grenade_cooldown > 0:
 		return
 	set_cloak(0)
-	grenades -= 1
+	var sticky := sticky_next()
+	if sticky: stickies -= 1
+	else: grenades -= 1
 	grenade_cooldown = .65
 	grenade_serial += 1
 	var origin := global_position + Vector3.UP*(camera.position.y-.12)
 	var direction := -(global_basis * Basis(Vector3.RIGHT,pitch)).z
 	var speed := direction*17.5 + Vector3.UP*3.7 + velocity*.3
-	actor_event(_launch_frag,[grenade_serial,origin,speed])
+	actor_event(_launch_frag,[grenade_serial,origin,speed,sticky])
 
-func get_or_create_frag(serial: int) -> Frag:
+func get_or_create_frag(serial: int, sticky := false) -> Frag:
 	if not active_grenades.has(serial):
-		var frag := Frag.new()
+		var frag := Frag.new(sticky)
 		add_child(frag)
 		active_grenades[serial] = frag
 	return active_grenades[serial]
 
 @rpc("authority","call_local","reliable")
-func _launch_frag(serial: int, pos: Vector3, speed: Vector3) -> void:
-	if serial <= last_detonated:
+func _launch_frag(serial: int, pos: Vector3, speed: Vector3, sticky := false) -> void:
+	if detonated.has(serial):
 		return
 	avatar.play_action("frag")
 	if not active_grenades.has(serial):
-		get_or_create_frag(serial).synchronize(pos,speed,Frag.FUSE,false)
+		get_or_create_frag(serial,sticky).synchronize(pos,speed,Frag.FLIGHT if sticky else Frag.FUSE,false)
 	Sound.play(get_parent(),pos,"frag_throw",local_player())
 
 func frag_states() -> Dictionary:
 	var states := {}
 	for serial in active_grenades:
-		var frag: Frag = active_grenades[serial]
-		states[serial] = [frag.global_position,frag.velocity,frag.fuse,frag.resting]
+		states[serial] = active_grenades[serial].state()
 	return states
 
 @rpc("authority","call_local","reliable")
-func _finish_frag(serial: int, point: Vector3) -> void:
-	last_detonated = maxi(last_detonated,serial)
+func _finish_frag(serial: int, point: Vector3, sticky := false, normal := Vector3.ZERO) -> void:
+	detonated[serial] = true
+	# Snapshots can only name a grenade that was in the air a moment ago.
+	detonated.erase(serial-32)
 	if active_grenades.has(serial):
 		active_grenades[serial].queue_free()
 		active_grenades.erase(serial)
-	effect("blast",point,point)
+	if sticky: effect("sticky_blast",point,normal)
+	else: effect("blast",point,point)
 
-func detonate_frag(point: Vector3) -> void:
+## `wearer` is the player a sticky was on, if any. They never survive it.
+func detonate_frag(point: Vector3, cause := "frag_grenade", wearer: Node3D = null) -> void:
 	if not multiplayer.is_server():
 		return
 	var hit_any := false
@@ -1039,12 +1070,13 @@ func detonate_frag(point: Vector3) -> void:
 		if distance >= FRAG_RADIUS:
 			continue
 		var cover := PhysicsRayQueryParameters3D.create(point,center,1)
-		if not get_world_3d().direct_space_state.intersect_ray(cover).is_empty():
+		if actor != wearer and not get_world_3d().direct_space_state.intersect_ray(cover).is_empty():
 			continue
 		var damage: float = actor.shield
 		if damage <= 0.0:
 			damage = 75.0*(1.0-distance/FRAG_RADIUS)
-		actor.hurt(damage,peer_id,"frag_grenade",point)
+		if actor == wearer: damage = actor.shield+actor.health
+		actor.hurt(damage,peer_id,cause,point)
 		if actor != self:
 			hit_any = true
 			if not actor.alive: killed = true
@@ -1116,7 +1148,7 @@ func hurt(amount: float, attacker: int, cause: String = "damage", source := Vect
 			direction.y = 0
 			if direction.length_squared() > .001: away = direction.normalized()
 		var speed := velocity.limit_length(8.0) + away*.8
-		if cause == "frag_grenade":
+		if cause in ["frag_grenade","sticky_grenade"]:
 			# Only the fallen body receives the blast lift. Shielded targets keep their footing.
 			var force := 1.0-clampf(global_position.distance_to(source)/FRAG_RADIUS,0,1)
 			speed = velocity.limit_length(6.0) + away*(2.3+force*2.1) + Vector3.UP*(1.8+force*1.4)
@@ -1197,7 +1229,7 @@ func effect(id: String, a: Vector3, b: Vector3) -> void:
 	if id == "smack": avatar.connect_blow()
 	if DisplayServer.get_name()=="headless": return
 	match id:
-		"blast", "rocket_blast":
+		"blast", "rocket_blast", "sticky_blast":
 			_show_explosion(id,a,b)
 		"rocket":
 			var shell := RocketShell.new(a,report(id,a,b),b*26)
@@ -1219,7 +1251,8 @@ func effect(id: String, a: Vector3, b: Vector3) -> void:
 
 func _show_explosion(id: String, point: Vector3, normal: Vector3) -> void:
 	var world := get_parent()
-	Sound.play(world,point,id)
+	var plasma := id == "sticky_blast"
+	Sound.play(world,point,"blast" if plasma else id)
 	var rocket := id == "rocket_blast"
 	if rocket:
 		# Rockets in flight from one launcher land in the order they were fired, near enough.
@@ -1229,12 +1262,13 @@ func _show_explosion(id: String, point: Vector3, normal: Vector3) -> void:
 				nearest = shell
 		if nearest: nearest.queue_free()
 		rocket_shells = rocket_shells.filter(func(shell): return is_instance_valid(shell) and shell != nearest)
-	else:
+	elif not plasma or normal == Vector3.ZERO:
 		var ground := PhysicsRayQueryParameters3D.create(point+Vector3.UP*.05,point+Vector3.DOWN*.6,1)
 		var hit := get_world_3d().direct_space_state.intersect_ray(ground)
 		normal = hit.get("normal",Vector3.ZERO)
 		point = hit.get("position",point)
-	GunFx.of(world).explosion(point-normal*(.08 if rocket else 0.0),normal,rocket)
+	if plasma: GunFx.of(world).plasma_burst(point,normal)
+	else: GunFx.of(world).explosion(point-normal*(.08 if rocket else 0.0),normal,rocket)
 	for actor in get_tree().get_nodes_in_group("arena_players"):
 		if actor.local_player():
 			actor.feel.shake(clampf(1.15-actor.eye().distance_to(point)/(22.0 if rocket else 15.0),0,1)*(.95 if rocket else .75))
@@ -1242,8 +1276,11 @@ func _show_explosion(id: String, point: Vector3, normal: Vector3) -> void:
 func take_item(kind: String) -> bool:
 	match kind:
 		"frags":
-			if grenades >= 2: return false
-			grenades = 2
+			if grenades_full(kind): return false
+			grenades = GRENADE_LIMIT
+		"stickies":
+			if grenades_full(kind): return false
+			stickies = GRENADE_LIMIT
 		"camo":
 			set_cloak(20)
 		_:

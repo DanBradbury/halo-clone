@@ -38,7 +38,7 @@ var actions := {
 	"move_left": ["Move left",KEY_A], "move_right": ["Move right",KEY_D],
 	"jump": ["Jump",KEY_SPACE], "walk": ["Walk",KEY_SHIFT], "crouch": ["Crouch",KEY_CTRL],
 	"fire": ["Fire",-MOUSE_BUTTON_LEFT], "zoom": ["Zoom",-MOUSE_BUTTON_RIGHT],
-	"grenade": ["Throw frag",KEY_G], "melee": ["Melee",KEY_F], "reload": ["Reload",KEY_R], "swap_weapon": ["Switch weapon",KEY_Q],
+	"grenade": ["Throw grenade",KEY_G], "switch_grenade": ["Switch grenade",KEY_C], "melee": ["Melee",KEY_F], "reload": ["Reload",KEY_R], "swap_weapon": ["Switch weapon",KEY_Q],
 	"interact": ["Pick up weapon",KEY_E], "scoreboard": ["Scoreboard",KEY_TAB]
 }
 var config := ConfigFile.new()
@@ -75,16 +75,17 @@ func _ready() -> void:
 	layer = 50
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	config.load(save_file)
-	# Honor secondary bindings saved before frag grenades were introduced.
-	var occupied := []
-	for action in actions:
-		if action != "grenade":
-			occupied.append(actions[action][1])
-			occupied.append(int(config.get_value("secondary",action,0)))
-	for candidate in range(KEY_G, KEY_Z + 1):
-		if candidate not in occupied:
-			actions["grenade"][1] = candidate
-			break
+	# Honor secondary bindings saved before grenades, and later a second type, were introduced.
+	for added: Array in [["grenade",range(KEY_G, KEY_Z + 1)],["switch_grenade",[KEY_C,KEY_V,KEY_X]+range(KEY_G, KEY_Z + 1)]]:
+		var occupied := []
+		for action in actions:
+			if action != added[0]:
+				occupied.append(actions[action][1])
+				occupied.append(int(config.get_value("secondary",action,0)))
+		for candidate in added[1]:
+			if candidate not in occupied:
+				actions[added[0]][1] = candidate
+				break
 	for action in actions:
 		if not InputMap.has_action(action):
 			InputMap.add_action(action)
@@ -601,7 +602,10 @@ func create_page() -> void:
 	for map_name: String in Matches.MAPS:
 		map_card(maps,map_name)
 	label(form,"Mode",16,MUTED)
-	var modes := row(form)
+	var modes := HFlowContainer.new()
+	modes.add_theme_constant_override("h_separation",12)
+	modes.add_theme_constant_override("v_separation",10)
+	form.add_child(modes)
 	for mode in Matches.modes(host_map):
 		var b := button(modes,mode,choose_mode.bind(mode),host_mode == mode)
 		b.disabled = host_map == ""

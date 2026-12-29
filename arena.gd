@@ -4,6 +4,8 @@ extends Node3D
 var pickup_nodes: Dictionary = {}
 ## Set before entering the tree to leave out every weapon and grenade.
 var bare := false
+## Set before entering the tree to put this kind of item where every weapon would be.
+var pads := ""
 var _materials: Dictionary = {}
 var _batches: Dictionary = {}
 var _static_body := StaticBody3D.new()
@@ -52,6 +54,8 @@ func _ready() -> void:
 	_pickup("rocket", Vector3(0, 6.05, 0))
 	_pickup("sniper", Vector3(0, 8.40, -16))
 	_pickup("sword", Vector3(0, 8.40, 16))
+	for side: int in [-1, 1]:
+		_pickup("stickies_%d" % side, Vector3(19 * side, 1.1, -8 * side), "stickies")
 	_arena_lights()
 
 func spawn_transform(team: int, slot: int) -> Transform3D:
@@ -353,24 +357,34 @@ func _label(caption: String, pos: Vector3, yaw: float, scale_per_pixel: float, t
 	label.rotation.y = yaw
 	add_child(label)
 
-func _pickup(id: String, pos: Vector3) -> void:
+func _pickup(id: String, pos: Vector3, kind := id) -> void:
 	if bare: return
+	if not pads.is_empty(): kind = pads
 	var anchor := Node3D.new()
 	anchor.name = id.capitalize()
 	anchor.position = pos
-	anchor.set_meta("weapon", id)
+	anchor.set_meta("weapon", kind)
 	add_child(anchor)
 	pickup_nodes[id] = anchor
 	var display := Node3D.new()
 	display.name = "Display"
 	anchor.add_child(display)
-	var gun := Models.gun(id, false)
-	gun.rotation.z = -.14
-	gun.scale *= 1.6
-	display.add_child(gun)
+	if kind == "stickies":
+		_grenade_pair(display, true)
+	else:
+		var gun := Models.gun(kind, false)
+		gun.rotation.z = -.14
+		gun.scale *= 1.6
+		display.add_child(gun)
 	# Power weapons sit in a column of light that goes out while they respawn.
 	Look.beam(anchor, Vector3.DOWN * 1.05, .62, 2.6, Look.ENERGY, .16)
 	_pad(pos - Vector3.UP * 1.08, .66, Look.ENERGY)
+
+func _grenade_pair(display: Node3D, sticky: bool) -> void:
+	for s: int in [-1, 1]:
+		var shell := Models.sticky(display) if sticky else Models.frag(display)
+		shell.position.x = .16 * s
+		shell.rotation.y = s * .42
 
 ## A bronze-rimmed weapon pad, flush enough to walk straight over.
 func _pad(at: Vector3, radius: float, tint: Color) -> void:

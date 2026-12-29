@@ -32,10 +32,11 @@ const RIGHT_TRIGGER := TRIGGER+JOY_AXIS_TRIGGER_RIGHT
 const DEFAULTS := {
 	"fire": [RIGHT_TRIGGER,NONE], "zoom": [LEFT_TRIGGER,NONE], "jump": [JOY_BUTTON_A,NONE], "melee": [JOY_BUTTON_B,JOY_BUTTON_RIGHT_SHOULDER],
 	"reload": [JOY_BUTTON_X,NONE], "interact": [JOY_BUTTON_X,NONE], "swap_weapon": [JOY_BUTTON_Y,NONE], "grenade": [JOY_BUTTON_LEFT_SHOULDER,NONE],
+	"switch_grenade": [JOY_BUTTON_DPAD_LEFT,NONE],
 	"crouch": [JOY_BUTTON_LEFT_STICK,NONE], "scoreboard": [JOY_BUTTON_BACK,NONE]}
 const TITLES := {
 	"fire": "Fire", "zoom": "Zoom", "jump": "Jump", "melee": "Melee", "reload": "Reload", "interact": "Pick up weapon, take or throw flag",
-	"swap_weapon": "Switch weapon", "grenade": "Throw frag", "crouch": "Crouch", "scoreboard": "Scoreboard"}
+	"swap_weapon": "Switch weapon", "grenade": "Throw grenade", "switch_grenade": "Switch grenade", "crouch": "Crouch", "scoreboard": "Scoreboard"}
 const NAMES := {
 	JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y", JOY_BUTTON_BACK: "Back", JOY_BUTTON_START: "Start",
 	JOY_BUTTON_LEFT_STICK: "Click left stick", JOY_BUTTON_RIGHT_STICK: "Click right stick",
@@ -149,6 +150,14 @@ static func restore(saved: Dictionary) -> void:
 	for action in buttons:
 		var pair = saved.get(action)
 		if pair is Array and pair.size() == 2: buttons[action] = pair.duplicate()
+	# Buttons saved before there was a second grenade may already use this one's default.
+	if not saved.get("switch_grenade") is Array or saved.switch_grenade.is_empty():
+		var used := []
+		for pair in saved.values(): if pair is Array: used.append_array(pair)
+		for code in [JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT,JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN,JOY_BUTTON_RIGHT_STICK]:
+			if code in used: continue
+			buttons.switch_grenade = [code,NONE]
+			break
 	var owner := {}
 	for action in buttons:
 		var pair: Array = buttons[action]

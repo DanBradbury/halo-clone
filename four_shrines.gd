@@ -316,7 +316,7 @@ func _glyph(q: int, ink: String, mirrored: bool) -> void:
 func _outfit(q: int) -> void:
 	_arms([["br",Vector3(32.0,L1,-20.9),25],["br",Vector3(44.0,0,6.8),25],["smg",Vector3(36.6,0,-29.6),25],["repeater",Vector3(44.4,L1,-13.0),35],
 		["crystal",Vector3(34.4,0,1.2),40],["pistol",Vector3(44.6,L1,24.6),20],["shotgun",Vector3(46.4,0,-32.6),60],
-		["frags",Vector3(23.5,L1,0),35],["frags",Vector3(31.0,0,-37.0),35]])
+		["frags",Vector3(23.5,L1,0),35],["frags",Vector3(31.0,0,-37.0),35],["stickies",Vector3(19,0,-9.8),40]])
 	# The two shrines without a flag hold the heavy weapons, equally far from both bases.
 	if q == 1: _arms([["sniper",Vector3(31.6,L1,-31.6),75]])
 	if q == 3: _arms([["rocket",Vector3(31.6,L1,-31.6),120]])

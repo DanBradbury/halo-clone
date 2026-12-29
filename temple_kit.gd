@@ -260,13 +260,21 @@ func _jet(at: Vector3, heading: Vector3, glow: Color) -> void:
 
 # ---- Items and bot links ---------------------------------------------------
 
+## How long an item takes to return where it stands in for a weapon.
+const PAD_SECONDS := 20
+
 ## Items of one kind are numbered in the order they are placed.
 func _arms(items: Array) -> void:
 	for item: Array in items:
+		var kind: String = item[0]
+		var seconds: int = item[2]
+		if not pads.is_empty() and kind not in ["camo","frags","stickies"]:
+			kind = pads
+			seconds = PAD_SECONDS
 		var at: Vector3 = item[1]
 		var number := 0
-		while pickup_nodes.has("%s_%d" % [item[0],number]): number += 1
-		_stock("%s_%d" % [item[0],number],item[0],at+Vector3.UP*(.68 if item[0] != "sword" else .95),at.y,item[2])
+		while pickup_nodes.has("%s_%d" % [kind,number]): number += 1
+		_stock("%s_%d" % [kind,number],kind,at+Vector3.UP*(.68 if kind != "sword" else .95),at.y,seconds)
 
 func _stock(key: String, kind: String, at: Vector3, floor_y: float, seconds: int) -> void:
 	if bare and kind != "camo": return
@@ -286,11 +294,8 @@ func _stock(key: String, kind: String, at: Vector3, floor_y: float, seconds: int
 			ring.inner_radius = .24
 			ring.outer_radius = .29
 			Models.part(display,ring,Vector3.ZERO,Look.ENERGY,true).rotation.x = axis*PI/2
-	elif kind == "frags":
-		for s in [-1,1]:
-			var shell := Models.frag(display)
-			shell.position.x = .16*s
-			shell.rotation.y = s*.42
+	elif kind in ["frags","stickies"]:
+		_grenade_pair(display,kind == "stickies")
 	else:
 		var gun := Models.gun(kind,false)
 		gun.rotation.z = -.14

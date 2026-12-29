@@ -19,7 +19,7 @@ const SPREE := {5: "ON A TEAR", 10: "RAMPAGE", 15: "UNTOUCHABLE", 20: "VECTOR AS
 enum Badge { FIRST = 9, PAYBACK, MELEE, SWORD, FRAG, GATE, ROCKET, SNIPER, SPREE }
 const CAUSE := {
 	"melee": ["BEATDOWN", Badge.MELEE], "sword": ["BLADEWORK", Badge.SWORD],
-	"frag_grenade": ["FRAG OUT", Badge.FRAG], "gate": ["TELEFRAG", Badge.GATE],
+	"frag_grenade": ["FRAG OUT", Badge.FRAG], "sticky_grenade": ["STICKY KILL", Badge.FRAG], "gate": ["TELEFRAG", Badge.GATE],
 	"rocket": ["DEMOLITION", Badge.ROCKET], "sniper": ["LONGSHOT", Badge.SNIPER]
 }
 

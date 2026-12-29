@@ -25,6 +25,10 @@ const TAKES := {
 		preload("res://player/audio/crystal_stick_1.wav"), preload("res://player/audio/crystal_stick_2.wav"),
 		preload("res://player/audio/crystal_stick_3.wav"),
 	],
+	"sticky_stick": [
+		preload("res://player/audio/crystal_stick_1.wav"), preload("res://player/audio/crystal_stick_2.wav"),
+		preload("res://player/audio/crystal_stick_3.wav"),
+	],
 	"rocket_fly": [preload("res://player/audio/rocket_fly.wav")],
 	"rocket_blast": [preload("res://player/audio/rocket_blast_1.wav"), preload("res://player/audio/rocket_blast_2.wav")],
 	"casing": [preload("res://player/audio/casing_1.wav"), preload("res://player/audio/casing_2.wav")],
@@ -48,7 +52,7 @@ const LEVEL_DB := {
 	"lift": -15.0,
 	"reload_open": -8.0, "reload_close": -8.0,
 	"reload_br": -6.0, "reload_sniper": -6.0, "reload_pistol": -6.0, "reload_smg": -6.0,
-	"frag_throw": -7.5, "frag_bounce": -6.5,
+	"frag_throw": -7.5, "frag_bounce": -6.5, "sticky_stick": -4.0,
 	"crystal": -8.0, "crystal_stick": -11.0, "crystal_break": -9.0,
 	"br": -7.0, "smg": -8.5, "pistol": -5.0, "shotgun": -2.5, "sniper": -2.0,
 	"repeater": -8.0, "repeater_off": -12.0,
@@ -60,7 +64,7 @@ const LEVEL_DB := {
 const CARRY := {
 	"lift": 4.5,
 	"sniper": 24.0, "rocket_blast": 26.0, "blast": 18.0, "shotgun": 15.0, "rocket": 14.0,
-	"br": 11.0, "pistol": 11.0, "crystal_stick": 5.0, "crystal_break": 6.0, "rocket_fly": 7.0,
+	"br": 11.0, "pistol": 11.0, "crystal_stick": 5.0, "sticky_stick": 9.0, "crystal_break": 6.0, "rocket_fly": 7.0,
 	"casing": 3.0, "shell": 3.0,
 }
 static var last_take := {}
