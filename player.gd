@@ -66,6 +66,8 @@ const LIFT_DURATION := 1.10
 const LUNGE := {
 	"sword": {"speed": 29.0, "climb": 8.0, "time": .43, "reach": 1.7, "windup": 0.0},
 	"melee": {"speed": 17.0, "climb": 5.0, "time": .32, "reach": 1.30, "windup": .085}}
+# Damage of a round to the head. A perfect kill takes nothing but these, and only as many as a full shield and health need.
+const PERFECT_HEADSHOT := {"br":12.0,"pistol":18.0}
 # Two blows kill, or one once the shield is down. From behind, one is always enough.
 const MELEE_DAMAGE := 70
 const MELEE_CLOSE := 2.5
@@ -163,6 +165,10 @@ var gun_rest := {}
 var swap_wanted := false
 var fire_queued := false
 var burst_left := 0
+## Headshots in a row on one enemy who was at full shield and health for the first. Only the server counts them.
+var perfect_victim := 0
+var perfect_gun := ""
+var perfect_hits := 0
 var burst_clock := 0.0
 var recovery := 0.0
 var motion_push := Vector3.ZERO
@@ -378,6 +384,7 @@ func _spawn(pos: Vector3, yaw: float, revision := -1) -> void:
 	motion_push = Vector3.ZERO
 	shield = 80
 	health = 40
+	perfect_hits = 0
 	flags = 0
 	wish = Vector2.ZERO
 	cooldown = .4
@@ -1126,22 +1133,41 @@ func fire_round() -> void:
 		ends.append(impact.get("position",start+direction*reach))
 		normals.append(impact.get("normal",Vector3.ZERO))
 		kinds.append(surface_of(impact))
-		if impact.is_empty(): continue
+		if impact.is_empty() or not enemy(impact.collider):
+			perfect_hits = 0
+			continue
 		var victim = impact.collider
-		if not enemy(victim): continue
 		var head: bool = not skull.is_empty() or impact.position.y-victim.global_position.y>victim.capsule.height*.80
 		var damage: float
 		match weapon:
 			"smg": damage = 10 if head else 7
-			"br": damage = 12 if head else 8
-			"pistol": damage = 18 if head else 14
+			"br": damage = PERFECT_HEADSHOT.br if head else 8.0
+			"pistol": damage = PERFECT_HEADSHOT.pistol if head else 14.0
 			"sniper": damage = maxf(125,victim.shield+victim.health) if head else 70.0
 			_: damage = 12.5*clampf(remap(start.distance_to(impact.position),SHOTGUN_CLOSE,SHOTGUN_FAR,1.0,SHOTGUN_FAINT),SHOTGUN_FAINT,1.0)
+		_count_perfect(victim,head)
 		victim.hurt(damage,peer_id,weapon,start)
 		hit_any = true
 		if not victim.alive: killed = true
 	actor_event(shot,[weapon,start,ends,normals,kinds])
 	if hit_any: feedback(killed)
+
+## Call it before applying damage. A miss, a body shot, another target or another gun ends the run.
+func _count_perfect(victim: Node, head: bool) -> void:
+	if not head or not PERFECT_HEADSHOT.has(weapon):
+		perfect_hits = 0
+	elif victim.shield>=80 and victim.health>=40:
+		perfect_victim = victim.peer_id
+		perfect_gun = weapon
+		perfect_hits = 1
+	elif perfect_hits>0 and victim.peer_id==perfect_victim and weapon==perfect_gun:
+		perfect_hits += 1
+	else:
+		perfect_hits = 0
+
+## Whether the kill just made took the fewest shots it could. Help from anyone else leaves the count short.
+func perfect_kill(victim_id: int, cause: String) -> bool:
+	return perfect_hits>0 and victim_id==perfect_victim and cause==perfect_gun and perfect_hits==ceili(120.0/PERFECT_HEADSHOT[cause])
 
 ## What a ray struck, for choosing the impact effect. Call it before applying damage.
 func surface_of(hit: Dictionary) -> int:
