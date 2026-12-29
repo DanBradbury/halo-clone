@@ -21,6 +21,9 @@ const Matches = preload("res://match_options.gd")
 const FRAG_RADIUS := 6.0
 ## The most of each grenade type anyone can carry.
 const GRENADE_LIMIT := 2
+## Metres per second along the line of sight, plus a little upward so a level throw carries.
+const THROW_SPEED := 30.0
+const THROW_LIFT := 3.4
 # The helmet, measured from the neck joint. A sniper round through it always kills.
 const HEAD_CENTER := Vector3(0,.17,0)
 const HEAD_RADIUS := .18
@@ -1020,7 +1023,7 @@ func throw_frag() -> void:
 	grenade_serial += 1
 	var origin := global_position + Vector3.UP*(camera.position.y-.12)
 	var direction := -(global_basis * Basis(Vector3.RIGHT,pitch)).z
-	var speed := direction*17.5 + Vector3.UP*3.7 + velocity*.3
+	var speed := direction*THROW_SPEED + Vector3.UP*THROW_LIFT + velocity*.3
 	actor_event(_launch_frag,[grenade_serial,origin,speed,sticky])
 
 func get_or_create_frag(serial: int, sticky := false) -> Frag:

@@ -96,6 +96,15 @@ func sticking() -> void:
 	await tick(10)
 	expect(not foe.alive and foe.death_cause == "sticky_grenade","someone stuck survived: %s" % foe.death_cause)
 	expect(me.active_grenades.is_empty() and me.alive,"grenade left behind")
+	# A level throw carries far enough to hit someone ten metres off.
+	await fresh(Vector3(18.5,.1,4),Vector3(18.5,.1,-6))
+	me.throw_frag()
+	bomb = thrown()
+	for i in 60:
+		if bomb.armed: break
+		await tick()
+	expect(bomb.host == foe,"a level throw fell short of ten metres")
+	await tick(110)
 	# Its victim dying first drops it, still burning.
 	await fresh(spot,spot+Vector3(0,0,-6))
 	me.throw_frag()
