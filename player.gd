@@ -31,6 +31,8 @@ const SHOTGUN_CLOSE := 4.0
 const SHOTGUN_FAR := 14.0
 const SHOTGUN_FAINT := .2
 const INTERVAL := {"br":BR_BURST_INTERVAL,"pistol":.23,"shotgun":.88,"rocket":1.0,"sniper":.9,"sword":.8,"smg":.088,"repeater":.14,"crystal":.19}
+# These fire once per press of the trigger. Holding it down does nothing more.
+const SEMI_AUTO := ["pistol"]
 const HEIGHT := 1.90
 const CROUCH_HEIGHT := 1.14
 const RUN := 5.6
@@ -430,6 +432,11 @@ func perform_action(action: String) -> void:
 				if ammo.shotgun>0:
 					reload_left = 0
 					if cooldown<=0.000001: trigger()
+			elif weapon in SEMI_AUTO:
+				# A press just before the gun has recovered still counts, so quick clicking loses no shots.
+				if reload_left<=0 and cooldown<=INTERVAL[weapon]:
+					fire_queued = true
+					if cooldown<=0.000001: trigger()
 			elif cooldown<=0.000001 and reload_left<=0:
 				if weapon=="br":
 					fire_queued = true
@@ -454,6 +461,7 @@ func _try_swap() -> void:
 func start_reload() -> void:
 	if weapon!="sword" and reload_left<=0 and burst_left==0 and ammo[weapon]<CAPACITY.get(weapon,0) and reserve[weapon]>0:
 		tether.stop()
+		if weapon in SEMI_AUTO: fire_queued = false
 		reload_left = Moves.duration(weapon)
 		actor_event(reload_sound,[false,weapon])
 
@@ -883,7 +891,7 @@ func weapons_tick(delta: float) -> void:
 			trigger()
 		else:
 			tether.stop()
-	elif ((flags & S_SHOOT)!=0 or fire_queued) and cooldown<=0.000001 and reload_left<=0:
+	elif (((flags & S_SHOOT)!=0 and weapon not in SEMI_AUTO) or fire_queued) and cooldown<=0.000001 and reload_left<=0:
 		trigger()
 
 func trigger() -> void:
