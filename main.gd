@@ -50,6 +50,10 @@ const DROP_LIMIT := 40
 var slot := 0
 var map_name := Matches.ORIGINAL
 var mode := ""
+## The host's own weapon setup, or empty when the mode decides.
+var custom := {}
+## The weapons in play, from either of those: see Matches.preset().
+var setup := {}
 var capacity := 0
 var next_bot_id := -1
 var bot_difficulty := "Normal"
@@ -161,10 +165,11 @@ func _hide_backdrop() -> void:
 
 func _world() -> void:
 	_hide_backdrop()
-	arena = {Matches.TEMPLE: Shrines, Matches.JUNGLE: Jungle, Matches.SLIPSTREAM: Slipstream}.get(map_name,Arena).new()
+	var level: GDScript = {Matches.TEMPLE: Shrines, Matches.JUNGLE: Jungle, Matches.SLIPSTREAM: Slipstream}.get(map_name,Arena)
+	setup = Matches.preset(mode,level.armory()) if custom.is_empty() else Matches.clean(custom,mode,level.armory())
+	arena = level.new()
 	arena.name = "Arena"
-	arena.pads = Matches.LOADOUTS.get(mode,{}).get("pads","")
-	arena.bare = Matches.LOADOUTS.has(mode) and arena.pads.is_empty()
+	arena.layout = setup.pads
 	add_child(arena)
 	if mode in ["Capture the Flag","Oddball"]:
 		objectives = Objectives.new()
@@ -174,27 +179,28 @@ func _world() -> void:
 		objectives.point_scored.connect(_objective_point)
 		objectives.objective_event.connect(_objective_event)
 
-func _host(title: String, size: int, map: String, rules: String, bot_count: int = 0, difficulty: String = "Normal", access: String = "LAN") -> void:
+func _host(title: String, size: int, map: String, rules: String, bot_count: int = 0, difficulty: String = "Normal", access: String = "LAN", weapons := {}) -> void:
 	if connected or joining:
 		return
 	if not Matches.valid(map,rules,size):
 		menu.set_status("Choose a supported map, mode and lobby size.")
 		return
+	var listed := rules if weapons.is_empty() else rules+" (custom)"
 	if access != "LAN":
 		if not steam.ready_to_use:
 			menu.set_status("Steam is not running. Start it, or host on the local network.")
 			return
-		pending = {"title": title, "size": size, "map": map, "rules": rules, "bots": bot_count, "difficulty": difficulty}
+		pending = {"title": title, "size": size, "map": map, "rules": rules, "bots": bot_count, "difficulty": difficulty, "weapons": weapons}
 		joining = Time.get_ticks_msec() + 15000
 		menu.set_status("Opening a Steam lobby…")
-		steam.host({"name": title, "map": map, "mode": rules, "players": 1, "bots": 0, "capacity": size},access)
+		steam.host({"name": title, "map": map, "mode": listed, "players": 1, "bots": 0, "capacity": size},access)
 		return
 	var peer := ENetMultiplayerPeer.new()
 	if peer.create_server(PORT, size - 1) != OK:
 		menu.set_status("Could not open UDP port %d." % PORT)
 		return
-	discovery.advertise({"name": title, "map": map, "mode": rules, "players": 1, "capacity": size, "port": PORT})
-	_open_match(peer,size,map,rules,bot_count,difficulty)
+	discovery.advertise({"name": title, "map": map, "mode": listed, "players": 1, "capacity": size, "port": PORT})
+	_open_match(peer,size,map,rules,bot_count,difficulty,weapons)
 
 func _lobby_hosted() -> void:
 	var plan := pending
@@ -204,12 +210,13 @@ func _lobby_hosted() -> void:
 		_failed("Steam could not open the match.")
 		return
 	joining = 0
-	_open_match(peer,plan.size,plan.map,plan.rules,plan.bots,plan.difficulty)
+	_open_match(peer,plan.size,plan.map,plan.rules,plan.bots,plan.difficulty,plan.weapons)
 
-func _open_match(peer: MultiplayerPeer, size: int, map: String, rules: String, bot_count: int, difficulty: String) -> void:
+func _open_match(peer: MultiplayerPeer, size: int, map: String, rules: String, bot_count: int, difficulty: String, weapons: Dictionary) -> void:
 	multiplayer.multiplayer_peer = peer
 	connected = true
 	mode = rules
+	custom = weapons
 	map_name = map
 	capacity = size
 	bot_difficulty = difficulty if difficulty in BotBrain.DIFFICULTIES else "Normal"
@@ -276,10 +283,12 @@ func _request_entry(title := "") -> void:
 	if teams.size() >= capacity:
 		multiplayer.multiplayer_peer.disconnect_peer(id)
 		return
-	_match_info.rpc_id(id, mode, map_name)
+	_match_info.rpc_id(id, mode, map_name, custom)
 	for existing in teams:
 		var p = actors.get_node(str(existing))
 		_spawn.rpc_id(id,existing,teams[existing],p.transform,names.get(existing,""))
+	for key in arena.random_spots():
+		_pickup_kind.rpc_id(id,key,arena.pickup_nodes[key].get_meta("weapon"))
 	for key in cooldowns:
 		_pickup_visible.rpc_id(id,key,false)
 	for key in dropped:
@@ -291,8 +300,9 @@ func _request_entry(title := "") -> void:
 	_score_update.rpc_id(id,scores,team_scores,round_end > 0,stats)
 
 @rpc("authority", "call_remote", "reliable")
-func _match_info(rules: String, level_name: String) -> void:
+func _match_info(rules: String, level_name: String, weapons := {}) -> void:
 	mode = rules
+	custom = weapons
 	map_name = level_name
 	_world()
 	print("Loaded ",map_name," / ",mode)
@@ -359,7 +369,7 @@ func _spawn(id: int, team: int, start: Transform3D, title := "") -> void:
 	p.peer_id = id
 	p.team = team
 	p.transform = start
-	p.loadout = Matches.LOADOUTS.get(mode,Matches.STANDARD)
+	p.loadout = setup
 	actors.add_child(p)
 	if p.hud: p.hud.game = self
 	if multiplayer.is_server():
@@ -506,7 +516,7 @@ func _score_update(values: Dictionary, totals: Array, finished: bool, tallies :=
 	scores = values.duplicate()
 	team_scores = totals.duplicate()
 	stats = tallies.duplicate()
-	summary = ("ROUND COMPLETE" if finished else mode.to_upper()) + "\n"
+	summary = ("ROUND COMPLETE" if finished else mode.to_upper()+("" if custom.is_empty() else " (CUSTOM)")) + "\n"
 	if mode in ["Team Death Match","Capture the Flag"]:
 		summary += "RED   %d     /     BLUE   %d\n" % totals
 	var ranking := values.keys()
@@ -584,6 +594,7 @@ func _physics_process(_delta: float) -> void:
 		for key in cooldowns:
 			_pickup_visible.rpc(key,true)
 		cooldowns.clear()
+		for key in arena.random_spots(): _redraw(key)
 		for key in dropped.keys(): _forget_dropped(key)
 		for id in teams:
 			scores[id] = 0
@@ -599,9 +610,10 @@ func _physics_process(_delta: float) -> void:
 			respawns.erase(id)
 	for key in cooldowns.keys():
 		if now >= cooldowns[key]:
-			# A sword never runs out, so its pad waits until the last one is gone.
-			if arena.pickup_nodes[key].get_meta("weapon") == "sword" and _sword_about(): continue
+			# A sword never runs out, so its pad waits until the last one is gone. In a custom match the host's timer rules.
+			if custom.is_empty() and arena.pickup_nodes[key].get_meta("weapon") == "sword" and _sword_about(): continue
 			cooldowns.erase(key)
+			if arena.pickup_nodes[key].has_meta("random"): _redraw(key)
 			_pickup_visible.rpc(key,true)
 
 @rpc("any_peer","call_remote","reliable")
@@ -737,6 +749,14 @@ func _pickup_visible(key: String, available: bool) -> void:
 	if arena:
 		arena.set_pickup_available(key,available)
 
+## Puts another gun on a random spot.
+func _redraw(key: String) -> void:
+	_pickup_kind.rpc(key,Matches.GUNS.pick_random())
+
+@rpc("authority","call_local","reliable")
+func _pickup_kind(key: String, kind: String) -> void:
+	if arena: arena.set_pickup_kind(key,kind)
+
 func _failed(reason := "Connection lost or server unavailable.") -> void:
 	_leave()
 	menu.show_browser()
@@ -746,6 +766,7 @@ func _leave() -> void:
 	connected = false
 	joining = 0
 	pending = {}
+	custom = {}
 	discovery.stop()
 	if multiplayer.multiplayer_peer:
 		multiplayer.multiplayer_peer.close()

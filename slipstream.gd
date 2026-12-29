@@ -331,10 +331,8 @@ func _launcher(at: Vector3, landing: Vector3, seconds: float, stripe: String) ->
 		place.call(Vector3(s*1.36,1.15,-1.2),Vector3(.3,.75,2.6),"monolith",true,tilt)
 		place.call(Vector3(s*1.19,1.15,-1.2),Vector3(.06,.14,2.3),stripe,false,tilt)
 
-func _stock_station() -> void:
-	skull_home = Vector3(0,6,0)
-	skull_place = "Back at the switchyard"
-	_arms([["rocket",Vector3(0,6,5.3),45],["sniper",Vector3(0,6,-26),35],["sword",Vector3.ZERO,90],
+static func armory() -> Array:
+	return spots_of([["rocket",Vector3(0,6,5.3),45],["sniper",Vector3(0,6,-26),35],["sword",Vector3.ZERO,90],
 		["shotgun",Vector3(9,0,26),25],["shotgun",Vector3(-66,6,-43),45],
 		["repeater",Vector3(31,0,54),35],["crystal",Vector3(-31.5,12,-23),40],["crystal",Vector3(66,6,60),40],
 		["smg",Vector3(35,6,-40.5),25],["smg",Vector3(-46,0,57),25],
@@ -343,12 +341,17 @@ func _stock_station() -> void:
 		["frags",Vector3(-46,6,-35),25],["frags",Vector3(66,6,36),25],
 		["stickies",Vector3(-10,0,59),30],["stickies",Vector3(3,6,-46),30],
 		["stickies",Vector3(27,0,42.5),30],["stickies",Vector3(47,6,-41),30]])
+
+func _stock_station() -> void:
+	skull_home = Vector3(0,6,0)
+	skull_place = "Back at the switchyard"
+	_arms(armory())
 	# Bots wander between these. The yard and the crossings come up most, so patrols meet.
 	patrol_points = [skull_home,Vector3(11,6,-9),Vector3(-11,6,9),Vector3(-46,12,-8),Vector3(47,12,8),
 		Vector3(-30,12,-22),Vector3(-50,6,-8),Vector3(50,6,8),Vector3(0,0,0),Vector3(-12,0,57),
 		Vector3(3,6,-46),Vector3(-34,6,-36),Vector3(32,0,56),Vector3(50,6,35)]
 	for item: Node3D in pickup_nodes.values():
-		patrol_points.append(item.position-Vector3.UP*(.95 if item.get_meta("weapon") == "sword" else .68))
+		patrol_points.append(Vector3(item.position.x,item.get_meta("floor"),item.position.z))
 
 func _opening_side(team: int, at: Vector3) -> bool:
 	return at.x < -42 if team == 0 else at.x > 42

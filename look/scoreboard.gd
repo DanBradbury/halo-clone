@@ -104,7 +104,7 @@ func _draw() -> void:
 	var subtitle := "ROUND COMPLETE" if finished else goal_text(mode)
 	x = title_x + spaced(Vector2(title_x,head.y+74),subtitle,15,Color(UI.GLOW,.85),4,false)
 	draw_rect(Rect2(x+14,head.y+65,4,4),Color(UI.GLOW,.7))
-	spaced(Vector2(x+32,head.y+74),"NO TIME LIMIT",15,Color(UI.GLOW,.85),4,false)
+	spaced(Vector2(x+32,head.y+74),"NO TIME LIMIT" if game.custom.is_empty() else "NO TIME LIMIT   /   CUSTOM WEAPONS",15,Color(UI.GLOW,.85),4,false)
 
 	# Roster, grouped by team and ranked by score, then kills.
 	var scores: Dictionary = game.scores

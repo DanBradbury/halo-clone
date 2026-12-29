@@ -52,7 +52,7 @@ func _tune_navigation() -> void:
 	NavigationServer3D.map_set_cell_size(nav_map,nav_cell)
 	NavigationServer3D.map_set_cell_height(nav_map,.125)
 
-func turn(p: Vector3, q: int) -> Vector3:
+static func turn(p: Vector3, q: int) -> Vector3:
 	return p.rotated(Vector3.UP,q*PI/2)
 
 func _turned(rotation_rads: Vector3) -> Vector3:
@@ -286,59 +286,40 @@ static func lob(way: Vector3, seconds: float, gravity: float) -> Vector3:
 
 # ---- Items and bot links ---------------------------------------------------
 
-## How long an item takes to return where it stands in for a weapon.
-const PAD_SECONDS := 20
-
-## Items of one kind are numbered in the order they are placed.
-func _arms(items: Array) -> void:
+## The spots of an `armory()`, from [kind, floor position, seconds to refill]. Items of one kind are numbered in order.
+static func spots_of(items: Array) -> Array:
+	var spots := []
+	var count := {}
 	for item: Array in items:
-		var kind: String = item[0]
-		var seconds: int = item[2]
-		if not pads.is_empty() and kind not in ["camo","frags","stickies"]:
-			kind = pads
-			seconds = PAD_SECONDS
-		var at: Vector3 = item[1]
-		var number := 0
-		while pickup_nodes.has("%s_%d" % [kind,number]): number += 1
-		_stock("%s_%d" % [kind,number],kind,at+Vector3.UP*(.68 if kind != "sword" else .95),at.y,seconds)
+		var number: int = count.get(item[0],0)
+		count[item[0]] = number+1
+		spots.append({"key": "%s_%d" % [item[0],number],"kind": item[0],"at": item[1],"seconds": item[2]})
+	return spots
 
-func _stock(key: String, kind: String, at: Vector3, floor_y: float, seconds: int) -> void:
-	if bare and kind != "camo": return
-	var anchor := Node3D.new()
-	anchor.name = key
-	anchor.position = turn(at,_quarter)
-	anchor.set_meta("weapon",kind)
-	anchor.set_meta("respawn",seconds)
-	add_child(anchor)
-	pickup_nodes[key] = anchor
-	var display := Node3D.new()
-	display.name = "Display"
-	anchor.add_child(display)
-	if kind == "camo":
-		for axis in [0,1]:
-			var ring := TorusMesh.new()
-			ring.inner_radius = .24
-			ring.outer_radius = .29
-			Models.part(display,ring,Vector3.ZERO,Look.ENERGY,true).rotation.x = axis*PI/2
-	elif kind in ["frags","stickies"]:
-		_grenade_pair(display,kind == "stickies")
-	else:
-		var gun := Models.gun(kind,false)
-		gun.rotation.z = -.14
-		gun.scale *= 1.45
-		display.add_child(gun)
+## Puts out everything in the map's `armory()`. Those positions are final, so this belongs outside any quarter turn.
+func _arms(spots: Array) -> void:
+	for spot: Dictionary in spots:
+		if not _stand(spot): continue
+		_cylinder(spot.at+Vector3.UP*.025,.42,.045,"bronze",false)
+
+func _set_out(anchor: Node3D, kind: String) -> void:
+	super(anchor,kind)
+	if not anchor.has_meta("floor"): anchor.set_meta("floor",anchor.position.y)
+	anchor.position.y = float(anchor.get_meta("floor"))+(.68 if kind != "sword" else .95)
 	# A gun is many small parts. Skip their shadows, and skip them entirely once they are a few pixels tall.
-	for part: MeshInstance3D in display.find_children("*","MeshInstance3D",true,false):
+	for part: MeshInstance3D in anchor.get_node("Display").find_children("*","MeshInstance3D",true,false):
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.visibility_range_end = 55.0
-	_cylinder(Vector3(at.x,floor_y+.025,at.z),.42,.045,"bronze",false)
+
+func _gun_scale() -> float:
+	return 1.45
 
 func _glow_items() -> void:
 	for key: String in pickup_nodes:
 		var anchor: Node3D = pickup_nodes[key]
 		var kind: String = anchor.get_meta("weapon")
-		var heavy := kind in ["sniper","rocket","sword","camo"]
-		var ground := anchor.position-Vector3.UP*(.95 if kind == "sword" else .68)
+		var heavy := kind in ["sniper","rocket","sword","camo"] or anchor.has_meta("random")
+		var ground := Vector3(anchor.position.x,anchor.get_meta("floor"),anchor.position.z)
 		Look.glow_pool(self,ground+Vector3.UP*.06,1.15 if heavy else .85,Look.ENERGY,.34 if heavy else .18,1.0)
 		if heavy: Look.beam(anchor,Vector3.DOWN*.60,.50,2.4,Look.ENERGY,.14)
 
