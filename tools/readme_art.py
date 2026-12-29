@@ -163,6 +163,16 @@ def draw_plan(name, folder):
             marks.append((place(facts["skull"]), "Skull", "goal"))
         for kind, spots in (("Lift", facts["lifts"]), ("Gate", facts["gates"])):
             marks += [(place(at), kind, "lift") for at in spots if here(at)]
+        for start, end in facts["cannons"]:
+            if not here(start): continue
+            # An arrow the first stretch of the way shows which way it throws.
+            a, way = np.array(place(start)), np.subtract(place(end), place(start))
+            way = way / np.hypot(*way)
+            tip, across = a + way * 13 * scale, np.array([-way[1], way[0]])
+            pen.line([*a, *tip], KINDS["lift"][0], 4)
+            pen.polygon([tuple(tip + way * 9), tuple(tip + across * 8 - way * 5), tuple(tip - across * 8 - way * 5)], KINDS["lift"][0])
+            marks.append((tuple(a), "Cannon", "lift"))
+            taken += [[*(a + way * reach - 7), *(a + way * reach + 7)] for reach in np.linspace(10, 13 * scale + 9, 6)]
         # The labels that matter most choose their place first.
         marks.sort(key=lambda m: list(KINDS).index(m[2]))
         spots = list(settle(marks, small, (width, height), taken))
@@ -175,7 +185,7 @@ def draw_plan(name, folder):
         sheet.paste(panel, (left, top))
         draw.text((left, 40), caption, "#e8eff5", title, "lm")
     x, y = MARGIN, top + height + foot // 2
-    for kind, text in (("power", "Power weapon"), ("gun", "Gun"), ("grenade", "Grenades"), ("goal", "Objective"), ("lift", "Lift or gate")):
+    for kind, text in (("power", "Power weapon"), ("gun", "Gun"), ("grenade", "Grenades"), ("goal", "Objective"), ("lift", "Lift, cannon or gate" if facts["cannons"] else "Lift or gate")):
         if kind not in used: continue
         draw.ellipse([x, y - 9, x + 18, y + 9], KINDS[kind][0])
         draw.text((x + 28, y), text, "#c3d0db", font(22), "lm")

@@ -99,6 +99,77 @@ func traversal() -> void:
 	pilot._physics_process(STEP)
 	expect(not pilot.alive and pilot.death_cause == "fall","Stepping off the bridge did not kill the pilot")
 
+## Every cannon has to put its rider down on the mark whatever they press, and take grenades along.
+func man_cannons() -> void:
+	expect(arena.cannons.size() == 4,"Missing man cannon")
+	for cannon in arena.cannons:
+		for keys in [Vector2.ZERO,Vector2.UP,Vector2.RIGHT]:
+			await place(cannon.at)
+			arena.transit_locks.clear()
+			arena.transit_tick([pilot],0)
+			expect(pilot.cannon_flight,"Cannon at %s did not fire" % cannon.at)
+			pilot.wish = keys
+			pilot.jump_queued = true
+			var ticks := 0
+			while pilot.cannon_flight and ticks < 400:
+				await physics_frame
+				pilot.simulate(STEP)
+				ticks += 1
+			expect(pilot.is_on_floor() and pilot.position.distance_to(cannon.to) < .8 and absf(ticks*STEP-cannon.seconds) < .1,
+				"Cannon at %s landed at %s after %.2f s" % [cannon.at,pilot.position,ticks*STEP])
+			expect(pilot.velocity.length() <= pilot.RUN+.01,"Landed from %s still at flight speed" % cannon.at)
+		for sticky: bool in [false,true]:
+			pilot.position = cannon.at+Vector3(0,0,30)
+			var frag = pilot.get_or_create_frag(1,sticky)
+			frag.synchronize(cannon.at+Vector3.UP*.6,Vector3.DOWN,1.0,false)
+			await physics_frame
+			arena.transit_tick([pilot],0)
+			expect(frag.ferried,"A grenade in the cannon at %s stayed there" % cannon.at)
+			for tick in 400:
+				if frag.bounces > 0 or frag.resting: break
+				await physics_frame
+				frag.advance(STEP)
+			expect(frag.fuse > .3 and frag.global_position.distance_to(cannon.to) < 1.5,
+				"A grenade from %s came down at %s" % [cannon.at,frag.global_position])
+			pilot.active_grenades.clear()
+			frag.free()
+	# A blast in mid-flight throws the rider off the mark.
+	var way: Dictionary = arena.cannons[0]
+	await place(way.at)
+	arena.transit_locks.clear()
+	arena.transit_tick([pilot],0)
+	for tick in 60:
+		await physics_frame
+		pilot.simulate(STEP)
+	pilot.replicate_impulse(Vector3(0,2,8))
+	for tick in 240:
+		await physics_frame
+		pilot.simulate(STEP)
+		if not pilot.cannon_flight or pilot.position.y < -15: break
+	expect(pilot.position.distance_to(way.to) > 5,"A blast did not push the rider off course")
+	pilot.cannon_flight = false
+
+## A bot with somewhere to be on the far side takes the cannon there.
+func bot_rides(brain: Node) -> void:
+	for cannon in arena.cannons:
+		await place(cannon.at-(cannon.launch*Vector3(1,0,1)).normalized()*3.2)
+		arena.transit_locks.clear()
+		brain.route = NavigationServer3D.map_get_path(brain.navigation_map,pilot.position,cannon.to,true,3)
+		brain.waypoint = 1
+		brain.link_time = 0
+		brain.waiting_for_spawn = false
+		brain.patrol_goal = cannon.to
+		brain.patrol_left = 30
+		var ticks := 0
+		while ticks < 420 and pilot.position.distance_to(cannon.to) > 1.5:
+			await physics_frame
+			brain._physics_process(STEP)
+			pilot.simulate(STEP)
+			arena.transit_tick([pilot],ticks*17)
+			ticks += 1
+		expect(ticks < 420,"The bot at %s never took the cannon, and got to %s" % [cannon.at,pilot.position])
+	pilot.wish = Vector2.ZERO
+
 ## A full lobby must open with everyone on a point of their own, and both teams of eight on their own side.
 func full_lobby() -> void:
 	for teams: bool in [true,false]:
@@ -195,6 +266,7 @@ func bot_paths() -> void:
 			var path := NavigationServer3D.map_get_path(map,spawn.origin,goal,true,3)
 			expect(not path.is_empty() and path[0].distance_to(spawn.origin) < 1 and path[-1].distance_to(goal) < 1,
 				"No route from %s to %s" % [spawn.origin,goal])
+	await bot_rides(brain)
 
 func run() -> void:
 	for size in Matches.SIZES:
@@ -208,6 +280,7 @@ func run() -> void:
 	await physics_frame
 	wall_faces()
 	await traversal()
+	await man_cannons()
 	sightlines()
 	await bot_paths()
 	for failure in failures: printerr(failure)

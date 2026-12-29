@@ -90,6 +90,8 @@ var cloak_material: ShaderMaterial
 var travel_revision := 0
 var jet_time := 0.0
 var jet_heading := Vector3.ZERO
+## On the way from a man cannon to wherever it lands.
+var cannon_flight := false
 var peer_id := 1
 var team := -1
 var controls_enabled := true
@@ -365,6 +367,7 @@ func _spawn(pos: Vector3, yaw: float, revision := -1) -> void:
 	set_cloak(0)
 	world_mount.visible = true
 	jet_time = 0
+	cannon_flight = false
 	global_position = pos
 	rotation.y = yaw
 	pitch = 0
@@ -563,6 +566,9 @@ func try_stance(low: bool, delta: float) -> void:
 		air_tucked = true
 
 func simulate(delta: float) -> void:
+	if cannon_flight:
+		_fly(delta)
+		return
 	if jet_time > 0:
 		jet_time = maxf(0,jet_time-delta)
 		var drift := jet_heading * (4.0 if jet_time < .73 else 0.0)
@@ -593,6 +599,25 @@ func simulate(delta: float) -> void:
 	jump_queued = false
 	if dash_left>0: _lunge(delta)
 	move_and_slide()
+
+## The arc is fixed: there is no steering, but aiming, shooting, throwing and hitting all work. Being hit by a blast or
+## running into something throws the pilot off course.
+func _fly(delta: float) -> void:
+	jump_queued = false
+	motion_push = Vector3.ZERO
+	velocity.y -= GRAVITY*delta
+	if dash_left > 0:
+		# A blow lands on anyone within reach, but nobody lunges off the arc.
+		var course := velocity
+		_lunge(delta)
+		velocity = course
+	move_and_slide()
+	if get_slide_collision_count() == 0: return
+	cannon_flight = false
+	if is_on_floor():
+		# Boots grip on landing. Sliding on at flight speed would run off the far edge.
+		var planar := Vector2(velocity.x,velocity.z).limit_length(RUN)
+		velocity = Vector3(planar.x,0,planar.y)
 
 ## Swings right away, even while a gun is recovering from a shot: a burst and then a blow is the classic finish.
 func _melee() -> void:
@@ -780,6 +805,7 @@ func snapshot(p: Vector3, v: Vector3, yaw: float, tilt: float, low: float, live:
 		motion_push = Vector3.ZERO
 		dash_left = 0
 		jet_time = 0
+		cannon_flight = false
 		travel_revision = revision
 	net_stance = low
 	if not has_snapshot or alive!=live:
@@ -1494,6 +1520,7 @@ func gate_warp(pos: Vector3,yaw: float,revision: int) -> void:
 	motion_push = Vector3.ZERO
 	dash_left = 0
 	jet_time = 0
+	cannon_flight = false
 
 @rpc("authority","call_local","reliable")
 func launch_jet(pos: Vector3,heading: Vector3,revision: int,rise := LIFT_SPEED) -> void:
@@ -1505,3 +1532,14 @@ func launch_jet(pos: Vector3,heading: Vector3,revision: int,rise := LIFT_SPEED) 
 	gate_warp(pos,rotation.y,revision)
 	velocity.y = rise
 	jet_time = LIFT_DURATION
+
+@rpc("authority","call_local","reliable")
+func launch_cannon(pos: Vector3,launch: Vector3,revision: int) -> void:
+	if revision < travel_revision: return
+	if revision == travel_revision and has_snapshot:
+		# A snapshot got here first and already has the pilot under way.
+		cannon_flight = not net_grounded
+		return
+	gate_warp(pos,rotation.y,revision)
+	velocity = launch
+	cannon_flight = true

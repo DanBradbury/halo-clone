@@ -20,6 +20,8 @@ var armed := false
 var host: Node3D
 var riding := false
 var grip := Vector3.ZERO
+## Whether a man cannon has thrown it. Each grenade only gets one ride.
+var ferried := false
 ## The surface a sticky is on.
 var facing := Vector3.ZERO
 var shell: Node3D
@@ -88,6 +90,13 @@ func advance(delta: float) -> void:
 	if normal.y > .65 and velocity.length_squared() < 1.0:
 		resting = true
 		velocity = Vector3.ZERO
+
+## Thrown on by a man cannon. The fuse waits for the landing.
+func ferry(from: Vector3, speed: Vector3, seconds: float) -> void:
+	ferried = true
+	global_position = from
+	velocity = speed
+	fuse = FLIGHT if sticky else maxf(fuse,.5)+seconds
 
 func _worn() -> bool:
 	return is_instance_valid(host) and host.alive

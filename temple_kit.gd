@@ -3,6 +3,8 @@ extends "res://arena.gd"
 ## Everything is placed in local coordinates; `_quarter` turns them, so a map can build one side and repeat it.
 
 const Lift = preload("res://look/lift.gd")
+const ManCannon = preload("res://look/man_cannon.gd")
+const Pilot = preload("res://player.gd")
 const Sound = preload("res://player/sound.gd")
 const T := .8
 ## Height of the first upper floor, and the lift speed that carries a player up to it.
@@ -13,8 +15,11 @@ var spawns: Array[Transform3D] = []
 var gates: Array[Vector3] = []
 var lifts: Array[Vector3] = []
 var jets: Array[Dictionary] = []
+## Man cannons: where each stands, where it lands people, how long that takes and the launch velocity.
+var cannons: Array[Dictionary] = []
 var patrol_points: Array[Vector3] = []
 var travel_links: Array[Dictionary] = []
+var link_nodes: Array[NavigationLink3D] = []
 var gate_sound: AudioStreamWAV
 var transit_locks := {}
 ## Where the flags stand (red, blue) and where the skull waits.
@@ -258,6 +263,27 @@ func _jet(at: Vector3, heading: Vector3, glow: Color) -> void:
 	jets.append({"at": pad, "heading": direction, "turbine": turbine})
 	lifts.append(pad)
 
+## A man cannon: it throws whoever steps on it along a fixed arc that comes down on `landing` after `seconds`.
+## The housing is up to the map. The path between the two has to be clear.
+func _cannon(at: Vector3, landing: Vector3, seconds: float, tint: Color) -> void:
+	var pad := turn(at,_quarter)
+	var goal := turn(landing,_quarter)
+	var launch := lob(goal-pad,seconds,Pilot.GRAVITY)
+	var light: ManCannon
+	if DisplayServer.get_name() != "headless":
+		light = ManCannon.new(pad,launch,Pilot.GRAVITY,tint)
+		add_child(light)
+		Look.glow_pool(self,goal+Vector3.UP*.06,1.5,tint,.4,1.0)
+	cannons.append({"at": pad, "to": goal, "seconds": seconds, "launch": launch, "light": light})
+	_link("cannon",at,landing,false)
+	# Bots compare routes by length, so the flight counts as the distance they would run in that time.
+	travel_links[-1].seconds = seconds
+	link_nodes[-1].travel_cost = Pilot.RUN*seconds/pad.distance_to(goal)
+
+## The velocity that covers `way` in `seconds`. Speeds change before each step, which adds half a step of gravity.
+static func lob(way: Vector3, seconds: float, gravity: float) -> Vector3:
+	return way/seconds+Vector3.UP*gravity*(seconds+1.0/Engine.physics_ticks_per_second)*.5
+
 # ---- Items and bot links ---------------------------------------------------
 
 ## How long an item takes to return where it stands in for a weapon.
@@ -324,6 +350,7 @@ func _link(kind: String, a: Vector3, b: Vector3, both: bool) -> void:
 	link.navigation_layers = 2 if kind == "gate" else 1
 	link.travel_cost = .08 if kind == "gate" else 1
 	add_child(link)
+	link_nodes.append(link)
 	travel_links.append({"from":link.start_position,"to":link.end_position,"kind":kind})
 	if both:
 		travel_links.append({"from":link.end_position,"to":link.start_position,"kind":kind})
@@ -331,9 +358,11 @@ func _link(kind: String, a: Vector3, b: Vector3, both: bool) -> void:
 # ---- Lifts and gates -------------------------------------------------------
 
 const GATE_REACH := 1.25
+const CANNON_REACH := .95
 
 func transit_tick(players: Array, now: int) -> void:
 	for p in players:
+		if not cannons.is_empty(): _cannon_grenades(p)
 		if not p.alive or now < transit_locks.get(p.peer_id,0): continue
 		for index in jets.size():
 			var jet := jets[index]
@@ -342,6 +371,14 @@ func transit_tick(players: Array, now: int) -> void:
 			transit_locks[p.peer_id] = now+1500
 			p.launch_jet.rpc(pad+Vector3.UP*.04,jet.heading,p.travel_revision+1,CLIMB)
 			lift_cue.rpc(index,p.peer_id)
+			break
+		for index in cannons.size():
+			var cannon := cannons[index]
+			var off: Vector3 = p.position-cannon.at
+			if Vector2(off.x,off.z).length() > CANNON_REACH or off.y < -.3 or off.y > .9: continue
+			transit_locks[p.peer_id] = now+1500
+			p.launch_cannon.rpc(cannon.at+Vector3.UP*.04,cannon.launch,p.travel_revision+1)
+			cannon_cue.rpc(index,p.peer_id)
 			break
 		for q in gates.size():
 			var gate := gates[q]
@@ -359,6 +396,27 @@ func transit_tick(players: Array, now: int) -> void:
 			gate_cue.rpc(gate,dest)
 			transit_locks[p.peer_id] = now+1000
 			break
+
+## A grenade thrown into a cannon goes the way a player would, and lands with some of its fuse left.
+func _cannon_grenades(p) -> void:
+	for frag in p.active_grenades.values():
+		if frag.riding or frag.resting or frag.ferried: continue
+		for index in cannons.size():
+			var cannon := cannons[index]
+			var off: Vector3 = frag.global_position-cannon.at
+			if Vector2(off.x,off.z).length() > CANNON_REACH or off.y < -.3 or off.y > 1.4: continue
+			# Grenades are heavier than players. Going faster by this much, they follow the same arc.
+			var seconds: float = cannon.seconds*sqrt(Pilot.GRAVITY/frag.GRAVITY)
+			frag.ferry(cannon.at+Vector3.UP*.5,lob(cannon.to-cannon.at,seconds,frag.GRAVITY),seconds)
+			cannon_cue.rpc(index,0)
+			break
+
+@rpc("authority","call_local","reliable")
+func cannon_cue(index: int, rider: int) -> void:
+	if DisplayServer.get_name() == "headless" or index < 0 or index >= cannons.size(): return
+	var light: ManCannon = cannons[index].light
+	light.fire()
+	Sound.play(self,light.global_position,"man_cannon",rider == multiplayer.get_unique_id())
 
 @rpc("authority","call_local","reliable")
 func lift_cue(index: int, rider: int) -> void:

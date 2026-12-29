@@ -499,10 +499,25 @@ def lift(i):
     finish(k, f"lift_{i + 1}", floor=92, fade=.28, drive=.85, peak=.82)
 
 
+def man_cannon(i):
+    """A charge let go under your boots: a deep thump, then a long rush of air that thins out with distance."""
+    k = Take("man_cannon", i, 1.9)
+    k.body(150, 38, .07, .24, 1.0, drive=1.8)
+    k.rush(90, 300, .0, .010, .22, .55)
+    k.rush(300, 1100, .015, .050, .34, .34)
+    k.rush(1100, 4200, .030, .080, .42, .13)
+    # The coils: a tone that climbs with the rider.
+    t = k.t
+    climb = 2 * np.pi * np.cumsum(k.tune * (180 + 420 * (1 - np.exp(-t / .30)))) / RATE
+    k.x += .16 * (np.sin(climb) + .5 * np.sin(2.01 * climb)) * k.env(.0, .04, .30)
+    k.x *= 1 + .06 * k.noise(4, 13)
+    finish(k, f"man_cannon_{i + 1}", floor=34, fade=.5, drive=1.0, peak=.9)
+
+
 CUES = {br: 4, pistol: 3, smg: 4, shotgun: 3, sniper: 2, rocket: 2,
         crystal_launch: 3, crystal_stick: 3, crystal_break: 3,
         repeater: 2, repeater_hum: 1, repeater_off: 1,
-        rocket_fly: 1, rocket_blast: 2, blast: 2, lift: 3,
+        rocket_fly: 1, rocket_blast: 2, blast: 2, lift: 3, man_cannon: 2,
         casing: 2, shell: 2, hit: 2, kill: 1, sword: 2, melee: 2, smack: 3}
 
 if __name__ == "__main__":

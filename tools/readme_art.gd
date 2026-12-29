@@ -148,10 +148,11 @@ func plan(id: String, folder: String) -> void:
 		var node: Node3D = arena.pickup_nodes[key]
 		items.append({"kind": node.get_meta("weapon"), "at": spot(node.position), "seconds": node.get_meta("respawn",18)})
 	var facts := {"width": size.x, "height": size.y, "detail": DETAIL, "cuts": cuts, "items": items,
-		"lifts": [], "gates": [], "flags": [], "skull": null}
+		"lifts": [], "gates": [], "cannons": [], "flags": [], "skull": null}
 	if "lifts" in arena:
 		facts.lifts = arena.lifts.map(spot)
 		facts.gates = arena.gates.map(spot)
+		facts.cannons = arena.cannons.map(func(cannon): return [spot(cannon.at),spot(cannon.to)])
 		facts.flags = arena.flag_homes.map(spot)
 		facts.skull = spot(arena.skull_home)
 	FileAccess.open("%s/%s.json" % [folder,id],FileAccess.WRITE).store_string(JSON.stringify(facts))
