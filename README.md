@@ -114,6 +114,16 @@ Custom modes are defined in `LOADOUTS` in `match_options.gd`.
 
 Press melee (default **F**) within about four meters of an enemy in your sights to lunge at them. Two blows kill, one finishes anyone whose shield is down, and a blow from behind always kills. A blow can follow a shot immediately, so a rifle burst and then a melee is the quickest finish up close.
 
+## Footsteps and the motion tracker
+
+The round tracker above your shield covers 20 meters, with the way you face at the top. Enemies who move at speed show as red dots and teammates as yellow ones. An arrow instead of a dot means they are on a floor above or below you. Camouflage does not hide a runner.
+
+Walk (hold **Shift**, or push the stick about halfway), crouch or stand still to stay off it. Slowing down leaves a dot that fades within a second where you were last noticed. Jumping and falling show.
+
+Running footsteps and landings can be heard up to 30 meters away and come from where the player is. Walking is much quieter, and crouched steps are silent. Your own steps are kept low so you can hear everyone else's.
+
+The range and colors are at the top of `player/motion_tracker.gd`, and the speed that gives you away is `QUIET_SPEED` in `player.gd`.
+
 ## Slipstream
 
 ![Slipstream’s orange and teal towers above the clouds](menu/slipstream.jpg)
@@ -183,6 +193,7 @@ godot --headless --path . --script res://tests/pickups.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/shotty_sniper.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/shotties_swords.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/sticky_grenades.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/motion_tracker.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/grenade_jump.gd
 godot --headless --path . --script res://tests/match_presentation.gd
 godot --headless --path . --script res://tests/steam_lobby.gd
@@ -206,6 +217,8 @@ The other reloads are also cut from CC0 Freesound recordings, by `tools/reload_a
 - **SMG:** [Uzi reloaded while empty](https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/677160/) by serøutōnin//deprivəd.
 - **Crystal seeker:** [SciFi Gun Magazine In and Out](https://freesound.org/people/Lilrandy2009/sounds/836546/) by Lilrandy2009, [Ice dropped into glass](https://freesound.org/people/dr19/sounds/427090/) by dr19 and [Atonal Crystal Chime Transition](https://freesound.org/people/newlocknew/sounds/773403/) by newlocknew.
 - **Energy repeater:** [SciFi Gun Magazine In and Out](https://freesound.org/people/Lilrandy2009/sounds/836546/) by Lilrandy2009, [Arming a Sci-Fi Gun](https://freesound.org/people/jackolous/sounds/645778/) by jackolous, [Tesla Tower Zap](https://freesound.org/people/el_boss/sounds/853286/) by el_boss and [Mortar Shell Loading Slide 3](https://freesound.org/people/qubodup/sounds/854481/) by qubodup.
+
+The footsteps and landings are cut by the same script from a CC0 Freesound recording, [Jogging Past Footsteps Back and Forth in Tennis Shoes on Sidewalk 2](https://freesound.org/people/dhallcomposer/sounds/505296/) by dhallcomposer.
 
 ## Distribution
 

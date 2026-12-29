@@ -1,4 +1,4 @@
-"""Cuts the recorded reload sounds in player/audio from CC0 Freesound recordings.
+"""Cuts the recorded reload and footstep sounds in player/audio from CC0 Freesound recordings.
 
 Run from the repository root with numpy, scipy and ffmpeg installed, then let Godot re-import:
     python tools/reload_audio.py [cue ...]
@@ -23,6 +23,7 @@ SOURCES = {
     "hipower": "674569_7157894", "beretta": "580869_12681134",
     "spas": "882671_7157894", "handling": "673317_14265036",
     "rpg": "725401_7157894", "mortar": "854481_71257",
+    "jogger": "505296_7678208",
     "uzi": "677160_7157894", "scifi": "836546_14143165", "charge": "645778_3371712",
     "zap": "853286_9129912", "ice": "427090_5984825", "chime": "773403_5828667",
 }
@@ -99,6 +100,15 @@ CUES = {
          ("charge", .43, .76, .553, .98, .85, .82), ("zap", .60, 1.02, .62, 1.00, .5, .97, .3)],
     ]),
 }
+# A jogger in tennis shoes. Light, short steps that stay out of the way of the guns.
+CUES["step"] = (.20, [
+    [("jogger", at - .012, at + .16, at, .014, .8, 1.0)] for at in (3.20, 3.57, 17.27, 29.08, 43.10, 43.46)
+])
+# Both feet, one just after the other.
+CUES["land"] = (.26, [
+    [("jogger", first - .012, first + .17, first, .014, .8, .90), ("jogger", second - .012, second + .17, second, .055, .55, .94)]
+    for first, second in [(29.08, 3.57), (17.27, 43.10)]
+])
 # Matches the loudness of the sniper reloads.
 LOUDEST = .067
 
