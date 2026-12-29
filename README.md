@@ -1,12 +1,234 @@
 # Vector Fall
 
-A Godot 4.5 multiplayer arena FPS with four maps. The Arena hosts 2, 4, 6, 8, or 10 players for Death Match (25 kills) or Team Death Match (50 team kills). Four Shrines hosts up to 16 players for Slayer, Oddball, or Capture the Flag. Overgrowth hosts up to 16 players for Death Match, Team Death Match, Oddball, or Capture the Flag. Both are built for 6 to 8. Slipstream hosts 2 to 8 players for Death Match, Team Death Match, or Oddball. Every map also has Shotty/Sniper, Shotties & Swords and Rockets & Grenades. After six seconds the next round starts in the same lobby.
+A Godot 4.5 multiplayer arena FPS with four maps, nine weapons, bots and seven modes, for 2 to 16 players.
+
+| [The Arena](#the-arena) | [Four Shrines](#four-shrines) |
+| :---: | :---: |
+| [<img src="docs/the_arena.jpg" alt="The Arena from above: a walled deck between a red base and a blue one" width="410">](#the-arena) | [<img src="docs/four_shrines.jpg" alt="Four Shrines from above: a square temple with a colored shrine in each corner" width="410">](#four-shrines) |
+| Up to 10 players. Compact and symmetrical. | Up to 16 players. Four equal sides, four gates. |
+| **[Overgrowth](#overgrowth)** | **[Slipstream](#slipstream)** |
+| [<img src="docs/overgrowth.jpg" alt="Overgrowth from above: jungle ruins around a raised stone disc" width="410">](#overgrowth) | [<img src="menu/slipstream.jpg" alt="Slipstream’s orange and teal towers above the clouds" width="410">](#slipstream) |
+| Up to 16 players. Jungle ruins on three floors. | Up to 8 players. Sky station with lethal drops. |
+
+**Jump to:** [Weapons and kill times](#weapons) · [Maps](#maps) · [Modes](#modes) · [Movement and health](#movement-and-health) · [Run from source](#run-from-source) · [Controls](#controls)
+
+## Weapons
+
+Everyone has 80 shield and 40 health, so 120 damage kills.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/kill_times_dark.svg">
+  <img src="docs/kill_times_light.svg" alt="Chart of the time each weapon takes to kill. The same numbers are in the table below." width="840">
+</picture>
+
+| Weapon | Kill time | Hits to kill | Damage per hit | Loaded / spare | Reload |
+| --- | --- | --- | --- | --- | --- |
+| <img src="docs/gun_br.png" alt="" width="120"><br>**Battle&nbsp;rifle**<br>Three-round bursts, 2× zoom | 1.45&nbsp;s&nbsp;head<br>2.07&nbsp;s&nbsp;body | 10 head<br>15 body | 12 head<br>8 body | 36 / 108 | 1.45 s |
+| <img src="docs/gun_pistol.png" alt="" width="120"><br>**Pistol**<br>One shot per click | 1.70&nbsp;s&nbsp;head<br>2.27&nbsp;s&nbsp;body | 7 head<br>9 body | 18 head<br>14 body | 12 / 36 | 1.45 s |
+| <img src="docs/gun_smg.png" alt="" width="120"><br>**SMG**<br>Fully automatic | 1.10&nbsp;s&nbsp;head<br>1.70&nbsp;s&nbsp;body | 12 head<br>18 body | 10 head<br>7 body | 32 / 96 | 1.45 s |
+| <img src="docs/gun_shotgun.png" alt="" width="120"><br>**Shotgun**<br>Ten pellets, best within 4 m | Instant&nbsp;to&nbsp;4&nbsp;m<br>0.88&nbsp;s&nbsp;at&nbsp;6&nbsp;m<br>2.65&nbsp;s&nbsp;at&nbsp;10&nbsp;m | 1 up to 4 m<br>2 at 6 m<br>4 at 10 m | 12.5 a pellet, fading from 4 m to a fifth at 14 m | 8 / 24 | 0.65 s, then 0.45 s a shell |
+| <img src="docs/gun_sniper.png" alt="" width="120"><br>**Sniper**<br>A headshot always kills | Instant&nbsp;head<br>0.90&nbsp;s&nbsp;body | 1 head<br>2 body | 70 body | 4 / 12 | 1.45 s |
+| <img src="docs/gun_rocket.png" alt="" width="120"><br>**Rocket&nbsp;launcher**<br>6 m blast | 0.08&nbsp;s&nbsp;at&nbsp;3&nbsp;m<br>0.52&nbsp;s&nbsp;at&nbsp;14&nbsp;m | 1 direct | Up to 168, falling to 20 at the edge | 2 / 6 | 1.21 s, then 0.89 s a rocket |
+| <img src="docs/gun_sword.png" alt="" width="120"><br>**Sword**<br>Lunges up to 10 m | Instant&nbsp;at&nbsp;1.5&nbsp;m<br>0.23&nbsp;s&nbsp;at&nbsp;8&nbsp;m | 1 | Always kills | Never runs out | None |
+| <img src="docs/gun_repeater.png" alt="" width="120"><br>**Energy&nbsp;repeater**<br>Lightning beam, 15 m reach | 1.20&nbsp;s | 9 | 17 to shield<br>11 to health | 26 / 78 | 1.45 s |
+| <img src="docs/gun_crystal.png" alt="" width="120"><br>**Crystal&nbsp;seeker**<br>Homing shards | 1.52&nbsp;s&nbsp;at&nbsp;3&nbsp;m<br>1.97&nbsp;s&nbsp;at&nbsp;14&nbsp;m | 8 | 16 | 18 / 54 | 1.45 s |
+| **Melee**<br>Lunges from about 4 m | 0.80&nbsp;s | 2, or 1 without shield or from behind | 70 |  |  |
+| <img src="docs/gun_frag.png" alt="" width="70"><br>**Frag&nbsp;grenade**<br>Bounces, 6 m blast |  | 2 | Strips the whole shield, or up to 75 to health | Carry 2 |  |
+| <img src="docs/gun_sticky.png" alt="" width="70"><br>**Sticky&nbsp;grenade**<br>Sticks, blows after 1.6 s | 1.6&nbsp;s&nbsp;if&nbsp;stuck | 1 if stuck | Kills the wearer, otherwise as a frag | Carry 2 |  |
+
+Kill times start at the first shot and assume that nothing misses. `tests/kill_times.gd` measures them.
+
+### How they handle
+
+- Each life starts with a battle rifle, a pistol and two frag grenades.
+- The **battle rifle** fires its bursts at 15 rounds per second with a 0.35-second pause after each, about 372 rounds per minute. The first round of the fourth burst kills with perfect headshots, or five full bursts to the body.
+- The **pistol** fires once per click, up to three or four shots per second; holding fire does nothing more. It is always a little behind the rifle.
+- The **shotgun** and **rocket launcher** reload one round at a time. Once a round is in, press fire to stop reloading and lower the gun, which takes 0.3 seconds, then press again to shoot.
+- The **rocket launcher** and **sniper** start reloading by themselves after the last loaded round, if there is spare ammo. Aim a rocket at the floor to trade some health for extra height.
+- Hold fire with the **energy repeater** and sweep the beam onto an enemy. Cover stops the arc, and firing into open space still spends charge.
+- Every weapon's reticle turns red when it points at a visible enemy.
+
+Press Q once to switch, even in the middle of a burst or a melee swing: the switch happens as soon as that is over, without waiting for the gun to recover. The new gun is ready a quarter of a second later. A gun keeps recovering while it is away, so switching back and forth does not make it fire faster.
+
+### Melee
+
+Press melee (default **F**) within about four meters of an enemy in your sights to lunge at them. Two blows kill, one finishes anyone whose shield is down, and a blow from behind always kills. A blow can follow a shot immediately, so a rifle burst and then a melee is the quickest finish up close.
+
+### Grenades
+
+Aim and press G to throw. Frags bounce off the arena before detonating. An exposed player with shield loses the shield and keeps their health. Against an unshielded player, damage falls off with distance. Solid cover blocks the blast.
+
+You can carry two frags and two stickies. Press C to choose which G throws; the lit counter at the top left is next. When one type runs out, the other takes over.
+
+A sticky glows blue and holds on to the first thing it touches, whether a wall, the floor or a player. It goes off 1.6 seconds later. Whoever is wearing it dies, full shield or not, and anyone close by is hurt as they would be by a frag. If its victim dies first it drops to the ground and still goes off.
+
+#### Grenade jumping
+
+Your own grenade lifts you if it goes off beneath you, like a smaller rocket jump. Look straight down, throw, and jump about a third of a second before it blows. A good one reaches 5 to 6 metres, against 2.3 for a normal jump. The push is straight up, so steer in the air. Stickies stay where they land, so they are easier to line up than frags, which roll.
+
+It costs 20 to 35 points of shield, and more the closer you are to the blast. Your own grenades do half damage to you, and no longer strip your whole shield. Other players' grenades hurt as much as ever and never lift you. The numbers are the `BLAST_` constants and `FRAG_SELF` in `player.gd`.
+
+### Weapons and grenades on the ground
+
+Press E to pick up a gun. It replaces the one in your hands, which is left on the ground with the rounds it had, so you can swap back. To keep your rifle, hold the sidearm first. If you already carry a power weapon in either slot, walk over a matching gun or pad to refill its reserve automatically. Any rounds from a dropped gun that won’t fit stay on the ground. You can also press E to collect ammo from a little farther away.
+
+Special guns are never lost with their owner. When someone dies, theirs drop where they stood and stay until taken. Only an empty gun disappears. Up to 40 guns can lie on a map at once; past that the oldest goes, starting weapons first. The sword never runs out, so its pad waits until the last one is gone. Everything resets between rounds.
+
+Run over grenades to fill up to two of that type. There is no need to press anything.
+
+## Maps
+
+| | The Arena | Four Shrines | Overgrowth | Slipstream |
+| --- | --- | --- | --- | --- |
+| **Players** | 2 to 10 | 2 to 16, built for 6 to 8 | 2 to 16, built for 6 to 8 | 2 to 8 |
+| **Size** | 66 × 46 m | 96 × 96 m | 84 × 74 m | 96 × 80 m |
+| **Levels** | Deck and galleries | 2 | 3 | 3 |
+| **Ways up** | Ramps and jumps | Ramps, 4 lifts, 4 gates | Ramps, 2 lifts | Ramps, 4 lifts |
+
+Weapons on each map, and the seconds each takes to come back:
+
+| | The Arena | Four Shrines | Overgrowth | Slipstream |
+| --- | --- | --- | --- | --- |
+| **Rocket launcher** | 1 (18 s) | 1 (120 s) | 1 (120 s) | 1 (45 s) |
+| **Sniper** | 1 (18 s) | 1 (75 s) | 1 (70 s) | 1 (35 s) |
+| **Sword** | 1 (18 s) | | 1 (100 s) | |
+| **Camouflage** | | 1 (120 s) | 1 (120 s) | |
+| **Shotgun** | 1 (18 s) | 4 (60 s) | 2 (60 s) | 1 (25 s) |
+| **Energy repeater** | | 4 (35 s) | 1 (35 s) | |
+| **Crystal seeker** | | 4 (40 s) | 2 (40 s) | |
+| **SMG** | | 4 (25 s) | 2 (25 s) | |
+| **Battle rifle** | | 8 (25 s) | 5 (25 s) | |
+| **Pistol** | | 4 (20 s) | 1 (20 s) | |
+| **Frags** | | 8 (35 s) | 5 (35 s) | 2 (18 s) |
+| **Stickies** | 2 (18 s) | 4 (40 s) | 4 (40 s) | 2 (30 s) |
+
+In the plans below, paler blue is higher ground, the palest shapes are walls, and darker areas are the floors below. Select a plan to enlarge it.
+
+### The Arena
+
+![The Arena from above: a walled deck with a raised gallery on each side](docs/the_arena.jpg)
+
+![Plan of The Arena. Ground: shotgun in the middle, stickies by each base. Above: rockets in the middle, sniper north, sword south.](docs/the_arena_plan.png)
+
+A walled deck over the sea, with a red base in the west and a blue one in the east. The shotgun sits beneath the central platform. Take a perimeter ramp for the sniper on the north gallery or the sword on the south one, then jump the exposed gap to the rocket launcher. To climb the striped cover blocks directly, jump toward an edge and tuck your legs with Ctrl near the apex.
+
+### Four Shrines
+
+![Four Shrines from above, with a glowing relic over each corner](docs/four_shrines.jpg)
+
+![Plans of both floors of Four Shrines, with every weapon, flag, lift and gate](docs/four_shrines_plan.png)
+
+The temple is 96 by 96 meters inside its walls, on two levels six meters apart. All four sides are identical, so no team has the better half; colors, stone and a relic floating over each corner tell you where you are. North-east is Ember, north-west Root, south-west Tide and south-east Dawn.
+
+A covered walk runs around the outside on both levels. In each corner stands a shrine: a walled chamber with four doors, open to the sky, with a terrace on its roof. Four causeways lead from the upper walk to the round deck in the middle, and stepping stones lead there from the terraces. Each side has a ramp to its causeway and another to the upper walk, and each corner has a lift.
+
+Gates in the middle of each side connect straight across the map. An occupied exit causes a telefrag. Camouflage waits in the passage through the spire on the deck. It lasts up to 20 seconds and firing reveals the carrier. The Root terrace holds a sniper rifle and the Dawn terrace a rocket launcher, equally far from both flags.
+
+### Overgrowth
+
+![Overgrowth from above, with the trees in front left out](docs/overgrowth.jpg)
+
+![Plans of the three floors of Overgrowth, with every weapon, flag and lift](docs/overgrowth_plan.png)
+
+An ancient complex deep in the rainforest, 84 by 74 meters inside its walls, on three levels six meters apart. Four districts stand at the corners:
+
+- **Sunspire** (north-west, gold): a three-floor tower. The sniper rifle is on the top gallery, reached by a ramp or a lift.
+- **Archive** (north-east, blue): dark enclosed rooms on two floors, with a shotgun behind the lower stacks.
+- **Cistern** (south-east, teal): a gallery around a flooded hall with a lift. Active camouflage is in the far upper corner.
+- **Rootworks** (south-west, green): an open garden around a giant tree. Jump from the terrace to the shelf on its trunk for the rocket launcher.
+
+Wide corridors on two levels join neighboring districts. The northern one opens into a nave two floors high. Four different bridges lead to the Heart, the raised disc in the middle, and two pillars cross to it from the eastern walkway. The energy sword is in the chamber beneath it. The southern upper gallery and the Cistern bridge are broken and have to be jumped. In the west yard, a crouch jump onto the tall block, a walk up the boulder on top and a second crouch jump lead up to the Rootway balcony. In team games red starts in the west and blue in the east; after that, spawns move away from enemies.
+
+The leaf textures in `overgrowth/` are generated by `python tools/foliage_atlas.py`.
+
+### Slipstream
+
+![Slipstream’s orange and teal towers above the clouds](menu/slipstream.jpg)
+
+![Plans of the three decks of Slipstream, with every weapon and lift](docs/slipstream_plan.png)
+
+The station spans 96 by 80 meters across three levels. Choose 2, 4, 6, or 8 slots in **Create match**. To start a four-player match with three bots, run `godot --path . -- --host --map=Slipstream --bots`.
+
+- **Switchyard** is the open middle deck. Follow the YARD signs through either covered gallery. Tall walls shield the rocket launcher from both towers. The Oddball starts on the central ring.
+- **Machinery bay** sits below the Switchyard. Take the descending ramp from either spawn hall and ride one of the two white lifts into the yard. They land at opposite ends of the central walls.
+- **Tower 01** overlooks the west side from its orange wing. **Tower 02** has a teal roof with an extra ramp from Intake. Both towers have a lift and a narrow ramp straight to the Switchyard.
+- **Intake** holds the north end of the sniper bridge. **Service** opens onto the lower shotgun crossing in the south. Side walls protect both pickups from distant fire. Check both ends of the crossing before stopping for a weapon.
+
+The exposed ramps and bridge ends have lethal drops.
+
+## Modes
+
+| Mode | To win | The Arena | Four Shrines | Overgrowth | Slipstream |
+| --- | --- | :---: | :---: | :---: | :---: |
+| **Death Match** (Slayer on Four Shrines) | 25 kills | ✓ | ✓ | ✓ | ✓ |
+| **Team Death Match** | 50 team kills | ✓ | | ✓ | ✓ |
+| **Oddball** | Hold the skull for 60 s | | ✓ | ✓ | ✓ |
+| **Capture the Flag** | 3 captures | | ✓ | ✓ | |
+| **Shotty/Sniper** | 25 kills | ✓ | ✓ | ✓ | ✓ |
+| **Shotties & Swords** | 25 kills | ✓ | ✓ | ✓ | ✓ |
+| **Rockets & Grenades** | 25 kills | ✓ | ✓ | ✓ | ✓ |
+
+After six seconds the next round starts in the same lobby.
+
+### Objectives
+
+Markers on screen show where the flags or the skull are and how far away. They fade out near your crosshair.
+
+In **Oddball**, pick up the skull at the center of the map and hold it for 60 total seconds. A dropped skull tumbles through the arena and returns to the center after 18 seconds if nobody takes it.
+
+In **Capture the Flag**, press E beside the enemy flag to take it. It fills your hands in place of your gun: fire swings it, and E throws it a short way ahead and brings the gun back. Your speed goes with the throw, so a toss from the top of a running jump flies furthest. Teammates can press E to catch it in the air. Bring the enemy flag to your own stand while your flag is home. The first team to three captures wins. Walking over a friendly dropped flag returns it. Teams always respawn on their own side. On Four Shrines the flags stand in Ember and Tide. On Overgrowth red defends the ground floor of the Sunspire and blue the pool in the Cistern.
+
+### Custom loadouts
+
+These three are free-for-alls.
+
+| Mode | You spawn with | Grenades | On the map |
+| --- | --- | --- | --- |
+| **Shotty/Sniper** | Sniper, shotgun | None | No weapons or grenades |
+| **Shotties & Swords** | Shotgun, sword | 2 frags | No weapons or grenades |
+| **Rockets & Grenades** | Rocket launcher, sword | 2 frags, 2 stickies | Stickies where the weapons would be; frags where a map has them |
+
+Camouflage stays where a map has it. The fallen leave their guns, which refill your ammunition, but not their swords.
+
+- In **Shotties & Swords** the two frags have to last a whole life. Bots shoot on the way in. Up close some draw the sword, and others stay with the shotgun until it is empty.
+- In **Rockets & Grenades** bots throw grenades too.
+
+Custom modes are defined in `LOADOUTS` in `match_options.gd`.
+
+### Medals
+
+Earn a Double Kill by getting two kills within 4.5 seconds. Each new kill resets that timer. The stars on the medal count your chain up to ten, from Double Kill through Godlike. Only you hear your multikill calls. If several kills land while the announcer is speaking, the highest new tier plays next. Death ends the chain.
+
+## Movement and health
+
+| | |
+| --- | --- |
+| **Shield / health** | 80 / 40 |
+| **Shield recharge** | Starts 4.5 s after the last hit, full 4 s later |
+| **Run / walk / crouch** | 5.6 / 3.0 / 1.9 m/s |
+| **Jump height** | 2.3 m, or 5 to 6 m with a grenade |
+| **Weapon switch** | 0.25 s |
+| **Respawn** | 2.5 s |
+| **Camouflage** | 20 s, or until you fire |
+| **Motion tracker range** | 20 m |
+
+### Footsteps and the motion tracker
+
+The round tracker above your shield covers 20 meters, with the way you face at the top. Enemies who move at speed show as red dots and teammates as yellow ones. An arrow instead of a dot means they are on a floor above or below you. Camouflage does not hide a runner.
+
+Walk (hold **Shift**, or push the stick about halfway), crouch or stand still to stay off it. Slowing down leaves a dot that fades within a second where you were last noticed. Jumping and falling show.
+
+Running footsteps and landings can be heard up to 30 meters away and come from where the player is. Walking is much quieter, and crouched steps are silent. Your own steps are kept low so you can hear everyone else's.
+
+The range and colors are at the top of `player/motion_tracker.gd`, and the speed that gives you away is `QUIET_SPEED` in `player.gd`.
 
 ## Run from source
 
 Clone this repository and open `project.godot` in the Godot 4.5 standard editor on Windows, Linux, or macOS. Wait for the initial asset import, then press **F5**. The project uses the Forward+ renderer (falling back to OpenGL where Vulkan, Direct3D 12 or Metal is unavailable) and ENet networking.
 
 **Settings → Video** has four quality presets, plus display mode, frame rate limit, vertical sync, a performance bar and render scale. The performance bar runs along the top of the screen with FPS, frame time, CPU and GPU times and a UTC clock, plus ping and packet loss when joined to someone else's match. *Competitive* gives the highest frame rate and the cleanest image; map geometry, armour colours and distance fog are the same in every preset.
+
+The pictures and plans in `docs/` come from the game itself. After moving a weapon, rebalancing one or changing a map, run `python tools/readme_art.py --godot <path to Godot>` (needs NumPy and Pillow) to remake them, then update the tables above.
 
 The surface detail textures in `look/` are generated. To change them, edit and run `python tools/surface_maps.py` (needs NumPy and Pillow).
 
@@ -65,108 +287,6 @@ In menus, the D-pad or left stick moves, A selects, B goes back and the bumpers 
 Each action there takes up to two buttons or triggers. Select one and press what it should be. If another action was using that button, the two trade places. Reload and pick up can share a button, and then picking up is a hold; on a button of its own it is a press. Pressing the button an action already has removes it, if the action has another. Names follow the controller, so a PlayStation one reads Cross rather than A. **Reset buttons** restores the defaults. The sticks, Start and the menu buttons are fixed.
 
 The aim assist only works while a controller is in use. Near a visible enemy the look slows down, and while a stick is held the view follows part of their movement. It never bends a shot, turns the view by itself or reacts to cloaked enemies. Its strength and range are set at the top of `player/gamepad.gd`.
-
-Each life starts with a battle rifle, a pistol, and two frag grenades. Aim and press G to throw. Frags bounce off the arena before detonating. An exposed player with shield loses the shield and keeps their health. Against an unshielded player, damage falls off with distance. Solid cover blocks the blast. You can also carry two sticky grenades, found on every map. On The Arena, the shotgun sits beneath the central platform. Take a perimeter ramp for the sniper or sword, then jump the exposed gap to the rocket launcher. To climb the striped cover blocks directly, jump toward an edge and tuck your legs with Ctrl near the apex.
-
-The 36-round battle rifle fires three-round bursts at 15 rounds per second within each burst. There is a 0.35-second pause after the last shot before the next burst, averaging about 372 rounds per minute. The rifle has 2× zoom. Headshots deal 12 damage and body shots 8, so a fully shielded player falls to the first round of the fourth burst with perfect headshots (1.45 seconds) or to five bursts of body shots (2.07 seconds). A sniper headshot always kills, whatever the target's health and shield; a body shot deals 70 damage. The rocket launcher and sniper start reloading by themselves after the last loaded round, if there is spare ammo. The shotgun and rocket launcher reload one round at a time. Once a round is in, press fire to stop reloading and lower the gun, which takes 0.3 seconds, then press again to shoot. A centred shotgun blast kills in one shot up to 4 metres. Beyond that its pellets fade as well as spread, down to a fifth of their damage at 14 metres: two blasts kill at 6 metres and four at 10. The pistol fires once per click, up to three or four shots per second; holding fire does nothing more. Headshots deal 18 damage and body shots 14, so it needs seven headshots (1.70 seconds) or nine body shots (2.27 seconds), always a little behind the rifle. Every weapon's reticle turns red when it points at a visible enemy. Aim a rocket at the floor to trade some health for extra height.
-
-Press Q once to switch, even in the middle of a burst or a melee swing: the switch happens as soon as that is over, without waiting for the gun to recover. The new gun is ready a quarter of a second later. A gun keeps recovering while it is away, so switching back and forth does not make it fire faster.
-
-## Medals
-
-Earn a Double Kill by getting two kills within 4.5 seconds. Each new kill resets that timer. The stars on the medal count your chain up to ten, from Double Kill through Godlike. Only you hear your multikill calls. If several kills land while the announcer is speaking, the highest new tier plays next. Death ends the chain.
-
-## Weapons and grenades on the ground
-
-Press E to pick up a gun. It replaces the one in your hands, which is left on the ground with the rounds it had, so you can swap back. To keep your rifle, hold the sidearm first. If you already carry a power weapon in either slot, walk over a matching gun or pad to refill its reserve automatically. Any rounds from a dropped gun that won’t fit stay on the ground. You can also press E to collect ammo from a little farther away.
-
-Special guns are never lost with their owner. When someone dies, theirs drop where they stood and stay until taken. Only an empty gun disappears. Up to 40 guns can lie on a map at once; past that the oldest goes, starting weapons first. The sword never runs out, so its pad waits until the last one is gone. Everything resets between rounds.
-
-Run over grenades to fill up to two of that type. There is no need to press anything.
-
-## Sticky grenades
-
-You can carry two frags and two stickies. Press C to choose which G throws; the lit counter at the top left is next. When one type runs out, the other takes over.
-
-A sticky glows blue and holds on to the first thing it touches, whether a wall, the floor or a player. It goes off 1.6 seconds later. Whoever is wearing it dies, full shield or not, and anyone close by is hurt as they would be by a frag. If its victim dies first it drops to the ground and still goes off.
-
-## Grenade jumping
-
-Your own grenade lifts you if it goes off beneath you, like a smaller rocket jump. Look straight down, throw, and jump about a third of a second before it blows. A good one reaches 5 to 6 metres, against 2.3 for a normal jump. The push is straight up, so steer in the air. Stickies stay where they land, so they are easier to line up than frags, which roll.
-
-It costs 20 to 35 points of shield, and more the closer you are to the blast. Your own grenades do half damage to you, and no longer strip your whole shield. Other players' grenades hurt as much as ever and never lift you. The numbers are the `BLAST_` constants and `FRAG_SELF` in `player.gd`.
-
-## Shotty/Sniper
-
-A free-for-all to 25 kills, on every map. Everyone spawns with a sniper rifle and a shotgun, and no grenades. The map holds no weapons or grenades. The only guns on the ground are those of the fallen, which refill your ammunition. Camouflage stays where a map has it.
-
-## Shotties & Swords
-
-A free-for-all to 25 kills, on every map. Everyone spawns with a shotgun, a sword and two frag grenades. The map holds no weapons or grenades, so the two frags have to last a whole life. The fallen leave their shotguns, which refill your ammunition, but not their swords. Bots shoot on the way in. Up close some draw the sword, and others stay with the shotgun until it is empty.
-
-## Rockets & Grenades
-
-A free-for-all to 25 kills, on every map. Everyone spawns with a rocket launcher, a sword, two frags and two stickies. Sticky grenades lie where the weapons would be; frags and camouflage stay where a map has them. The fallen leave their rocket launchers, which refill your ammunition, but not their swords. In this mode bots throw grenades too.
-
-Custom modes are defined in `LOADOUTS` in `match_options.gd`.
-
-## Melee
-
-Press melee (default **F**) within about four meters of an enemy in your sights to lunge at them. Two blows kill, one finishes anyone whose shield is down, and a blow from behind always kills. A blow can follow a shot immediately, so a rifle burst and then a melee is the quickest finish up close.
-
-## Footsteps and the motion tracker
-
-The round tracker above your shield covers 20 meters, with the way you face at the top. Enemies who move at speed show as red dots and teammates as yellow ones. An arrow instead of a dot means they are on a floor above or below you. Camouflage does not hide a runner.
-
-Walk (hold **Shift**, or push the stick about halfway), crouch or stand still to stay off it. Slowing down leaves a dot that fades within a second where you were last noticed. Jumping and falling show.
-
-Running footsteps and landings can be heard up to 30 meters away and come from where the player is. Walking is much quieter, and crouched steps are silent. Your own steps are kept low so you can hear everyone else's.
-
-The range and colors are at the top of `player/motion_tracker.gd`, and the speed that gives you away is `QUIET_SPEED` in `player.gd`.
-
-## Slipstream
-
-![Slipstream’s orange and teal towers above the clouds](menu/slipstream.jpg)
-
-The station spans 96 by 80 meters across three levels. Choose 2, 4, 6, or 8 slots in **Create match**. To start a four-player match with three bots, run `godot --path . -- --host --map=Slipstream --bots`.
-
-- **Switchyard** is the open middle deck. Follow the YARD signs through either covered gallery. Tall walls shield the rocket launcher from both towers. The Oddball starts on the central ring.
-- **Machinery bay** sits below the Switchyard. Take the descending ramp from either spawn hall and ride one of the two white lifts into the yard. They land at opposite ends of the central walls.
-- **Tower 01** overlooks the west side from its orange wing. **Tower 02** has a teal roof with an extra ramp from Intake. Both towers have a lift and a narrow ramp straight to the Switchyard.
-- **Intake** holds the north end of the sniper bridge. **Service** opens onto the lower shotgun crossing in the south. Side walls protect both pickups from distant fire. Check both ends of the crossing before stopping for a weapon.
-
-The exposed ramps and bridge ends have lethal drops.
-
-## Overgrowth
-
-An ancient complex deep in the rainforest, 84 by 74 meters inside its walls, on three levels six meters apart. Four districts stand at the corners:
-
-- **Sunspire** (north-west, gold): a three-floor tower. The sniper rifle is on the top gallery, reached by a ramp or a lift.
-- **Archive** (north-east, blue): dark enclosed rooms on two floors, with a shotgun behind the lower stacks.
-- **Cistern** (south-east, teal): a gallery around a flooded hall with a lift. Active camouflage is in the far upper corner.
-- **Rootworks** (south-west, green): an open garden around a giant tree. Jump from the terrace to the shelf on its trunk for the rocket launcher.
-
-Wide corridors on two levels join neighboring districts. The northern one opens into a nave two floors high. Four different bridges lead to the Heart, the raised disc in the middle, and two pillars cross to it from the eastern walkway. The energy sword is in the chamber beneath it. The southern upper gallery and the Cistern bridge are broken and have to be jumped. In the west yard, a crouch jump onto the tall block, a walk up the boulder on top and a second crouch jump lead up to the Rootway balcony. In team games red starts in the west and blue in the east; after that, spawns move away from enemies.
-
-The leaf textures in `overgrowth/` are generated by `python tools/foliage_atlas.py`.
-
-## Four Shrines
-
-The temple is 96 by 96 meters inside its walls, on two levels six meters apart. All four sides are identical, so no team has the better half; colors, stone and a relic floating over each corner tell you where you are. North-east is Ember, north-west Root, south-west Tide and south-east Dawn.
-
-A covered walk runs around the outside on both levels. In each corner stands a shrine: a walled chamber with four doors, open to the sky, with a terrace on its roof. Four causeways lead from the upper walk to the round deck in the middle, and stepping stones lead there from the terraces. Each side has a ramp to its causeway and another to the upper walk, and each corner has a lift.
-
-Gates in the middle of each side connect straight across the map. An occupied exit causes a telefrag. Camouflage waits in the passage through the spire on the deck. It lasts up to 20 seconds and firing reveals the carrier. The Root terrace holds a sniper rifle and the Dawn terrace a rocket launcher, equally far from both flags.
-
-Hold fire with the Energy Repeater to project lightning up to 15 meters. Sweep the beam onto an enemy to deal damage. Cover stops the arc, and firing into open space still spends charge.
-
-## Objectives
-
-Markers on screen show where the flags or the skull are and how far away. They fade out near your crosshair.
-
-In **Oddball**, pick up the skull at the center of the map and hold it for 60 total seconds. A dropped skull tumbles through the arena and returns to the center after 18 seconds if nobody takes it.
-
-In **Capture the Flag**, press E beside the enemy flag to take it. It fills your hands in place of your gun: fire swings it, and E throws it a short way ahead and brings the gun back. Your speed goes with the throw, so a toss from the top of a running jump flies furthest. Teammates can press E to catch it in the air. Bring the enemy flag to your own stand while your flag is home. The first team to three captures wins. Walking over a friendly dropped flag returns it. Teams always respawn on their own side. On Four Shrines the flags stand in Ember and Tide. On Overgrowth red defends the ground floor of the Sunspire and blue the pool in the Cistern.
 
 ## Run the tests
 
