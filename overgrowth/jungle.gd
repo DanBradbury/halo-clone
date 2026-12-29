@@ -203,6 +203,43 @@ static func rock(number: int) -> ArrayMesh:
 	st.generate_normals()
 	return st.commit()
 
+## A low boulder sunk into whatever it lies on, to be walked over: its back slopes gently down toward -Z, and the crown
+## is nearly level. `half` is its reach to the sides, `back` and `front` its reach along -Z and +Z.
+static func mound(number: int, half: float, back: float, front: float, height: float) -> ArrayMesh:
+	const SIDES := 18
+	const RINGS := 7
+	var noise := FastNoiseLite.new()
+	noise.seed = number
+	noise.frequency = 1.1
+	var rings := []
+	for ring in RINGS+1:
+		var r := float(ring)/RINGS
+		var points := []
+		for i in SIDES:
+			var a := TAU*(i+.5*(ring%2))/SIDES
+			var out := Vector3(sin(a),0,cos(a))
+			var rim := out*Vector3(half,0,front if out.z > 0 else back)*(1.0+noise.get_noise_2dv(Vector2(out.x,out.z)*1.6)*.22)
+			var steep := lerpf(5.0,1.8,smoothstep(.1,.9,-out.z))
+			var at := rim*r
+			at.y = height*(1.0-pow(r,steep))+noise.get_noise_2d(at.x*2.4+9,at.z*2.4)*.07*(1.0-r)-.05*r
+			points.append(at)
+		rings.append(points)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	for ring in RINGS:
+		for i in SIDES:
+			var j := (i+1)%SIDES
+			var a: Vector3 = rings[ring][i]
+			var b: Vector3 = rings[ring][j]
+			var c: Vector3 = rings[ring+1][i]
+			var d: Vector3 = rings[ring+1][j]
+			var faces := [a,d,c,a,b,d] if ring%2 == 1 else [a,b,c,b,d,c]
+			if ring == 0: faces = [a,d,c]
+			for corner: Vector3 in faces: st.add_vertex(corner)
+	st.generate_normals()
+	return st.commit()
+
 static func spread(parent: Node3D, mesh: Mesh, material: Material, spots: Array, title: String, shadows: bool) -> MultiMeshInstance3D:
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D

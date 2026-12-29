@@ -72,22 +72,23 @@ func hop(from: Vector3, to: Vector3, tuck: int) -> void:
 	pilot.flags = 0
 	pilot.wish = Vector2.ZERO
 
-## The west yard's tall block is a skilled way up to the Rootway balcony: crouch jump, walk up to the cap, crouch jump.
+## The west yard's tall block is a skilled way up to the Rootway balcony: crouch jump, walk up the rock, crouch jump.
 func check_block_climb() -> void:
 	var turned := Basis(Vector3.UP,.3)
 	var block := Vector3(-28.6,0,-7.4)
 	var ground := block+turned*Vector3(2.6,0,-1.3)
 	var top := block+turned*Vector3(0,2.8,-1.3)
-	var cap := block+turned*Vector3(-.3,3.2,1.3)
+	var rock := block+turned*Vector3(-.3,3.2,1.3)
 	var balcony := Vector3(-32.4,6,-2.4)
-	for climb: Array in [["block",ground,top],["balcony",cap,balcony]]:
+	for climb: Array in [["block",ground,top],["balcony",rock,balcony]]:
 		for tuck in [6,24,42]:
 			await hop(climb[1],climb[2],tuck)
 			expect(absf(pilot.position.y-climb[2].y) < .1,"Crouch jump at tick %d to the %s ended at %s" % [tuck,climb[0],pilot.position])
 		await hop(climb[1],climb[2],-1)
 		expect(pilot.position.y < climb[2].y-.5,"A plain jump reaches the %s" % climb[0])
-	await walk("Ramp to the cap",[top,cap])
-	await walk("Ramp from the cap",[cap,top])
+	for side in [-.45,0.0,.45]:
+		await walk("Up the rock",[block+turned*Vector3(side,2.8,-1.5),block+turned*Vector3(side*.8,3.2,1.2)])
+	await walk("Down the rock",[rock,top])
 	pilot.wish = Vector2.ZERO
 
 func ray(a: Vector3, b: Vector3, mask := 1) -> Dictionary:
