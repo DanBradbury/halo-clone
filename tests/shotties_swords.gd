@@ -63,9 +63,16 @@ func check(game, map: String) -> void:
 	foe.respawn_at(me.position,0)
 	expect(foe.inventory == ["shotgun","sword"] and foe.weapon == "shotgun" and foe.grenades == 2,map+": wrong respawn")
 	# Left alone with someone standing still, a bot finishes them, with or without shells.
-	# The routes take a moment to come up after the map does.
-	for i in 600:
-		if NavigationServer3D.map_get_closest_point(brain.navigation_map,Vector3(30,0,30)) != Vector3.ZERO: break
+	# Routes come up on another thread, which fixed-FPS runs would outpace, so this waits in real time.
+	# Until this map's own are in, bots have nowhere to go and lookups give the world origin.
+	var routes_until := Time.get_ticks_msec()+15000
+	while NavigationServer3D.map_get_closest_point_owner(brain.navigation_map,Vector3.ZERO) != game.arena.get_node("BotNavigation").get_rid():
+		if Time.get_ticks_msec() >= routes_until:
+			expect(false,map+": bot routes never came up")
+			game._leave()
+			await process_frame
+			game.set_physics_process(true)
+			return
 		await physics_frame
 	for loaded in [true,false]:
 		me.respawn_at(game.arena.spawn_transform(-1,0).origin,0)
