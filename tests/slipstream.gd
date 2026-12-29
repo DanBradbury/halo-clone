@@ -15,6 +15,11 @@ class TestStation extends "res://slipstream.gd":
 		boxes = _batches.duplicate()
 		super()
 
+## Stands on a spawn point, as far as the choice of the next one is concerned.
+class Extra extends Node3D:
+	var alive := true
+	var team := 0
+
 func _initialize() -> void:
 	run.call_deferred()
 
@@ -35,7 +40,7 @@ func place(at: Vector3) -> void:
 func walk(path: Array) -> void:
 	await place(path[0])
 	for goal: Vector3 in path.slice(1):
-		for tick in 360:
+		for tick in 600:
 			var to := goal-pilot.position
 			if Vector2(to.x,to.z).length() < .3: break
 			pilot.rotation.y = atan2(-to.x,-to.z)
@@ -50,24 +55,32 @@ func traversal() -> void:
 	# Walk from each spawn hall to the rockets via the roofed gallery.
 	for s: int in [-1,1]:
 		var mirror := Vector3(s,1,s)
-		var gallery := [Vector3(35,6,5),Vector3(34,6,-4.3),Vector3(21,6,-4.3),
-			Vector3(15,6,-7.7),Vector3(12,6,-4.4),Vector3(8,6,-4.4),
-			Vector3(7,6,-8),Vector3(3,6,-8),Vector3(3,6,-5.7),
-			Vector3(1.9,6,0),Vector3(0,6,3.5*s)]
+		var gallery := [Vector3(51,6,6),Vector3(49,6,-6.5),Vector3(33,6,-6.5),
+			Vector3(24,6,-12.3),Vector3(18,6,-6.6),Vector3(12.5,6,-6.6),
+			Vector3(10,6,-12),Vector3(2.3,6,-12),Vector3(2.3,6,-7),Vector3(2,6,0),Vector3(0,6,5.3*s)]
 		await walk(gallery.map(func(p): return p*mirror))
-		await walk([Vector3(8,6,5.5)*mirror,Vector3(32,12,5.5)*mirror])
-		await walk([Vector3(34,6,5.5)*mirror,Vector3(7,0,5.5)*mirror,
-			Vector3(7,0,-6)*mirror])
+		await walk([Vector3(12,6,8.25)*mirror,Vector3(48,12,8.25)*mirror])
+		await walk([Vector3(51,6,8.25)*mirror,Vector3(11,0,8.25)*mirror,Vector3(11,0,-4)*mirror])
 	# The long loops climb from Service in the south and Intake in the north.
-	await walk([Vector3(-34,6,10),Vector3(-34,0,41),Vector3(-22,0,41),
-		Vector3(-20,0,35),Vector3(-5.5,0,35),Vector3(-5.5,6,8)])
-	await walk([Vector3(6,0,38),Vector3(6,0,6),Vector3(0,0,6),Vector3(0,0,12)])
-	await walk([Vector3(-6.5,0,6),Vector3(-6.5,0,-12)])
-	await walk([Vector3(0,6,-9),Vector3(0,6,-27),Vector3(11,6,-27),
-		Vector3(12,6,-33),Vector3(23,6,-33),Vector3(23,6,-26),Vector3(23,12,0),Vector3(31,12,0)])
-	await walk([Vector3(23,12,0),Vector3(23,6,-27),Vector3(32,6,-27),
-		Vector3(32,6,-21),Vector3(44,6,-21),Vector3(44,6,-12)])
-	expect(arena.jets.size() == 4,"Missing lift")
+	await walk([Vector3(-51,6,15),Vector3(-51,0,60),Vector3(-37,0,60),
+		Vector3(-31,0,53),Vector3(-22,0,55.5),Vector3(-21,0,60),Vector3(-12,0,60),Vector3(-8.25,0,52),Vector3(-8.25,6,12)])
+	await walk([Vector3(9,0,57),Vector3(9,0,10),Vector3(0,0,10),Vector3(0,0,17)])
+	await walk([Vector3(-10,0,5),Vector3(-10,0,-17)])
+	await walk([Vector3(2.8,6,-14),Vector3(0,6,-14),Vector3(0,6,-40),Vector3(16,6,-40),
+		Vector3(20,6,-47),Vector3(28,6,-48.5),Vector3(34.5,6,-39),Vector3(34.5,12,0),Vector3(47,12,0)])
+	await walk([Vector3(34.5,12,0),Vector3(34.5,6,-41),Vector3(46,6,-41),
+		Vector3(52,6,-36),Vector3(64,6,-32),Vector3(64,6,-18)])
+	# Relay: Tower 01's hall, through the switch room to Intake, up to the overlook and down to the bay.
+	await walk([Vector3(-64,6,-26),Vector3(-66,6,-41.5),Vector3(-55,6,-42.5),Vector3(-54,6,-50.8),
+		Vector3(-33,6,-50.5),Vector3(-33,6,-42.8),Vector3(-21,6,-42.8),Vector3(-21,6,-47.4),Vector3(-6,6,-44)])
+	await walk([Vector3(-38,6,-50.5),Vector3(-38,12,-25),Vector3(-48,12,-22)])
+	await walk([Vector3(-50,6,-26),Vector3(-50,6,-33),Vector3(-33.5,6,-34),Vector3(-31,6,-32),Vector3(-12,0,-32),
+		Vector3(-12,0,-18),Vector3(-12,0,-12)])
+	# Dynamo: Tower 02's hall, down to the floor by both ramps, then to Service and the crossing.
+	await walk([Vector3(50,6,26),Vector3(50,6,35),Vector3(20,0,35),Vector3(9,0,35)])
+	await walk([Vector3(64,6,26),Vector3(64,6,41),Vector3(62,6,50),Vector3(62,6,62),Vector3(37,0,62),Vector3(27,0,55),
+		Vector3(22,0,51.5),Vector3(12,0,55)])
+	expect(arena.jets.size() == 5,"Missing lift")
 	for jet in arena.jets:
 		await place(jet.at)
 		arena.transit_locks.clear()
@@ -78,13 +91,31 @@ func traversal() -> void:
 		expect(pilot.is_on_floor() and absf(pilot.position.y-jet.at.y-6) < .1,
 			"Lift from %s ended at %s" % [jet.at,pilot.position])
 	# Step off the open end of the sniper bridge.
-	await place(Vector3(0,6,-11.5))
+	await place(Vector3(0,6,-17))
 	pilot.wish = Vector2.RIGHT
-	for tick in 190:
+	for tick in 230:
 		await physics_frame
 		pilot.simulate(STEP)
 	pilot._physics_process(STEP)
 	expect(not pilot.alive and pilot.death_cause == "fall","Stepping off the bridge did not kill the pilot")
+
+## A full lobby must open with everyone on a point of their own, and both teams of eight on their own side.
+func full_lobby() -> void:
+	for teams: bool in [true,false]:
+		var crowd: Array[Extra] = []
+		for slot in 16:
+			var team := slot%2 if teams else -1
+			var start: Transform3D = arena.spawn_transform(team,slot)
+			for other in crowd:
+				expect(other.position.distance_to(start.origin) > 4,"Two players open at %s" % start.origin)
+			if teams: expect(arena._opening_side(team,start.origin),"Team %d opens at %s" % [team,start.origin])
+			var extra := Extra.new()
+			extra.team = team
+			extra.add_to_group("arena_players")
+			root.add_child(extra)
+			extra.position = start.origin
+			crowd.append(extra)
+		for extra in crowd: extra.free()
 
 # Check vertical faces of axis-aligned boxes. Only faces looking the same way
 # can fight for pixels. Ignore bevels and narrow joints between adjacent parts.
@@ -110,21 +141,22 @@ func wall_faces() -> void:
 					others.append({"paint":paint,"face":face})
 
 func sightlines() -> void:
-	var west := Vector3(-29,13.7,-5.5)
-	var east := Vector3(29,13.7,5.5)
+	var west := Vector3(-43.5,13.7,-8.25)
+	var east := Vector3(43.5,13.7,8.25)
 	expect(clear(west,east),"The towers cannot contest each other")
-	for perch: Vector3 in [west,east,Vector3(-19,13.7,-15),Vector3(23,13.7,0)]:
-		for kind in ["sniper_0","rocket_0","shotgun_0"]:
+	for perch: Vector3 in [west,east,Vector3(-28.5,13.7,-22.5),Vector3(34.5,13.7,0),
+			Vector3(-57,13.7,-28.5),Vector3(57,13.7,28.5)]:
+		for kind in ["sniper_0","rocket_0","sword_0","shotgun_0","shotgun_1"]:
 			var pos: Vector3 = arena.pickup_nodes[kind].position
 			expect(not clear(perch,pos+Vector3.UP*.85),"%s exposed to %s" % [kind,perch])
 		for spawn in arena.spawns:
 			expect(not clear(perch,spawn.origin+Vector3.UP*1.4),"Spawn %s exposed to %s" % [spawn.origin,perch])
 		for s: int in [-1,1]:
-			for x in [13,19,25]:
-				var approach := Vector3(x*s,7.6,-6*s)
+			for x in [20,28,38]:
+				var approach := Vector3(x*s,7.6,-9.5*s)
 				expect(not clear(perch,approach),"Gallery %s exposed to %s" % [approach,perch])
 	for s: int in [-1,1]:
-		expect(not clear(Vector3(26*s,7.6,-6*s),Vector3(9*s,7.6,-6*s)),"Straight sightline down gallery")
+		expect(not clear(Vector3(39*s,7.6,-7*s),Vector3(13*s,7.6,-7*s)),"Straight sightline down gallery")
 
 	for item: Node3D in arena.pickup_nodes.values():
 		expect(not clear(item.position,item.position-Vector3.UP),item.name+" has no floor")
@@ -142,7 +174,7 @@ func sightlines() -> void:
 		expect(not clear(spawn.origin+Vector3.UP,spawn.origin-Vector3.UP*.2),"No floor at spawn %d" % i)
 		var eye := spawn.origin+Vector3.UP*1.6
 		expect(clear(eye,eye-spawn.basis.z*3),"Spawn %d faces a wall" % i)
-		expect(arena.spawn_transform(0,i).origin.x < -28 and arena.spawn_transform(1,i).origin.x > 28,"Wrong opening side")
+		expect(arena.spawn_transform(0,i).origin.x < -42 and arena.spawn_transform(1,i).origin.x > 42,"Wrong opening side")
 
 func bot_paths() -> void:
 	var brain := preload("res://bots.gd").new()
@@ -166,8 +198,10 @@ func bot_paths() -> void:
 
 func run() -> void:
 	for size in Matches.SIZES:
-		expect(Matches.valid(Matches.SLIPSTREAM,"Death Match",size) == (size <= 8),"Wrong lobby size")
+		expect(Matches.valid(Matches.SLIPSTREAM,"Death Match",size) == true,"Wrong lobby size")
 	root.add_child(arena)
+	await physics_frame
+	full_lobby()
 	pilot.peer_id = -1
 	root.add_child(pilot)
 	pilot.set_physics_process(false)

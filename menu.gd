@@ -23,7 +23,7 @@ const BLURB := {
 	Matches.ORIGINAL: "Coastal platform with three exposed perches. 2 to 10 players.",
 	Matches.TEMPLE: "Storm-lit temple with gates and lifts. Best with 6 to 8 players, up to 16.",
 	Matches.JUNGLE: "Four jungle districts on three floors. Best with 6 to 8 players, up to 16.",
-	Matches.SLIPSTREAM: "Wind station with enclosed halls and exposed sky bridges. 2 to 8 players."}
+	Matches.SLIPSTREAM: "Wind station with enclosed halls and exposed sky bridges. Best with 8 to 16 players."}
 const UI = preload("res://look/ui.gd")
 const BASE := Color("#071016")
 const PANEL := Color(.055, .110, .145, .88)

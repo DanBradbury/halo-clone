@@ -41,13 +41,13 @@ PLANS = {
     "overgrowth": [["Ground", [["SUNSPIRE", -31, -18.6], ["ARCHIVE", 31, -18.6], ["CISTERN", 31, 18.6], ["ROOTWORKS", -31, 30]]],
         ["Middle floor", [["SUNSPIRE", -31, -30], ["ARCHIVE", 31, -33], ["CISTERN", 31, 28], ["ROOTWORKS", -31, 34.5], ["HEART", 0, 4.6]]],
         ["Top floor", [["SUNSPIRE", -31, -18.8]]]],
-    "slipstream": [["Bottom deck", [["MACHINERY BAY", 0, -5], ["SERVICE", -28, 40]]],
-        ["Middle deck", [["SWITCHYARD", 0, 13], ["INTAKE", 16, -30]]],
-        ["Tower roofs", [["TOWER 01", -36, -9], ["TOWER 02", 37, 7]]]]}
+    "slipstream": [["Bottom deck", [["MACHINERY BAY", 0, -9], ["SERVICE", -28, 57], ["DYNAMO", 38, 58]]],
+        ["Middle deck", [["SWITCHYARD", 0, 19], ["INTAKE", 22, -50], ["RELAY", -49, -50]]],
+        ["Tower roofs", [["TOWER 01", -56, -12], ["TOWER 02", 57, 16]]]]}
 
 # Roofs nobody plays on, as [west, east, north, south] on one floor. They are drawn as dark as the ground below.
-ROOFS = {("overgrowth", 2): [[-20, 50, -50, 50], [-50, 50, -14.6, 50]], ("slipstream", 1): [[-50, 12, 31, 50]],
-    ("slipstream", 2): [[-10, 28, -50, -22]]}
+ROOFS = {("overgrowth", 2): [[-20, 50, -50, 50], [-50, 50, -14.6, 50]], ("slipstream", 1): [[-73, 17, 47.8, 68]],
+    ("slipstream", 2): [[-13, 41.9, -55, -35.5], [-73, -41.9, -55, -38.5]]}
 
 
 def font(size, bold=False):
