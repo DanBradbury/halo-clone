@@ -187,6 +187,7 @@ static func _repeater(root: Node3D, hands: bool) -> void:
 	var reach := Firearm.FORK_ELBOW.direction_to(Firearm.FORK_TIP)
 	var tip := (Firearm.FORK_TIP+reach*10)*.001
 	var arc := ArcSpark.new()
+	arc.name = "Arc"
 	arc.setup(Vector3(-tip.x,tip.y,tip.z),tip)
 	root.add_child(arc)
 	marker(root,"Muzzle",Vector3(0,tip.y,tip.z))
