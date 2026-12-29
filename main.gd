@@ -58,6 +58,7 @@ var round_end := 0
 var prompt_in := 0.0
 const Scoreboard = preload("res://look/scoreboard.gd")
 var board := Scoreboard.new()
+const PerfBar = preload("res://look/perf_bar.gd")
 var stats := {}
 var joining := 0
 
@@ -111,6 +112,13 @@ func _ready() -> void:
 	objective_label.add_theme_color_override("font_outline_color",Color(.02,.06,.08,.85))
 	objective_label.add_theme_constant_override("outline_size",5)
 	objective_label.hide()
+	# Above the menus as well, so a video setting's cost shows while it is being changed.
+	var readouts := CanvasLayer.new()
+	readouts.layer = 60
+	add_child(readouts)
+	var perf := PerfBar.new()
+	perf.steam = steam
+	readouts.add_child(perf)
 	multiplayer.connected_to_server.connect(_client_connected)
 	multiplayer.connection_failed.connect(_failed)
 	multiplayer.server_disconnected.connect(_failed)
