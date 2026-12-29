@@ -61,9 +61,9 @@ func add_kill(killer: String, victim: String, cause: String, killer_team: int, v
 	queue_redraw()
 
 ## Every kill the server announces passes through here once.
-func note_kill(me: int, killer: int, victim: int, killer_label: String, victim_label: String, cause: String) -> AudioStream:
+func note_kill(me: int, killer: int, victim: int, killer_label: String, victim_label: String, cause: String, perfect := false) -> AudioStream:
 	var voice: AudioStream
-	for medal in medals.record(me,killer,victim,cause,Time.get_ticks_msec()):
+	for medal in medals.record(me,killer,victim,cause,Time.get_ticks_msec(),perfect):
 		medal.age = 0.0
 		medal_queue.append(medal)
 		if medal.has("voice"): voice = medal.voice
