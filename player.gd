@@ -35,7 +35,11 @@ const BR_BURST_INTERVAL := 2.0 * BR_SHOT_INTERVAL + BR_RECOVERY
 const SHOTGUN_CLOSE := 4.0
 const SHOTGUN_FAR := 14.0
 const SHOTGUN_FAINT := .2
-const INTERVAL := {"br":BR_BURST_INTERVAL,"pistol":.23,"shotgun":.88,"rocket":1.0,"sniper":.9,"sword":.8,"smg":.088,"repeater":.14,"crystal":.19}
+# Time to kill a full shield and health, all headshots to all body shots: battle rifle 1.45 to 2.07 s, pistol 1.70 to 2.27 s,
+# SMG 1.10 to 1.70 s. The rifle has to stay ahead of the pistol. tests/kill_times.gd measures every weapon.
+const INTERVAL := {"br":BR_BURST_INTERVAL,"pistol":.28,"shotgun":.88,"rocket":1.0,"sniper":.9,"sword":.8,"smg":.088,"repeater":.14,"crystal":.19}
+# These fire once per press of the trigger. Holding it down does nothing more.
+const SEMI_AUTO := ["pistol"]
 const HEIGHT := 1.90
 const CROUCH_HEIGHT := 1.14
 const RUN := 5.6
@@ -443,6 +447,11 @@ func perform_action(action: String) -> void:
 				if ammo.shotgun>0:
 					reload_left = 0
 					if cooldown<=0.000001: trigger()
+			elif weapon in SEMI_AUTO:
+				# A press just before the gun has recovered still counts, so quick clicking loses no shots.
+				if reload_left<=0 and cooldown<=INTERVAL[weapon]:
+					fire_queued = true
+					if cooldown<=0.000001: trigger()
 			elif cooldown<=0.000001 and reload_left<=0:
 				if weapon=="br":
 					fire_queued = true
@@ -467,6 +476,7 @@ func _try_swap() -> void:
 func start_reload() -> void:
 	if weapon!="sword" and reload_left<=0 and burst_left==0 and ammo[weapon]<CAPACITY.get(weapon,0) and reserve[weapon]>0:
 		tether.stop()
+		if weapon in SEMI_AUTO: fire_queued = false
 		reload_left = Moves.duration(weapon)
 		actor_event(reload_sound,[false,weapon])
 
@@ -901,7 +911,7 @@ func weapons_tick(delta: float) -> void:
 			trigger()
 		else:
 			tether.stop()
-	elif ((flags & S_SHOOT)!=0 or fire_queued) and cooldown<=0.000001 and reload_left<=0:
+	elif (((flags & S_SHOOT)!=0 and weapon not in SEMI_AUTO) or fire_queued) and cooldown<=0.000001 and reload_left<=0:
 		trigger()
 
 func trigger() -> void:
@@ -985,8 +995,8 @@ func fire_round() -> void:
 		var damage: float
 		match weapon:
 			"smg": damage = 10 if head else 7
-			"br": damage = 9 if head else 7
-			"pistol": damage = 35 if head else 23
+			"br": damage = 12 if head else 8
+			"pistol": damage = 18 if head else 14
 			"sniper": damage = maxf(125,victim.shield+victim.health) if head else 70.0
 			_: damage = 12.5*clampf(remap(start.distance_to(impact.position),SHOTGUN_CLOSE,SHOTGUN_FAR,1.0,SHOTGUN_FAINT),SHOTGUN_FAINT,1.0)
 		victim.hurt(damage,peer_id,weapon,start)
