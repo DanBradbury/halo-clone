@@ -254,7 +254,8 @@ const STANCE_YAW := -.36
 ## Metres per second downward. Ramps and low kerbs stay under it.
 const HARD_LANDING := 2.5
 
-func pose(delta: float, motion: Vector3, grounded: bool, low: bool, aim: bool, look: float, weapon: String, reload_left: float) -> void:
+## `low` runs from 0 standing to 1 crouched.
+func pose(delta: float, motion: Vector3, grounded: bool, low: float, aim: bool, look: float, weapon: String, reload_left: float) -> void:
 	var impact := fall_speed if grounded and not was_grounded else 0.0
 	var here := _here()
 	var yaw := here.basis.get_euler().y
@@ -271,7 +272,7 @@ func pose(delta: float, motion: Vector3, grounded: bool, low: bool, aim: bool, l
 	_sense(delta,here,yaw,motion,look,grounded)
 	stride = move_toward(stride,clampf(speed/5.6,0,1) if grounded else 0.0,delta*6)
 	breath = fmod(breath+delta*1.55,TAU*8.0)
-	crouch = float(low) if local_body else move_toward(crouch,float(low),delta*7)
+	crouch = low
 	aim_weight = move_toward(aim_weight,float(aim),delta*7)
 	airborne = move_toward(airborne,float(not grounded),delta*(9.0 if grounded else 7.0))
 	alert = maxf(0,alert-delta)

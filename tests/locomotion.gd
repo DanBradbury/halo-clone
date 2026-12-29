@@ -36,7 +36,7 @@ func check_run(body: Soldier, direction: Vector3) -> void:
 	var last_ball := [Vector3.ZERO,Vector3.ZERO]
 	for tick in 180:
 		body.position += velocity*STEP
-		body.pose(STEP,velocity,true,false,false,0,"br",0)
+		body.pose(STEP,velocity,true,0.0,false,0,"br",0)
 		if tick < 60: continue
 		expect(body.travel.dot(direction) > .99,"Legs cycle against the direction of travel")
 		var airborne := true

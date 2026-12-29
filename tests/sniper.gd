@@ -53,7 +53,7 @@ func stand(stance: Array) -> void:
 		target.wish = stance[0]
 		target.flags = stance[1]
 		target.simulate(STEP)
-		target.avatar.pose(STEP,target.global_basis.inverse()*target.velocity,target.is_on_floor(),target.crouched,false,target.pitch,"br",0)
+		target.avatar.pose(STEP,target.global_basis.inverse()*target.velocity,target.is_on_floor(),target.lowered(),false,target.pitch,"br",0)
 		await physics_frame
 
 ## Dying switches the body off at the end of the frame, so that has to land before it is switched on again.

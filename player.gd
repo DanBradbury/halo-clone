@@ -53,6 +53,8 @@ const LOADS_SINGLY := ["shotgun","rocket"]
 const AUTO_RELOAD := ["rocket","sniper"]
 const HEIGHT := 1.90
 const CROUCH_HEIGHT := 1.14
+## Seconds to get all the way down, or all the way back up.
+const CROUCH_TIME := .22
 const RUN := 5.6
 const GRAVITY := 8.0
 const JUMP_SPEED := 6.0
@@ -146,6 +148,10 @@ var hud
 var pitch := 0.0
 var wish := Vector2.ZERO
 var flags := 0
+## How far down the pilot is, from 0 standing to 1 crouched. It moves at a steady rate; `lowered()` eases it.
+var stance := 0.0
+var net_stance := 0.0
+## More down than up. This is what quiets footsteps.
 var crouched := false
 var air_tucked := false
 var jump_queued := false
@@ -377,7 +383,7 @@ func _spawn(pos: Vector3, yaw: float, revision := -1) -> void:
 	dash_left = 0
 	jump_queued = false
 	air_tucked = false
-	set_stance(false)
+	set_stance(0)
 	alive = true
 	death_cause = ""
 	update_visibility()
@@ -525,28 +531,36 @@ func reload_sound(cue: String, cut := false) -> void:
 	if cut and is_instance_valid(reload_voice): reload_voice.queue_free()
 	reload_voice = Sound.play(self,eye(),cue,local_player())
 
-func set_stance(low: bool) -> void:
-	crouched = low
-	var h := CROUCH_HEIGHT if low else HEIGHT
+func set_stance(amount: float) -> void:
+	stance = amount
+	crouched = stance > .5
+	var h := lerpf(HEIGHT,CROUCH_HEIGHT,lowered())
 	capsule.height = h
 	body_shape.position.y = h*.5
 	camera.position.y = h-.21
 
-func try_stance(low: bool) -> void:
-	if low == crouched:
-		return
-	if low:
-		set_stance(true)
-		if not is_on_floor() and not air_tucked:
-			move_and_collide(Vector3.UP*(HEIGHT-CROUCH_HEIGHT))
-			air_tucked = true
-	else:
-		var extra := HEIGHT-CROUCH_HEIGHT
+## The part of the way down the body is, with a soft start and stop.
+func lowered() -> float:
+	return smoothstep(0.0,1.0,stance)
+
+## Moves one step toward crouching or standing. Letting go or pressing again partway turns around from there.
+func try_stance(low: bool, delta: float) -> void:
+	var tall := capsule.height
+	if not low and stance > 0:
 		# Until landing keep the feet tucked. Standing in midair could repeatedly
 		# introduce artificial height, and dropping the feet could clip a ledge.
 		if air_tucked and not is_on_floor(): return
-		if test_move(global_transform,Vector3.UP*extra): return
-		set_stance(false)
+		# Only rise where there is room to stand up fully, and sink again if a roof comes over on the way up.
+		if test_move(global_transform,Vector3.UP*(HEIGHT-tall)):
+			if not is_on_floor(): return
+			low = true
+	var next := move_toward(stance,float(low),delta/CROUCH_TIME)
+	if next == stance: return
+	set_stance(next)
+	if low and not is_on_floor():
+		# In the air the head stays put and the feet come up.
+		move_and_collide(Vector3.UP*(tall-capsule.height))
+		air_tucked = true
 
 func simulate(delta: float) -> void:
 	if jet_time > 0:
@@ -558,10 +572,10 @@ func simulate(delta: float) -> void:
 		return
 	if is_on_floor():
 		air_tucked = false
-	try_stance((flags & S_CROUCH)!=0)
+	try_stance((flags & S_CROUCH)!=0,delta)
 	var speed := RUN
-	if crouched and is_on_floor(): speed = CROUCH_SPEED
-	elif flags & S_WALK: speed = WALK
+	if flags & S_WALK: speed = WALK
+	if is_on_floor(): speed = lerpf(speed,CROUCH_SPEED,lowered())
 	var desired := global_basis*Vector3(wish.x,0,wish.y)*speed
 	var accel := 28.0 if is_on_floor() else 7.0
 	if wish.is_zero_approx():
@@ -724,6 +738,8 @@ func _physics_process(delta: float) -> void:
 		global_position = global_position.lerp(net_pos+net_vel*minf(snapshot_age,.07),minf(1,delta*22))
 		rotation.y = lerp_angle(rotation.y,net_yaw,minf(1,delta*24))
 		pitch = net_pitch
+		# Snapshots are further apart than frames, so move between them at the same rate as the server.
+		if stance != net_stance: set_stance(move_toward(stance,net_stance,delta/CROUCH_TIME))
 	if not server and tether.active:
 		if snapshot_age > .25 or (local_player() and (not controls_enabled or (flags & S_SHOOT)==0)):
 			tether.stop()
@@ -736,14 +752,14 @@ func _physics_process(delta: float) -> void:
 		if server:
 			var frags := frag_states()
 			for id in snapshot_peers:
-				snapshot.rpc_id(id,global_position,velocity,rotation.y,pitch,crouched,alive,shield,health,weapon,ammo[weapon],reserve[weapon],reload_left,grenades,stickies,prefers_sticky,frags,is_on_floor(),aiming,cloak_left,travel_revision,tether.target_id,tether.hit_offset,tether.active)
+				snapshot.rpc_id(id,global_position,velocity,rotation.y,pitch,stance,alive,shield,health,weapon,ammo[weapon],reserve[weapon],reload_left,grenades,stickies,prefers_sticky,frags,is_on_floor(),aiming,cloak_left,travel_revision,tether.target_id,tether.hit_offset,tether.active)
 		elif local_player():
 			input_state.rpc_id(1,wish,flags,rotation.y,pitch,travel_revision)
 	if alive:
 		var replica := _replica()
 		if weapon=="rocket" and reload_left>0: avatar.reload_tube = clampi(ammo.rocket-int(reload_left<=Moves.ROCKET_SEATED),0,1)
 		avatar.pose(delta,global_basis.inverse()*motion(),net_grounded if replica else is_on_floor(),
-			crouched,net_aiming if replica else aiming,pitch,weapon,reload_left)
+			lowered(),net_aiming if replica else aiming,pitch,weapon,reload_left)
 	elif server and ragdoll and not snapshot_peers.is_empty():
 		ragdoll_clock += delta
 		if ragdoll_clock >= .085:
@@ -757,7 +773,7 @@ func _physics_process(delta: float) -> void:
 		view_tick(delta)
 
 @rpc("authority","call_remote","unreliable_ordered",2)
-func snapshot(p: Vector3, v: Vector3, yaw: float, tilt: float, low: bool, live: bool, s: float, h: float, gun_id: String, rounds: int, stock: int, loading: float, frags: int, sticky_count: int, sticky_picked: bool, projectiles: Dictionary, grounded := true, ads := false, cloak := 0.0, revision := 0, linked_id := 0, contact_offset := Vector3.ZERO, beam_active := false) -> void:
+func snapshot(p: Vector3, v: Vector3, yaw: float, tilt: float, low: float, live: bool, s: float, h: float, gun_id: String, rounds: int, stock: int, loading: float, frags: int, sticky_count: int, sticky_picked: bool, projectiles: Dictionary, grounded := true, ads := false, cloak := 0.0, revision := 0, linked_id := 0, contact_offset := Vector3.ZERO, beam_active := false) -> void:
 	if revision < travel_revision: return
 	if revision > travel_revision:
 		has_snapshot = false
@@ -765,7 +781,9 @@ func snapshot(p: Vector3, v: Vector3, yaw: float, tilt: float, low: bool, live: 
 		dash_left = 0
 		jet_time = 0
 		travel_revision = revision
+	net_stance = low
 	if not has_snapshot or alive!=live:
+		if not local_player(): set_stance(low)
 		global_position = p
 		velocity = v
 		if not has_snapshot: rotation.y = yaw
@@ -783,7 +801,6 @@ func snapshot(p: Vector3, v: Vector3, yaw: float, tilt: float, low: bool, live: 
 		update_visibility()
 	shield = s
 	health = h
-	if not local_player(): set_stance(low)
 	if weapon!=gun_id: equip(gun_id)
 	ammo[weapon] = rounds
 	reserve[weapon] = stock
