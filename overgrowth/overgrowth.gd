@@ -74,7 +74,7 @@ func _build() -> void:
 	_heart()
 	_yards()
 	_monoliths()
-	_arm()
+	_arms(armory())
 	_wire_bots()
 	for start: Array in STARTS: _start(start[0],start[1])
 	# Two walled halls in opposite corners, with the same doors: red under the Sunspire, blue in the Cistern.
@@ -516,9 +516,9 @@ func _monoliths() -> void:
 
 # ---- Gameplay --------------------------------------------------------------
 
-func _arm() -> void:
+static func armory() -> Array:
 	# Heavy weapons sit where taking them is a commitment; rifles are never far from a spawn.
-	_arms([
+	return spots_of([
 			["sniper",Vector3(-33,L2,-27.4),70],["rocket",TREE+Vector3(2.4,7.8,-1.5),120],["sword",Vector3(0,0,0),100],
 			["camo",Vector3(39.4,L1,34.4),120],["shotgun",Vector3(39.8,0,-29.4),60],["shotgun",Vector3(-39.4,0,18.8),60],
 			["br",Vector3(0,L1,-31.4),25],["br",Vector3(-31,L1,17.4),25],["br",Vector3(39.8,0,3.0),25],["br",Vector3(23.2,L1,18.4),25],["br",Vector3(-13.0,0,-32.0),25],

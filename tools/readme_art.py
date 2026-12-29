@@ -1,4 +1,4 @@
-"""Makes the pictures in docs/ that the README shows. Needs NumPy, Pillow and Godot 4.5.
+"""Makes the pictures in docs/ that the README shows, and the floors in menu/floors/. Needs NumPy, Pillow and Godot 4.5.
 
     python tools/readme_art.py --godot /path/to/godot
 
@@ -112,11 +112,32 @@ def settle(marks, face, size, boxes):
         yield best[1]
 
 
-def draw_plan(name, folder):
+def read_floors(name, folder):
+    """The measurements of one map, and for each floor its heights and how high it stands."""
     facts = json.loads((folder / f"{name}.json").read_text())
+    metres = lambda value, size: int(np.clip((value + size / facts["detail"] / 2) * facts["detail"], 0, size))
+    floors = []
+    for n in range(len(PLANS[name])):
+        heights = np.fromfile(folder / f"{name}_{n}.heights", "<f4").reshape(facts["height"], facts["width"]).copy()
+        base = {0: 0, 1: 4.8 if name == "the_arena" else 6, 2: 12}[n]
+        for west, east, top_edge, bottom in ROOFS.get((name, n), []):
+            part = heights[metres(top_edge, facts["height"]):metres(bottom, facts["height"]), metres(west, facts["width"]):metres(east, facts["width"])]
+            part[part > VOID] = np.minimum(part[part > VOID], base - 6)
+        floors.append((heights, base))
+    return facts, floors
+
+
+def draw_menu_floors(name, folder):
+    """The bare floors behind the weapon spots on the custom match page. menu/armory.gd lays them out in metres, so they stay uncropped."""
+    for n, (heights, base) in enumerate(read_floors(name, folder)[1]):
+        floor_picture(heights, base).quantize(64).save(ROOT / "menu" / "floors" / f"{name}_{n}.png", optimize=True)
+
+
+def draw_plan(name, folder):
+    facts, measured = read_floors(name, folder)
     floors = PLANS[name]
     count = len(floors)
-    floor_heights = [np.fromfile(folder / f"{name}_{n}.heights", "<f4").reshape(facts["height"], facts["width"]).copy() for n in range(count)]
+    floor_heights = [heights for heights, _ in measured]
     # Leave out empty air to the north and south.
     rows = np.nonzero(np.any([h > VOID for h in floor_heights], (0, 2)))[0]
     first, last = max(0, rows[0] - 8), min(facts["height"], rows[-1] + 9)
@@ -132,12 +153,7 @@ def draw_plan(name, folder):
     for n, (caption, places) in enumerate(floors):
         cut = facts["cuts"][n]
         below = facts["cuts"][n - 1] if n else -50
-        heights = floor_heights[n]
-        base = {0: 0, 1: 4.8 if name == "the_arena" else 6, 2: 12}[n]
-        for west, east, top_edge, bottom in ROOFS.get((name, n), []):
-            metres = lambda value, size: int(np.clip((value + size / facts["detail"] / 2) * facts["detail"], 0, size))
-            part = heights[metres(top_edge, facts["height"]):metres(bottom, facts["height"]), metres(west, facts["width"]):metres(east, facts["width"])]
-            part[part > VOID] = np.minimum(part[part > VOID], base - 6)
+        heights, base = measured[n]
         panel = floor_picture(heights[first:last], base).resize((width, height), Image.LANCZOS)
         pen = ImageDraw.Draw(panel)
 
@@ -282,7 +298,10 @@ def main():
         (folder / "kill_times.txt").write_text(godot("--headless", "--fixed-fps", "60", "--script", "res://tests/kill_times.gd"))
     draw_kill_times((folder / "kill_times.txt").read_text())
     for name in ("the_arena", "four_shrines", "overgrowth"): Image.open(folder / f"{name}.png").convert("RGB").save(DOCS / f"{name}.jpg", quality=88)
-    for name in PLANS: draw_plan(name, folder)
+    (ROOT / "menu" / "floors").mkdir(exist_ok=True)
+    for name in PLANS:
+        draw_plan(name, folder)
+        draw_menu_floors(name, folder)
     draw_guns(folder)
 
 

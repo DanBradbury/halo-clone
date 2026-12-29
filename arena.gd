@@ -2,10 +2,9 @@ extends Node3D
 
 # Coordinates are in metres. A spawn transform places a player's feet above the deck.
 var pickup_nodes: Dictionary = {}
-## Set before entering the tree to leave out every weapon and grenade.
-var bare := false
-## Set before entering the tree to put this kind of item where every weapon would be.
-var pads := ""
+## Set before entering the tree to change what the weapon spots hold: [kind, seconds to refill] by key.
+## A spot that is not in here keeps what `armory()` gives it.
+var layout := {}
 var _materials: Dictionary = {}
 var _batches: Dictionary = {}
 var _static_body := StaticBody3D.new()
@@ -14,10 +13,20 @@ var _clock := 0.0
 const Look = preload("res://look/look.gd")
 const Vista = preload("res://look/vista.gd")
 const Models = preload("res://player/models.gd")
+const Matches = preload("res://match_options.gd")
 const UI = preload("res://look/ui.gd")
 const WHITE := Color("#eef4f2")
 const RED := Color("#ff5a38")
 const AZURE := Color("#3f9dff")
+
+## Every weapon spot on the map, without building it: its key, what it holds, where, and the seconds it takes to refill.
+static func armory() -> Array:
+	var spots := []
+	for item: Array in [["shotgun","shotgun",Vector3(0,1.1,0)],["rocket","rocket",Vector3(0,6.05,0)],
+			["sniper","sniper",Vector3(0,8.40,-16)],["sword","sword",Vector3(0,8.40,16)],
+			["stickies_-1","stickies",Vector3(-19,1.1,8)],["stickies_1","stickies",Vector3(19,1.1,-8)]]:
+		spots.append({"key": item[0],"kind": item[1],"at": item[2],"seconds": 18})
+	return spots
 
 func _ready() -> void:
 	_static_body.name = "Architecture"
@@ -50,12 +59,7 @@ func _ready() -> void:
 	_scenery()
 	_debris(Rect2(-32, -22, 64, 44), 150, ["wall", "slab"])
 	_flush_geometry()
-	_pickup("shotgun", Vector3(0, 1.1, 0))
-	_pickup("rocket", Vector3(0, 6.05, 0))
-	_pickup("sniper", Vector3(0, 8.40, -16))
-	_pickup("sword", Vector3(0, 8.40, 16))
-	for side: int in [-1, 1]:
-		_pickup("stickies_%d" % side, Vector3(19 * side, 1.1, -8 * side), "stickies")
+	for spot: Dictionary in armory(): _pickup(spot)
 	_arena_lights()
 
 func spawn_transform(team: int, slot: int) -> Transform3D:
@@ -74,6 +78,14 @@ func spawn_transform(team: int, slot: int) -> Transform3D:
 func set_pickup_available(id: String, available: bool) -> void:
 	if pickup_nodes.has(id):
 		pickup_nodes[id].visible = available
+
+## Changes what a spot holds, for the ones that hold something different every time.
+func set_pickup_kind(id: String, kind: String) -> void:
+	if pickup_nodes.has(id) and pickup_nodes[id].get_meta("weapon") != kind: _set_out(pickup_nodes[id],kind)
+
+## The keys of the spots that hold a random gun.
+func random_spots() -> Array:
+	return pickup_nodes.keys().filter(func(id): return pickup_nodes[id].has_meta("random"))
 
 ## A gun someone let go of. It lies where it landed until it is picked up again.
 func add_dropped(key: String, kind: String, at: Vector3, normal: Vector3, yaw: float, fall: float) -> void:
@@ -357,28 +369,55 @@ func _label(caption: String, pos: Vector3, yaw: float, scale_per_pixel: float, t
 	label.rotation.y = yaw
 	add_child(label)
 
-func _pickup(id: String, pos: Vector3, kind := id) -> void:
-	if bare: return
-	if not pads.is_empty(): kind = pads
+## An empty stand for a weapon spot with the item on it, or null where the layout wants nothing.
+func _stand(spot: Dictionary) -> Node3D:
+	var plan: Array = layout.get(spot.key,[spot.kind,spot.seconds])
+	var kind: String = plan[0]
+	if kind == Matches.NONE: return null
 	var anchor := Node3D.new()
-	anchor.name = id.capitalize()
-	anchor.position = pos
-	anchor.set_meta("weapon", kind)
-	add_child(anchor)
-	pickup_nodes[id] = anchor
+	anchor.name = str(spot.key).capitalize()
+	anchor.position = spot.at
+	anchor.set_meta("respawn",plan[1])
 	var display := Node3D.new()
 	display.name = "Display"
 	anchor.add_child(display)
-	if kind == "stickies":
-		_grenade_pair(display, true)
+	if kind == Matches.RANDOM:
+		anchor.set_meta("random",true)
+		kind = Matches.GUNS.pick_random()
+	add_child(anchor)
+	pickup_nodes[spot.key] = anchor
+	_set_out(anchor,kind)
+	return anchor
+
+func _set_out(anchor: Node3D, kind: String) -> void:
+	anchor.set_meta("weapon",kind)
+	var display := anchor.get_node("Display") as Node3D
+	for old in display.get_children():
+		display.remove_child(old)
+		old.queue_free()
+	if kind == "camo":
+		for axis in [0,1]:
+			var ring := TorusMesh.new()
+			ring.inner_radius = .24
+			ring.outer_radius = .29
+			Models.part(display,ring,Vector3.ZERO,Look.ENERGY,true).rotation.x = axis*PI/2
+	elif kind in ["frags","stickies"]:
+		_grenade_pair(display,kind == "stickies")
 	else:
 		var gun := Models.gun(kind, false)
 		gun.rotation.z = -.14
-		gun.scale *= 1.6
+		gun.scale *= _gun_scale()
 		display.add_child(gun)
+
+func _gun_scale() -> float:
+	return 1.6
+
+func _pickup(spot: Dictionary) -> void:
+	var anchor := _stand(spot)
+	if not anchor: return
 	# Power weapons sit in a column of light that goes out while they respawn.
 	Look.beam(anchor, Vector3.DOWN * 1.05, .62, 2.6, Look.ENERGY, .16)
-	_pad(pos - Vector3.UP * 1.08, .66, Look.ENERGY)
+	_pad(spot.at - Vector3.UP * 1.08, .66, Look.ENERGY)
 
 func _grenade_pair(display: Node3D, sticky: bool) -> void:
 	for s: int in [-1, 1]:

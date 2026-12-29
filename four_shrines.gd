@@ -77,7 +77,7 @@ func _build() -> void:
 	flag_homes = [Vector3(MID,0,-MID),Vector3(-MID,0,MID)]
 	skull_home = Vector3(4.8,0,0)
 	skull_place = "Back beneath the center deck"
-	_arms([["camo",Vector3(0,L1,0),120]])
+	_arms(armory())
 	# Overgrown ledges of the cliff, where the Root trees stand outside the windows.
 	_quarter = 1
 	for ledge: Array in [[Vector3(55,-9,-44),Vector3(13,11.4,34),.06],[Vector3(38,-9.4,-55.5),Vector3(30,11.4,14),-.05]]: _box(ledge[0],ledge[1],"moss",false,Vector3(0,ledge[2],0))
@@ -313,13 +313,19 @@ func _glyph(q: int, ink: String, mirrored: bool) -> void:
 
 # ---- Gameplay ----------------------------------------------------------------
 
+static func armory() -> Array:
+	var items := []
+	for q in 4:
+		var side := [["br",Vector3(32.0,L1,-20.9),25],["br",Vector3(44.0,0,6.8),25],["smg",Vector3(36.6,0,-29.6),25],["repeater",Vector3(44.4,L1,-13.0),35],
+			["crystal",Vector3(34.4,0,1.2),40],["pistol",Vector3(44.6,L1,24.6),20],["shotgun",Vector3(46.4,0,-32.6),60],
+			["frags",Vector3(23.5,L1,0),35],["frags",Vector3(31.0,0,-37.0),35],["stickies",Vector3(19,0,-9.8),40]]
+		# The two shrines without a flag hold the heavy weapons, equally far from both bases.
+		if q == 1: side.append(["sniper",Vector3(31.6,L1,-31.6),75])
+		if q == 3: side.append(["rocket",Vector3(31.6,L1,-31.6),120])
+		for item: Array in side: items.append([item[0],turn(item[1],q),item[2]])
+	return spots_of(items+[["camo",Vector3(0,L1,0),120]])
+
 func _outfit(q: int) -> void:
-	_arms([["br",Vector3(32.0,L1,-20.9),25],["br",Vector3(44.0,0,6.8),25],["smg",Vector3(36.6,0,-29.6),25],["repeater",Vector3(44.4,L1,-13.0),35],
-		["crystal",Vector3(34.4,0,1.2),40],["pistol",Vector3(44.6,L1,24.6),20],["shotgun",Vector3(46.4,0,-32.6),60],
-		["frags",Vector3(23.5,L1,0),35],["frags",Vector3(31.0,0,-37.0),35],["stickies",Vector3(19,0,-9.8),40]])
-	# The two shrines without a flag hold the heavy weapons, equally far from both bases.
-	if q == 1: _arms([["sniper",Vector3(31.6,L1,-31.6),75]])
-	if q == 3: _arms([["rocket",Vector3(31.6,L1,-31.6),120]])
 	for start: Array in STARTS: _start(start[0],start[1])
 	for at: Vector3 in [Vector3(20,.1,3.6),Vector3(44.2,.1,2.0),Vector3(27.6,.1,-25.0),Vector3(21,6.1,-31),Vector3(8,6.1,1.2),Vector3(44,6.1,1.0),
 			Vector3(44,6.1,-43),Vector3(44,.1,-40.6),Vector3(36.6,.1,-17.2),Vector3(13,.1,-24),Vector3(43.6,6.1,18.4),Vector3(43.8,.1,27.0),

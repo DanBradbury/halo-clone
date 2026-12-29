@@ -187,7 +187,7 @@ In **Oddball**, pick up the skull at the center of the map and hold it for 60 to
 
 In **Capture the Flag**, press E beside the enemy flag to take it. It fills your hands in place of your gun: fire swings it, and E throws it a short way ahead and brings the gun back. Your speed goes with the throw, so a toss from the top of a running jump flies furthest. Teammates can press E to catch it in the air. Bring the enemy flag to your own stand while your flag is home. The first team to three captures wins. Walking over a friendly dropped flag returns it. Teams always respawn on their own side. On Four Shrines the flags stand in Ember and Tide. On Overgrowth red defends the ground floor of the Sunspire and blue the pool in the Cistern.
 
-### Custom loadouts
+### Loadout modes
 
 These three are free-for-alls.
 
@@ -202,7 +202,18 @@ Camouflage stays where a map has it. The fallen leave their guns, which refill y
 - In **Shotties & Swords** the two frags have to last a whole life. Bots shoot on the way in. Up close some draw the sword, and others stay with the shotgun until it is empty.
 - In **Rockets & Grenades** bots throw grenades too.
 
-Custom modes are defined in `LOADOUTS` in `match_options.gd`.
+These modes are defined in `LOADOUTS` in `match_options.gd`.
+
+### Custom matches
+
+Any mode can be played with your own weapons. Pick a map and a mode under **Create match**, then **Customize…**. The mode keeps its rules, so Capture the Flag is still first to three captures.
+
+- **Everyone spawns with** sets both starting guns and how many frags and stickies each life gets.
+- The plan shows every weapon spot on the map, one floor at a time. Click one, then choose what it holds and how long it takes to come back. **Copy to all…** gives the same to every spot that normally holds that weapon, and **Copy to every spot** to the whole map.
+- A **random gun** to spawn with is drawn for every player and every life, and is never the same as their other gun. On the map a random spot changes each time it refills.
+- A spot set to **Nothing** disappears.
+
+Custom weapons carry over when you switch to another mode, except to the three loadout modes above, which start from their own weapons and can then be customized too. The game remembers the last setup for each map and mode. The server browser marks these matches as custom.
 
 ### Medals
 
@@ -239,7 +250,7 @@ Clone this repository and open `project.godot` in the Godot 4.5 standard editor 
 
 **Settings → Video** has four quality presets, plus display mode, frame rate limit, vertical sync, a performance bar and render scale. The performance bar runs along the top of the screen with FPS, frame time, CPU and GPU times and a UTC clock, plus ping and packet loss when joined to someone else's match. *Competitive* gives the highest frame rate and the cleanest image; map geometry, armour colours and distance fog are the same in every preset.
 
-The pictures and plans in `docs/` come from the game itself. After moving a weapon, rebalancing one or changing a map, run `python tools/readme_art.py --godot <path to Godot>` (needs NumPy and Pillow) to remake them, then update the tables above.
+The pictures and plans in `docs/` and the floors in `menu/floors/` come from the game itself. After moving a weapon, rebalancing one or changing a map, run `python tools/readme_art.py --godot <path to Godot>` (needs NumPy and Pillow) to remake them, then update the tables above.
 
 The surface detail textures in `look/` are generated. To change them, edit and run `python tools/surface_maps.py` (needs NumPy and Pillow).
 
@@ -331,6 +342,7 @@ godot --headless --fixed-fps 60 --path . --script res://tests/grenade_jump.gd
 godot --headless --path . --script res://tests/match_presentation.gd
 godot --headless --path . --script res://tests/steam_lobby.gd
 godot --headless --path . --script res://tests/menu_scroll.gd
+godot --headless --path . --script res://tests/custom.gd
 ```
 
 To test a local connection, run `godot --headless -- --host` in one terminal and `godot --headless -- --loopback` in another. Add `--bots` to the host command for three bots and `--bot-difficulty=Heroic` to pick their level. The default is Normal. To host Four Shrines headlessly, run `godot --headless -- --host "--map=Four Shrines" "--mode=Oddball"`.

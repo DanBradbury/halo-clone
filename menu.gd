@@ -2,7 +2,7 @@ extends CanvasLayer
 
 const Matches = preload("res://match_options.gd")
 
-signal host_requested(server_name: String, size: int, map: String, mode: String, bots: int, difficulty: String, access: String)
+signal host_requested(server_name: String, size: int, map: String, mode: String, bots: int, difficulty: String, access: String, weapons: Dictionary)
 signal bot_difficulty_changed(difficulty: String)
 signal add_bot_requested
 signal remove_bot_requested
@@ -15,6 +15,7 @@ signal resume_requested
 
 const Gamepad = preload("res://player/gamepad.gd")
 const Quality = preload("res://look/quality.gd")
+const Armory = preload("res://menu/armory.gd")
 const VEIL = preload("res://look/veil.gdshader")
 const PREVIEWS := {
 	Matches.ORIGINAL: "res://menu/the_arena.jpg", Matches.TEMPLE: "res://menu/four_shrines.jpg",
@@ -62,6 +63,8 @@ var free_slots := 0
 var host_size := 0
 var host_map := ""
 var host_mode := ""
+## The host's own weapons, or empty to play the mode as it is. The last ones for each map and mode are kept in the settings.
+var host_weapons := {}
 var host_name := "Arena lobby"
 var host_access := "Public"
 ## Whether Steam is there to host and find matches, and whether this match is in one of its lobbies.
@@ -234,6 +237,8 @@ func _input(event: InputEvent) -> void:
 			resume_game()
 		elif screen == "settings" and in_match:
 			show_pause()
+		elif screen == "weapons":
+			finish_weapons()
 		elif screen == "direct" or screen == "create":
 			show_browser()
 		elif not in_match:
@@ -588,6 +593,7 @@ func new_match() -> void:
 	host_size = 0
 	host_map = ""
 	host_mode = ""
+	host_weapons = {}
 	create_page()
 
 func create_page() -> void:
@@ -633,10 +639,15 @@ func create_page() -> void:
 	for mode in Matches.modes(host_map):
 		var b := button(modes,mode,choose_mode.bind(mode),host_mode == mode)
 		b.disabled = host_map == ""
+	label(form,"Weapons",16,MUTED)
+	var arms := row(form)
+	button(arms,"Standard",choose_standard,host_mode != "" and host_weapons.is_empty()).disabled = host_mode == ""
+	button(arms,"Customize…" if host_weapons.is_empty() else "Custom, edit…",show_weapons,not host_weapons.is_empty()).disabled = host_mode == ""
+	if not host_weapons.is_empty(): label(form,Armory.summary(host_weapons,host_mode,host_map),14,LIME)
 	var foot := row(body)
 	button(foot,"Back",show_browser)
 	spacer(foot)
-	var start := button(foot,"Start game",func(): host_requested.emit(host_name.strip_edges(),host_size,host_map,host_mode,host_bots,host_difficulty,host_access if online else "LAN"),true)
+	var start := button(foot,"Start game",func(): host_requested.emit(host_name.strip_edges(),host_size,host_map,host_mode,host_bots,host_difficulty,host_access if online else "LAN",host_weapons),true)
 	start.disabled = host_mode == "" or host_name.strip_edges().is_empty()
 	field.text_changed.connect(func(value: String):
 		host_name = value
@@ -692,6 +703,7 @@ func choose_size(value: int) -> void:
 	if host_map != "" and value > Matches.ROOM[host_map]:
 		host_map = ""
 		host_mode = ""
+		host_weapons = {}
 	host_bots = mini(host_bots, value - 1)
 	create_page()
 
@@ -699,10 +711,51 @@ func choose_map(value := Matches.ORIGINAL) -> void:
 	host_map = value
 	if host_mode not in Matches.modes(value):
 		host_mode = ""
+		host_weapons = {}
+	_refit_weapons()
 	create_page()
 
 func choose_mode(value: String) -> void:
 	host_mode = value
+	# These modes are all about their weapons, so picking one means wanting those.
+	if Matches.LOADOUTS.has(value): host_weapons = {}
+	_refit_weapons()
+	create_page()
+
+## Custom weapons survive a change of mode. On another map only the starting weapons still make sense.
+func _refit_weapons() -> void:
+	if host_weapons.is_empty(): return
+	var spots: Array = Armory.LEVELS[host_map].armory()
+	if spots.any(func(spot): return not host_weapons.pads.has(spot.key)) or spots.size() != host_weapons.pads.size(): host_weapons.erase("pads")
+	host_weapons = Matches.clean(host_weapons,host_mode,spots)
+
+func choose_standard() -> void:
+	host_weapons = {}
+	create_page()
+
+func show_weapons() -> void:
+	if host_weapons.is_empty():
+		var saved = config.get_value("weapons",host_map+"/"+host_mode,{})
+		host_weapons = Matches.clean(saved if saved is Dictionary else {},host_mode,Armory.LEVELS[host_map].armory())
+	_page("weapons","Match setup")
+	var heading := row(body)
+	label(heading,"Custom weapons",30)
+	label(heading,"%s on %s" % [host_mode,host_map],16,MUTED)
+	var editor := Armory.new()
+	body.add_child(editor)
+	editor.build(self,host_map,host_weapons)
+	var foot := row(body)
+	button(foot,"Reset to standard %s" % host_mode,func():
+		host_weapons = Matches.preset(host_mode,Armory.LEVELS[host_map].armory())
+		show_weapons())
+	spacer(foot)
+	button(foot,"Done",finish_weapons,true)
+
+func finish_weapons() -> void:
+	# Nothing changed is the same as not customizing.
+	if host_weapons == Matches.preset(host_mode,Armory.LEVELS[host_map].armory()): host_weapons = {}
+	config.set_value("weapons",host_map+"/"+host_mode,host_weapons if not host_weapons.is_empty() else null)
+	config.save(save_file)
 	create_page()
 
 func show_settings(tab: String = "General") -> void:

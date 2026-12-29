@@ -115,7 +115,7 @@ var detonated := {}
 var active_grenades := {}
 var tether := Repeater.new()
 var hit_feedback := HitFeedback.new()
-## What each life starts with. Set by the match before the player enters the tree.
+## What each life starts with, where a gun can be "random". Set by the match before the player enters the tree.
 var loadout: Dictionary = Matches.STANDARD
 var weapon := "br"
 var inventory := ["br","pistol"]
@@ -268,12 +268,13 @@ func _ready_for_snapshots() -> void:
 	snapshot_peers[id] = true
 	if ragdoll: _show_death.rpc_id(id,travel_revision,ragdoll.pose())
 
-func reset_loadout() -> void:
+## `guns` are the ones the host drew for this life. Without them, random ones are drawn here.
+func reset_loadout(guns := []) -> void:
 	grenades = loadout.grenades
 	stickies = loadout.stickies
 	prefers_sticky = false
 	grenade_cooldown = 0.0
-	inventory = loadout.guns.duplicate()
+	inventory = guns.duplicate() if not guns.is_empty() else Matches.draw(loadout.guns)
 	# A carried flag is held like a weapon, but never has rounds.
 	ammo["flag"] = 0
 	reserve["flag"] = 0
@@ -363,10 +364,10 @@ func take_dropped(id: String, rounds: int) -> int:
 func respawn_at(pos: Vector3, yaw: float) -> void:
 	if not multiplayer.is_server():
 		return
-	_spawn.rpc(pos,yaw,travel_revision+1)
+	_spawn.rpc(pos,yaw,travel_revision+1,Matches.draw(loadout.guns))
 
 @rpc("authority","call_local","reliable")
-func _spawn(pos: Vector3, yaw: float, revision := -1) -> void:
+func _spawn(pos: Vector3, yaw: float, revision := -1, guns := []) -> void:
 	if revision >= 0:
 		if revision < travel_revision: return
 		travel_revision = revision
@@ -398,7 +399,7 @@ func _spawn(pos: Vector3, yaw: float, revision := -1) -> void:
 	death_cause = ""
 	update_visibility()
 	has_snapshot = false
-	reset_loadout()
+	reset_loadout(guns)
 
 func update_visibility() -> void:
 	if not alive: tether.stop()
