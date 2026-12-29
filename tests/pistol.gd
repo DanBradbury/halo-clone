@@ -53,9 +53,9 @@ func run() -> void:
 	for tick in 60:
 		if tick%4 == 0: p.perform_action("fire")
 		ticks(p,1)
-	expect(12-p.ammo.pistol == 5,"quick clicking fired %d shots in a second" % (12-p.ammo.pistol))
+	expect(12-p.ammo.pistol == 4,"quick clicking fired %d shots in a second" % (12-p.ammo.pistol))
 	ticks(p,60)
-	expect(12-p.ammo.pistol <= 6,"presses piled up")
+	expect(12-p.ammo.pistol <= 5,"presses piled up")
 
 	# A press on the way into a reload is not saved for the end of it, and an empty gun reloads when pressed.
 	ready_pistol(p,5)

@@ -30,7 +30,9 @@ const BR_BURST_INTERVAL := 2.0 * BR_SHOT_INTERVAL + BR_RECOVERY
 const SHOTGUN_CLOSE := 4.0
 const SHOTGUN_FAR := 14.0
 const SHOTGUN_FAINT := .2
-const INTERVAL := {"br":BR_BURST_INTERVAL,"pistol":.23,"shotgun":.88,"rocket":1.0,"sniper":.9,"sword":.8,"smg":.088,"repeater":.14,"crystal":.19}
+# Time to kill a full shield and health, all headshots to all body shots: battle rifle 1.45 to 2.07 s, pistol 1.70 to 2.27 s,
+# SMG 1.10 to 1.70 s. The rifle has to stay ahead of the pistol. tests/kill_times.gd measures every weapon.
+const INTERVAL := {"br":BR_BURST_INTERVAL,"pistol":.28,"shotgun":.88,"rocket":1.0,"sniper":.9,"sword":.8,"smg":.088,"repeater":.14,"crystal":.19}
 # These fire once per press of the trigger. Holding it down does nothing more.
 const SEMI_AUTO := ["pistol"]
 const HEIGHT := 1.90
@@ -975,8 +977,8 @@ func fire_round() -> void:
 		var damage: float
 		match weapon:
 			"smg": damage = 10 if head else 7
-			"br": damage = 9 if head else 7
-			"pistol": damage = 35 if head else 23
+			"br": damage = 12 if head else 8
+			"pistol": damage = 18 if head else 14
 			"sniper": damage = maxf(125,victim.shield+victim.health) if head else 70.0
 			_: damage = 12.5*clampf(remap(start.distance_to(impact.position),SHOTGUN_CLOSE,SHOTGUN_FAR,1.0,SHOTGUN_FAINT),SHOTGUN_FAINT,1.0)
 		victim.hurt(damage,peer_id,weapon,start)
