@@ -90,14 +90,14 @@ func traversal() -> void:
 			pilot.simulate(STEP)
 		expect(pilot.is_on_floor() and absf(pilot.position.y-jet.at.y-6) < .1,
 			"Lift from %s ended at %s" % [jet.at,pilot.position])
-	# Step off the open end of the sniper bridge.
-	await place(Vector3(0,6,-17))
+	# Step off the open side of the yard.
+	await place(Vector3(13.8,6,0))
 	pilot.wish = Vector2.RIGHT
 	for tick in 230:
 		await physics_frame
 		pilot.simulate(STEP)
 	pilot._physics_process(STEP)
-	expect(not pilot.alive and pilot.death_cause == "fall","Stepping off the bridge did not kill the pilot")
+	expect(not pilot.alive and pilot.death_cause == "fall","Stepping off the yard did not kill the pilot")
 
 var flown := 0.0
 
@@ -237,6 +237,35 @@ func wall_faces() -> void:
 							"Coplanar %s and %s walls at %s" % [paint,other.paint,tr.origin])
 					others.append({"paint":paint,"face":face})
 
+## No daylight between walls: solid blocks either touch or leave room to walk through, and none meet only at a corner.
+func wall_gaps() -> void:
+	var blocks: Array[AABB] = []
+	for batch: String in arena.boxes:
+		if batch.ends_with("_detail"): continue
+		for tr: Transform3D in arena.boxes[batch]:
+			var box := tr*AABB(-Vector3.ONE*.5,Vector3.ONE)
+			if is_equal_approx(box.get_volume(),absf(tr.basis.determinant())): blocks.append(box)
+	var filled := func(p: Vector3) -> bool: return blocks.any(func(box: AABB) -> bool: return box.grow(.002).has_point(p))
+	for i in blocks.size():
+		for j in range(i+1,blocks.size()):
+			var a := blocks[i]
+			var b := blocks[j]
+			var near := a.position.max(b.position)
+			var far := a.end.min(b.end)
+			# How far apart the two are along each axis. Negative where they overlap.
+			var apart := near-far
+			var middle := (near+far)*.5
+			for axis in 3:
+				var u := (axis+1)%3
+				var v := (axis+2)%3
+				if apart[axis] > .004 and apart[axis] < .95 and maxf(apart[u],apart[v]) < -.25:
+					expect(filled.call(middle),"A gap of %.2f m at %s" % [apart[axis],middle])
+				if absf(apart[axis]) < .004 and absf(apart[u]) < .004 and apart[v] < -.25:
+					var way := Vector3.ZERO
+					way[axis] = signf(a.get_center()[axis]-b.get_center()[axis])*.03
+					way[u] = -signf(a.get_center()[u]-b.get_center()[u])*.03
+					expect(filled.call(middle+way) or filled.call(middle-way),"Walls only touch at a corner at %s" % middle)
+
 func sightlines() -> void:
 	var west := Vector3(-43.5,13.7,-8.25)
 	var east := Vector3(43.5,13.7,8.25)
@@ -305,6 +334,7 @@ func run() -> void:
 	pilot.set_physics_process(false)
 	await physics_frame
 	wall_faces()
+	wall_gaps()
 	await traversal()
 	await man_cannons()
 	sightlines()

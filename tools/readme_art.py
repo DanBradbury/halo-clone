@@ -46,8 +46,9 @@ PLANS = {
         ["Tower roofs", [["TOWER 01", -56, -12], ["TOWER 02", 57, 16]]]]}
 
 # Roofs nobody plays on, as [west, east, north, south] on one floor. They are drawn as dark as the ground below.
-ROOFS = {("overgrowth", 2): [[-20, 50, -50, 50], [-50, 50, -14.6, 50]], ("slipstream", 1): [[-73, 17, 47.8, 68]],
-    ("slipstream", 2): [[-13, 41.9, -55, -35.5], [-73, -41.9, -55, -38.5]]}
+ROOFS = {("overgrowth", 2): [[-20, 50, -50, 50], [-50, 50, -14.6, 50]], ("slipstream", 1): [[-73, 17, 47.8, 68], [4.9, 13.1, 15.1, 48]],
+    ("slipstream", 2): [[-13, 41.9, -55, -35.5], [-73, -41.9, -55, -38.5],
+        [-30.1, -11, -49.1, -40.9], [-4.1, 4.1, -37, -15.1]]}
 
 
 def font(size, bold=False):

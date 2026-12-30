@@ -83,9 +83,16 @@ func check(game, map: String) -> void:
 			foe.reserve.shotgun = 0
 		foe.set_physics_process(true)
 		brain.set_physics_process(true)
+		# There may be a wall between them, so the bot starts out knowing where to look.
+		await physics_frame
+		brain.last_seen = me.position
+		brain.memory = 3.5
+		if "transit_locks" in game.arena: game.arena.transit_locks.clear()
 		for i in 2400:
 			if not me.alive: break
 			await physics_frame
+			# The match itself is paused here, and with it the lifts.
+			if game.arena.has_method("transit_tick"): game.arena.transit_tick([foe],i*17)
 		expect(not me.alive,map+": bot never got its kill, loaded: "+str(loaded))
 		print(map," bot kill with ",me.death_cause)
 		foe.set_physics_process(false)

@@ -10,7 +10,7 @@ const Hud = preload("res://player/hud.gd")
 const MAPS := {"the_arena": "res://arena.gd", "four_shrines": "res://four_shrines.gd",
 	"overgrowth": "res://overgrowth/overgrowth.gd", "slipstream": "res://slipstream.gd"}
 # Where the camera stands, what it looks at and its field of view. Slipstream already has menu/slipstream.jpg.
-# That one is taken from (-68,58,96) toward (-1,-6,6) at 48 degrees.
+# That one is taken from (-68,58,96) toward (-1,-6,6) at 43 degrees.
 const VIEWS := {
 	"the_arena": [Vector3(-17,47,43),Vector3(0,0,3),50.0],
 	"four_shrines": [Vector3(-66,64,66),Vector3(0,2,4),45.0],
