@@ -77,7 +77,7 @@ const LEVEL_DB := {
 	"sword": -6.0, "melee": -9.0, "smack": -1.5,
 	"step": -12.0, "land": -10.0,
 	"casing": -20.0, "shell": -18.0, "hit": -9.0, "kill": -6.0,
-	"shield_crack": -4.0, "shield_low": -13.0, "shield_charge": -11.0,
+	"shield_crack": -7.0, "shield_low": -16.0, "shield_charge": -11.0,
 }
 # How far a sound carries, as the distance in metres where it starts to fall off. Big guns are heard across the map.
 const CARRY := {

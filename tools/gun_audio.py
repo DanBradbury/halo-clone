@@ -519,10 +519,10 @@ def man_cannon(i):
 def shield_crack(i):
     """The shield bursting around you: an electric snap, falling glass and the power draining away."""
     k = Take("shield_crack", i, 1.1)
-    k.pressure(.0004, .003, .9)
-    k.rush(1500, 11000, .0005, .0003, .022, .9)
-    k.thump(.0005, 240, .09, .8)
-    crackle(k, .004, .30, 34, .45)
+    k.pressure(.0004, .003, .5)
+    k.rush(1500, 8000, .0005, .0012, .022, .5)
+    k.thump(.0005, 240, .09, .7)
+    crackle(k, .004, .30, 26, .26)
     k.squash(1.2)
     for at in np.sort(k.rng.uniform(.004, .22, 9)):
         glass(k, at, k.rng.uniform(1900, 3900), .10, .10)
@@ -530,7 +530,7 @@ def shield_crack(i):
     fall = 2 * np.pi * np.cumsum(k.tune * (130 + 760 * np.exp(-u / .16))) / RATE
     k.x += .42 * (np.sin(fall) + .35 * np.sin(2.01 * fall)) * k.env(.004, .006, .24)
     k.tail(.05, .22, 2600)
-    finish(k, f"shield_crack_{i + 1}", floor=45, presence=.4, drive=.9, fade=.2)
+    finish(k, f"shield_crack_{i + 1}", floor=45, presence=.1, drive=.8, fade=.2)
 
 
 def shield_low(_):
@@ -538,9 +538,9 @@ def shield_low(_):
     k = Take("shield_low", 0, .698)
     for at, hz in [(.004, 932), (.130, 740)]:
         u = np.maximum(k.t - at, 0)
-        gate = np.clip(u / .006, 0, 1) * np.clip((.095 - u) / .03, 0, 1)
-        tone = sum(level * np.sin(2 * np.pi * hz * n * u) for n, level in [(1, 1), (2, .32), (3, .16), (.5, .3)])
-        k.x += np.tanh(1.3 * tone) * gate
+        gate = np.clip(u / .014, 0, 1) * np.clip((.105 - u) / .055, 0, 1)
+        tone = sum(level * np.sin(2 * np.pi * hz * n * u) for n, level in [(1, 1), (2, .16), (3, .04), (.5, .3)])
+        k.x += np.tanh(.8 * tone) * gate
     finish(k, "shield_low", floor=120, fade=.05, drive=.8, peak=.8)
 
 
