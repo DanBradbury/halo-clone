@@ -1,5 +1,5 @@
 extends RefCounted
-## How everything on the player's HUD is drawn: thin glowing lines and open lettering straight over the world,
+## How the player's HUD, the menus and the scoreboard are drawn: thin glowing lines and open lettering straight over the world,
 ## with soft shadows behind them instead of boxes, so they stay readable against a bright sky.
 
 const UI = preload("res://look/ui.gd")
@@ -11,6 +11,8 @@ const MARGIN := 40.0
 
 static var _regular: Font
 static var _bold: Font
+static var _title: Font
+static var _caption: Font
 static var _blob: Texture2D
 
 static func font(bold := false) -> Font:
@@ -19,11 +21,22 @@ static func font(bold := false) -> Font:
 		_bold = _cut(650)
 	return _bold if bold else _regular
 
-static func _cut(weight: int) -> Font:
+## Wide and heavy, for the names of pages.
+static func title_font() -> Font:
+	if _title == null: _title = _cut(700,118,1)
+	return _title
+
+## Small capitals over a group of things, with room between the letters.
+static func caption_font() -> Font:
+	if _caption == null: _caption = _cut(620,108,1)
+	return _caption
+
+static func _cut(weight: int, width := 104, gap := 0) -> Font:
 	var cut := FontVariation.new()
 	cut.base_font = FACE
 	var tags := TextServerManager.get_primary_interface()
-	cut.variation_opentype = {tags.name_to_tag("wght"): weight, tags.name_to_tag("wdth"): 104}
+	cut.variation_opentype = {tags.name_to_tag("wght"): weight, tags.name_to_tag("wdth"): width}
+	cut.spacing_glyph = gap
 	# Player names can hold letters this face does not have.
 	var spare: Array[Font] = [UI.font(weight > 600)]
 	cut.fallbacks = spare
@@ -80,6 +93,13 @@ static func fading_line(canvas: CanvasItem, points: PackedVector2Array, color: C
 	canvas.draw_polyline_colors(path,soft,6.0,true)
 	canvas.draw_polyline_colors(path,tints,1.2,true)
 
+## The rim of the visor along the bottom of the view.
+static func sill(canvas: CanvasItem, bounds: Vector2) -> void:
+	var mid := bounds.x*.5
+	var low := bounds.y-14.0
+	fading_line(canvas,PackedVector2Array([Vector2(mid-300,low),Vector2(mid-150,low),Vector2(mid-128,low-14),
+		Vector2(mid+128,low-14),Vector2(mid+150,low),Vector2(mid+300,low)]),Color(LINE,.34),.4)
+
 ## A band of colour that is solid in the middle and fades to nothing at the ends given a fade length.
 static func strip(canvas: CanvasItem, rect: Rect2, color: Color, fade_left := 0.0, fade_right := 0.0) -> void:
 	var stops := [[rect.position.x,0.0 if fade_left > 0 else 1.0],[rect.position.x+fade_left,1.0],[rect.end.x-fade_right,1.0],[rect.end.x,0.0 if fade_right > 0 else 1.0]]
@@ -103,6 +123,11 @@ static func keel(center: Vector2, half: float, height: float) -> PackedVector2Ar
 	var h := height*.5
 	var slope := minf(half,height*.7)
 	return PackedVector2Array([center+Vector2(-half,-h),center+Vector2(half,-h),center+Vector2(half-slope,h),center+Vector2(-half+slope,h)])
+
+## A pane with its top left and bottom right corners clipped.
+static func clipped(rect: Rect2, cut: float) -> PackedVector2Array:
+	return PackedVector2Array([rect.position+Vector2(cut,0),Vector2(rect.end.x,rect.position.y),rect.end-Vector2(0,cut),
+		rect.end-Vector2(cut,0),Vector2(rect.position.x,rect.end.y),rect.position+Vector2(0,cut)])
 
 static func lit(canvas: CanvasItem, shape: PackedVector2Array, top: Color, bottom: Color) -> void:
 	var high := INF

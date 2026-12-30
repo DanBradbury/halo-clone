@@ -23,11 +23,11 @@ Everyone has 80 shield and 40 health, so 120 damage kills.
 
 | Weapon | Kill time | Hits to kill | Damage per hit | Loaded / spare | Reload |
 | --- | --- | --- | --- | --- | --- |
-| <img src="docs/gun_br.png" alt="" width="120"><br>**Battle&nbsp;rifle**<br>Three-round bursts, 2× zoom | 1.45&nbsp;s&nbsp;head<br>2.07&nbsp;s&nbsp;body | 10 head<br>15 body | 12 head<br>8 body | 36 / 108 | 1.45 s |
-| <img src="docs/gun_pistol.png" alt="" width="120"><br>**Pistol**<br>One shot per click | 1.70&nbsp;s&nbsp;head<br>2.27&nbsp;s&nbsp;body | 7 head<br>9 body | 18 head<br>14 body | 12 / 36 | 1.45 s |
+| <img src="docs/gun_br.png" alt="" width="120"><br>**Battle&nbsp;rifle**<br>Three-round bursts, 2× zoom | 1.52&nbsp;s&nbsp;head<br>2.07&nbsp;s&nbsp;body | 11 head<br>15 body | 8, or a kill to the head without shield | 36 / 108 | 1.45 s |
+| <img src="docs/gun_pistol.png" alt="" width="120"><br>**Pistol**<br>One shot per click | 1.70&nbsp;s&nbsp;head<br>2.27&nbsp;s&nbsp;body | 7 head<br>9 body | 14, or a kill to the head without shield | 12 / 36 | 1.45 s |
 | <img src="docs/gun_smg.png" alt="" width="120"><br>**SMG**<br>Fully automatic | 1.10&nbsp;s&nbsp;head<br>1.70&nbsp;s&nbsp;body | 12 head<br>18 body | 10 head<br>7 body | 32 / 96 | 1.45 s |
 | <img src="docs/gun_shotgun.png" alt="" width="120"><br>**Shotgun**<br>Ten pellets, best within 4 m | Instant&nbsp;to&nbsp;4&nbsp;m<br>0.88&nbsp;s&nbsp;at&nbsp;6&nbsp;m<br>2.65&nbsp;s&nbsp;at&nbsp;10&nbsp;m | 1 up to 4 m<br>2 at 6 m<br>4 at 10 m | 12.5 a pellet, fading from 4 m to a fifth at 14 m | 8 / 24 | 0.65 s, then 0.45 s a shell |
-| <img src="docs/gun_sniper.png" alt="" width="120"><br>**Sniper**<br>A headshot always kills | Instant&nbsp;head<br>0.90&nbsp;s&nbsp;body | 1 head<br>2 body | 70 body | 4 / 12 | 1.45 s |
+| <img src="docs/gun_sniper.png" alt="" width="120"><br>**Sniper**<br>A headshot always kills | Instant&nbsp;head<br>0.90&nbsp;s&nbsp;body | 1 head<br>2 body | 90 body | 4 / 12 | 1.45 s |
 | <img src="docs/gun_rocket.png" alt="" width="120"><br>**Rocket&nbsp;launcher**<br>6 m blast | 0.08&nbsp;s&nbsp;at&nbsp;3&nbsp;m<br>0.52&nbsp;s&nbsp;at&nbsp;14&nbsp;m | 1 direct | Up to 168, falling to 20 at the edge | 2 / 6 | 1.21 s, then 0.89 s a rocket |
 | <img src="docs/gun_sword.png" alt="" width="120"><br>**Sword**<br>Lunges up to 10 m | Instant&nbsp;at&nbsp;1.5&nbsp;m<br>0.23&nbsp;s&nbsp;at&nbsp;8&nbsp;m | 1 | Always kills | Never runs out | None |
 | <img src="docs/gun_repeater.png" alt="" width="120"><br>**Energy&nbsp;repeater**<br>Lightning beam, 15 m reach | 1.20&nbsp;s | 9 | 17 to shield<br>11 to health | 26 / 78 | 1.45 s |
@@ -41,7 +41,9 @@ Kill times start at the first shot and assume that nothing misses. `tests/kill_t
 ### How they handle
 
 - Each life starts with a battle rifle, a pistol and two frag grenades.
-- The **battle rifle** fires its bursts at 15 rounds per second with a 0.35-second pause after each, about 372 rounds per minute. The first round of the fourth burst kills with perfect headshots, or five full bursts to the body.
+- The **battle rifle** fires its bursts at 15 rounds per second with a 0.35-second pause after each, about 372 rounds per minute. The second round of the fourth burst kills with perfect headshots, or five full bursts to the body.
+- A shield takes the same damage from a **battle rifle** or **pistol** round wherever it lands. Once the shield is down, one round from either to the head kills.
+- A **sniper** body shot takes a full shield and 10 health, so switch and finish with a single headshot.
 - The **pistol** fires once per click, up to three or four shots per second; holding fire does nothing more. It is always a little behind the rifle.
 - The **shotgun** and **rocket launcher** reload one round at a time. Once a round is in, press fire to stop reloading and lower the gun, which takes 0.3 seconds, then press again to shoot.
 - The **rocket launcher** and **sniper** start reloading by themselves after the last loaded round, if there is spare ammo. Aim a rocket at the floor to trade some health for extra height.
@@ -219,7 +221,7 @@ Custom weapons carry over when you switch to another mode, except to the three l
 
 Earn a Double Kill by getting two kills within 4.5 seconds. Each new kill resets that timer. The stars on the medal count your chain up to ten, from Double Kill through Godlike. Only you hear your multikill calls. If several kills land while the announcer is speaking, the highest new tier plays next. Death ends the chain.
 
-Earn a **Perfect** by killing an enemy who had full shield and health in the fewest shots possible, every one of them to the head: 10 rounds in a row with the battle rifle, which is the first round of the fourth burst, or 7 with the pistol. A miss, a body shot, a change of gun or help from anyone else costs you the medal.
+Earn a **Perfect** by killing an enemy who had full shield and health in the fewest shots possible, every one of them to the head: 11 rounds in a row with the battle rifle, which is the second round of the fourth burst, or 7 with the pistol. A miss, a body shot, a change of gun or help from anyone else costs you the medal.
 
 ## Movement and health
 
@@ -352,9 +354,9 @@ godot --headless --fixed-fps 60 --path . --script res://tests/recharge.gd
 
 To test a local connection, run `godot --headless -- --host` in one terminal and `godot --headless -- --loopback` in another. Add `--bots` to the host command for three bots and `--bot-difficulty=Heroic` to pick their level. The default is Normal. To host Four Shrines headlessly, run `godot --headless -- --host "--map=Four Shrines" "--mode=Oddball"`.
 
-## The HUD
+## The HUD and menus
 
-`player/hud.gd` draws the player's readouts and `look/hud_style.gd` holds the shared look. The weapon and grenade drawings are traced from the game's own models; `tools/hud_icons.py` explains how to make them again after a model changes. The lettering is [Saira](https://github.com/Omnibus-Type/Saira) by Omnibus-Type, under the SIL Open Font License in `look/fonts/OFL.txt`.
+`player/hud.gd` draws the player's readouts and `look/hud_style.gd` holds the look they share with the scoreboard (`look/scoreboard.gd`) and the menus. The menus' buttons and panels are in `look/plate.gd`, and their sliders, switches and map cards in `menu/widgets.gd`. The weapon and grenade drawings are traced from the game's own models; `tools/hud_icons.py` explains how to make them again after a model changes. The lettering is [Saira](https://github.com/Omnibus-Type/Saira) by Omnibus-Type, under the SIL Open Font License in `look/fonts/OFL.txt`.
 
 ## Audio credits
 
