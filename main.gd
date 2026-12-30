@@ -31,7 +31,6 @@ var names := {}
 var arena
 var backdrop: Node3D
 var objectives: Objectives
-var objective_label := Label.new()
 var oddball_hud := OddballHUD.new()
 var markers := Markers.new()
 var announcer := AudioStreamPlayer.new()
@@ -108,16 +107,6 @@ func _ready() -> void:
 	overlay.add_child(board)
 	board.game = self
 	board.hide()
-	overlay.add_child(objective_label)
-	objective_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	objective_label.offset_top = 20
-	objective_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	objective_label.add_theme_font_override("font", UI.font(true))
-	objective_label.add_theme_font_size_override("font_size", 18)
-	objective_label.add_theme_color_override("font_color",UI.GLOW)
-	objective_label.add_theme_color_override("font_outline_color",Color(.02,.06,.08,.85))
-	objective_label.add_theme_constant_override("outline_size",5)
-	objective_label.hide()
 	# Above the menus as well, so a video setting's cost shows while it is being changed.
 	var readouts := CanvasLayer.new()
 	readouts.layer = 60
@@ -568,11 +557,8 @@ func _physics_process(_delta: float) -> void:
 	oddball_hud.visible = active and objectives != null and not board.visible
 	markers.visible = oddball_hud.visible
 	if local and local.hud:
-		local.hud.feed_top = 160.0 if oddball_hud.visible and mode == "Oddball" else 70.0
 		local.hud.board_open = board.visible
 	if oddball_hud.visible: oddball_hud.update_status(self)
-	objective_label.visible = active and objectives != null and mode != "Oddball" and not board.visible
-	if objective_label.visible: objective_label.text = objectives.hud_text(self)
 	# Not the press that closed a menu, nor one made while it was open.
 	var playing: bool = active and local != null and local.had_controls
 	var held := Gamepad.held_interact(playing,_delta)
@@ -792,7 +778,6 @@ func _leave() -> void:
 	pending_call = null
 	announcer.stop()
 	round_announced = false
-	objective_label.hide()
 	scores.clear()
 	stats.clear()
 	cooldowns.clear()

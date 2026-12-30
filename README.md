@@ -236,7 +236,7 @@ Earn a **Perfect** by killing an enemy who had full shield and health in the few
 
 ### Footsteps and the motion tracker
 
-The round tracker above your shield covers 20 meters, with the way you face at the top. Enemies who move at speed show as red dots and teammates as yellow ones. An arrow instead of a dot means they are on a floor above or below you. Camouflage does not hide a runner.
+The round tracker in the bottom left corner covers 20 meters, with the way you face at the top. Enemies who move at speed show as red dots and teammates as yellow ones. An arrow instead of a dot means they are on a floor above or below you. Camouflage does not hide a runner.
 
 Walk (hold **Shift**, or push the stick about halfway), crouch or stand still to stay off it. Slowing down leaves a dot that fades within a second where you were last noticed. Jumping and falling show.
 
@@ -344,9 +344,14 @@ godot --headless --path . --script res://tests/match_presentation.gd
 godot --headless --path . --script res://tests/steam_lobby.gd
 godot --headless --path . --script res://tests/menu_scroll.gd
 godot --headless --path . --script res://tests/custom.gd
+godot --headless --path . --script res://tests/hud.gd
 ```
 
 To test a local connection, run `godot --headless -- --host` in one terminal and `godot --headless -- --loopback` in another. Add `--bots` to the host command for three bots and `--bot-difficulty=Heroic` to pick their level. The default is Normal. To host Four Shrines headlessly, run `godot --headless -- --host "--map=Four Shrines" "--mode=Oddball"`.
+
+## The HUD
+
+`player/hud.gd` draws the player's readouts and `look/hud_style.gd` holds the shared look. The weapon and grenade drawings are traced from the game's own models; `tools/hud_icons.py` explains how to make them again after a model changes. The lettering is [Saira](https://github.com/Omnibus-Type/Saira) by Omnibus-Type, under the SIL Open Font License in `look/fonts/OFL.txt`.
 
 ## Audio credits
 

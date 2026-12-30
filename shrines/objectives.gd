@@ -431,8 +431,6 @@ func waypoints(me) -> Array:
 	else: out.append([home,"DEFEND",TEAM[me.team],false])
 	return out
 
-func hud_text(game) -> String:
-	var states := []
-	for i in 2:
-		states.append("TAKEN" if holders[i] != 0 else ("HOME" if spots[i] == homes[i] else "DROPPED"))
-	return "RED  %d / 3  %s       BLUE  %d / 3  %s" % [game.team_scores[0],states[0],game.team_scores[1],states[1]]
+## Where a team's flag is, in one word.
+func flag_state(team: int) -> String:
+	return "TAKEN" if holders[team] != 0 else ("HOME" if spots[team] == homes[team] else "DROPPED")

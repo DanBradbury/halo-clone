@@ -11,6 +11,7 @@ func _initialize() -> void:
 	text += "Creative Commons Attribution 4.0 International (CC BY 4.0)\n"
 	text += "https://creativecommons.org/licenses/by/4.0/\n"
 	text += "Nine excerpts trimmed, faded, level-adjusted, sped up 12% and converted to mono.\n"
+	text += "\nSAIRA TYPEFACE\n\n%s\n" % FileAccess.get_file_as_string("res://look/fonts/OFL.txt")
 	text += "\nCOMPONENTS INCLUDED IN GODOT ENGINE\n"
 	for component in Engine.get_copyright_info():
 		text += "\n%s\n" % component.name
