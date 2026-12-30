@@ -3,6 +3,7 @@ extends Control
 ## and a roster table of team-tinted rows on the right.
 
 const UI = preload("res://look/ui.gd")
+const Style = preload("res://look/hud_style.gd")
 const RED_ROW := Color("#9c3a24")
 const BLUE_ROW := Color("#2f639c")
 const FREE_ROW := Color("#25475a")
@@ -50,7 +51,7 @@ func team_row(team: int) -> Color:
 func team_name(team: int) -> String:
 	return "RED" if team == 0 else "BLUE"
 
-func goal_text(mode: String) -> String:
+static func goal_text(mode: String) -> String:
 	match mode:
 		"Team Death Match": return "50 KILLS TO WIN"
 		"Capture the Flag": return "3 CAPTURES TO WIN"
@@ -62,21 +63,9 @@ static func ordinal(place: int) -> String:
 		return "%dTH" % place
 	return "%d%s" % [place,["TH","ST","ND","RD","TH","TH","TH","TH","TH","TH"][place % 10]]
 
-## A team emblem: a stacked chevron for red, a split diamond for blue.
 func emblem(center: Vector2, team: int, size: float, color: Color) -> void:
-	if team == 0:
-		for step: float in [-.3,.25]:
-			var y := center.y + step*size
-			draw_colored_polygon(PackedVector2Array([
-				Vector2(center.x-size*.5,y+size*.22),Vector2(center.x,y-size*.22),Vector2(center.x+size*.5,y+size*.22),
-				Vector2(center.x+size*.5,y+size*.42),Vector2(center.x,y),Vector2(center.x-size*.5,y+size*.42)]),color)
-	elif team == 1:
-		for side in [-1,1]:
-			draw_colored_polygon(PackedVector2Array([
-				Vector2(center.x+side*size*.06,center.y-size*.5),Vector2(center.x+side*size*.46,center.y),
-				Vector2(center.x+side*size*.06,center.y+size*.5)]),color)
-	else:
-		draw_colored_polygon(hexagon(center,size*.42),color)
+	if team >= 0: Style.emblem(self,center,team,size,color)
+	else: draw_colored_polygon(hexagon(center,size*.42),color)
 
 func _draw() -> void:
 	if game == null:
