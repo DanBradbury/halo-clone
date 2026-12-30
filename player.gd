@@ -88,8 +88,8 @@ const CROUCH_SPEED := 1.9
 const QUIET_SPEED := 3.6
 ## Steps heard each second at a walk and at a full run. The legs turn over faster than this at both,
 ## which sounds like a sprint, so the sound keeps its own time.
-const WALK_STEPS := 1.8
-const RUN_STEPS := 2.75
+const WALK_STEPS := 1.4
+const RUN_STEPS := 2.1
 const S_WALK := 1
 const S_CROUCH := 2
 const S_AIM := 4
@@ -761,7 +761,7 @@ func _step_tick(delta: float, grounded: bool) -> void:
 		step_clock = .5
 		return
 	if not grounded: return
-	step_clock += delta*clampf(remap(speed,WALK,RUN,WALK_STEPS,RUN_STEPS),1.3,RUN_STEPS)
+	step_clock += delta*clampf(remap(speed,WALK,RUN,WALK_STEPS,RUN_STEPS),1.0,RUN_STEPS)
 	if step_clock < 1.0: return
 	step_clock -= 1.0
 	var trim := step_trim()

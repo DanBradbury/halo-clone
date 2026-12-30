@@ -68,7 +68,7 @@ func run() -> void:
 
 	var run_result := await move(Vector2(1,0),0)
 	expect(run_result.seen > 75,"A runner was missing from the tracker: %s" % run_result)
-	expect(run_result.steps >= 4 and run_result.steps <= 5 and run_result.trim == 0.0,"A run should have a loud step a little under three times a second: %s" % run_result)
+	expect(run_result.steps >= 3 and run_result.steps <= 4 and run_result.trim == 0.0,"A run should have a loud step about twice a second: %s" % run_result)
 	var walk := await move(Vector2(1,0),Pilot.S_WALK)
 	expect(walk.seen == 0,"Walking showed on the tracker: %s" % walk)
 	expect(walk.steps >= 2 and walk.steps < run_result.steps and walk.trim < -10.0 and is_finite(walk.trim),"Walking should be faint and slower than a run: %s" % walk)
