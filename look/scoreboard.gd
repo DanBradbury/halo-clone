@@ -1,14 +1,14 @@
 extends Control
-## Match scoreboard: a spaced-caps header with the mode and map, team score cards on the left,
-## and a roster table of team-tinted rows on the right.
+## Match scoreboard, in the lines and light of the HUD: the mode and map along the top, a large version of the HUD's
+## score corner on the left, and the roster on the right.
 
 const UI = preload("res://look/ui.gd")
 const Style = preload("res://look/hud_style.gd")
-const RED_ROW := Color("#9c3a24")
-const BLUE_ROW := Color("#2f639c")
-const FREE_ROW := Color("#25475a")
+const Widgets = preload("res://menu/widgets.gd")
 const COLUMNS := ["SCORE","KILLS","DEATHS","K/D"]
-const COLUMN_WIDTH := 86.0
+const COLUMN_WIDTH := 78.0
+const WHITE := Color("#effaff")
+const RIVAL := Color("#ffb48f")
 
 var game
 
@@ -20,52 +20,40 @@ func _process(_delta: float) -> void:
 	if visible:
 		queue_redraw()
 
-## Draws text with extra space between letters and returns its width.
-func spaced(at: Vector2, value: String, font_size: int, color: Color, spacing: float, bold := true) -> float:
-	var x := at.x
-	for letter in value:
-		UI.text(self,Vector2(x,at.y),letter,font_size,color,HORIZONTAL_ALIGNMENT_LEFT,-1,bold)
-		x += UI.text_width(letter,font_size,bold) + spacing
-	return x - at.x - spacing
+func words(at: Vector2, value: String, font_size: int, color: Color, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0, bold := false) -> void:
+	Style.text(self,at,value,font_size,color,align,width,bold)
 
-func spaced_width(value: String, font_size: int, spacing: float, bold := true) -> float:
-	var width := 0.0
-	for letter in value:
-		width += UI.text_width(letter,font_size,bold) + spacing
-	return width - spacing
+## Text in one of the menu's own cuts of the typeface. Returns its width.
+func lettering(cut: Font, at: Vector2, value: String, font_size: int, color: Color) -> float:
+	draw_string_outline(cut,at+Vector2(0,.8),value,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,5,Color(Style.SHADE,.62*color.a))
+	draw_string(cut,at,value,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,color)
+	return cut.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x
 
-func hexagon(center: Vector2, radius: float) -> PackedVector2Array:
-	var points := PackedVector2Array()
-	for i in 6:
-		points.append(center + Vector2.from_angle(TAU*i/6.0 + PI/6.0)*radius)
-	return points
-
-func ring(center: Vector2, radius: float, width: float, color: Color) -> void:
-	var points := hexagon(center,radius)
-	points.append(points[0])
-	draw_polyline(points,color,width,true)
-
-func team_row(team: int) -> Color:
-	return RED_ROW if team == 0 else (BLUE_ROW if team == 1 else FREE_ROW)
+static func side_tint(team: int) -> Color:
+	return UI.RED_TEAM if team == 0 else (UI.BLUE_TEAM if team == 1 else Style.LINE)
 
 func team_name(team: int) -> String:
 	return "RED" if team == 0 else "BLUE"
 
+static func goal(mode: String) -> int:
+	return {"Team Death Match": 50,"Capture the Flag": 3,"Oddball": 60}.get(mode,25)
+
 static func goal_text(mode: String) -> String:
-	match mode:
-		"Team Death Match": return "50 KILLS TO WIN"
-		"Capture the Flag": return "3 CAPTURES TO WIN"
-		"Oddball": return "60 POINTS TO WIN"
-	return "25 KILLS TO WIN"
+	return "%d %s TO WIN" % [goal(mode),{"Capture the Flag": "CAPTURES","Oddball": "POINTS"}.get(mode,"KILLS")]
 
 static func ordinal(place: int) -> String:
 	if place % 100 in [11,12,13]:
 		return "%dTH" % place
 	return "%d%s" % [place,["TH","ST","ND","RD","TH","TH","TH","TH","TH","TH"][place % 10]]
 
-func emblem(center: Vector2, team: int, size: float, color: Color) -> void:
-	if team >= 0: Style.emblem(self,center,team,size,color)
-	else: draw_colored_polygon(hexagon(center,size*.42),color)
+## A band with one colour at its left end and another at its right.
+func band(rect: Rect2, left: Color, right: Color) -> void:
+	draw_polygon(PackedVector2Array([rect.position,Vector2(rect.end.x,rect.position.y),rect.end,Vector2(rect.position.x,rect.end.y)]),PackedColorArray([left,right,right,left]))
+
+## Shortens a name that does not fit.
+func fitted(value: String, font_size: int, room: float) -> String:
+	while value.length() > 1 and Style.text_width(value,font_size,true) > room: value = value.left(-1)
+	return value
 
 func _draw() -> void:
 	if game == null:
@@ -73,27 +61,27 @@ func _draw() -> void:
 	var scale_factor := clampf(minf(size.x/1100.0,size.y/650.0),.70,1.65)
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*scale_factor)
 	var bounds := size/scale_factor
-	draw_rect(Rect2(Vector2.ZERO,bounds),Color(.01,.03,.05,.72))
+	draw_rect(Rect2(Vector2.ZERO,bounds),Color(Style.SHADE,.70))
+	Style.sill(self,bounds)
 	var me: int = game.multiplayer.get_unique_id()
 	var mode: String = game.mode
 	var finished: bool = game.round_end > 0
 	var teamed: bool = mode in ["Team Death Match","Capture the Flag"]
+	var margin := Style.MARGIN
+	var right := bounds.x-margin
 
-	# Header: hex emblem, MODE · MAP in spaced capitals, and the win condition beneath a long rule.
-	var head := Vector2(46,40)
-	ring(head+Vector2(30,34),29,4.5,UI.GLOW)
-	ring(head+Vector2(30,34),17,4.0,UI.GLOW)
-	draw_colored_polygon(hexagon(head+Vector2(30,34),6),UI.GLOW)
-	var title_x := head.x + 80
-	var x := title_x + spaced(Vector2(title_x,head.y+38),mode.to_upper(),30,UI.GLOW,6)
-	draw_rect(Rect2(x+14,head.y+24,5,5),Color(UI.GLOW,.8))
-	x += 32
-	x += spaced(Vector2(x,head.y+38),String(game.map_name).to_upper(),30,UI.ICE,6,false)
-	draw_line(Vector2(title_x,head.y+50),Vector2(bounds.x-46,head.y+50),Color(UI.GLOW,.45),1.2)
+	# Header: the mode and map over a line of light that steps up behind them, and what it takes to win.
+	Widgets.Mark.emblem(self,Vector2(margin+25,66),25)
+	var x := margin+68
+	x += lettering(Style.title_font(),Vector2(x,72),mode.to_upper(),29,WHITE)
+	Style.glow_line(self,PackedVector2Array([Vector2(x+15,73),Vector2(x+23,50)]),Color(Style.LINE,.8),1.3)
+	x += 38
+	x += lettering(Style.title_font(),Vector2(x,72),String(game.map_name).to_upper(),29,Style.LINE)
+	Style.fading_line(self,PackedVector2Array([Vector2(margin+40,84),Vector2(x+14,84),Vector2(x+34,62),Vector2(right+40,62)]),Color(Style.LINE,.75),.10)
 	var subtitle := "ROUND COMPLETE" if finished else goal_text(mode)
-	x = title_x + spaced(Vector2(title_x,head.y+74),subtitle,15,Color(UI.GLOW,.85),4,false)
-	draw_rect(Rect2(x+14,head.y+65,4,4),Color(UI.GLOW,.7))
-	spaced(Vector2(x+32,head.y+74),"NO TIME LIMIT" if game.custom.is_empty() else "NO TIME LIMIT   /   CUSTOM WEAPONS",15,Color(UI.GLOW,.85),4,false)
+	x = margin+68
+	x += lettering(Style.caption_font(),Vector2(x,104),subtitle,14,UI.HEALTH if finished else Style.GLOW)
+	lettering(Style.caption_font(),Vector2(x+14,104),"|   NO TIME LIMIT" if game.custom.is_empty() else "|   NO TIME LIMIT   |   CUSTOM WEAPONS",14,Color(Style.GLOW,.75))
 
 	# Roster, grouped by team and ranked by score, then kills.
 	var scores: Dictionary = game.scores
@@ -110,88 +98,78 @@ func _draw() -> void:
 	else:
 		groups.append({"team": -1, "ids": ranking})
 
-	var table_right := bounds.x - 46
-	var table_left := maxf(bounds.x*.37,380.0)
-	var stats_left := table_right - COLUMNS.size()*COLUMN_WIDTH
+	var table_left := maxf(bounds.x*.37,370.0)
+	var stats_left := right-COLUMNS.size()*COLUMN_WIDTH
 	var rows := ranking.size()
-	var row_h := clampf((bounds.y - 300.0) / maxf(rows,1), 22.0, 30.0)
 	var block_gap := 16.0
-	var table_h := rows*row_h + (groups.size()-1)*block_gap
-	var top := maxf(205.0, (bounds.y - table_h)*.55)
+	var row_h := clampf((bounds.y-250.0)/maxf(rows,1),20.0,31.0)
+	var table_h := rows*row_h+(groups.size()-1)*block_gap
+	var top := maxf(168.0,(bounds.y-table_h)*.42)
 	for i in COLUMNS.size():
-		var column_x := stats_left + i*COLUMN_WIDTH
-		var label: String = COLUMNS[i]
-		if i == 0 and mode == "Capture the Flag": label = "CAPTURES"
-		elif i == 0 and mode == "Oddball": label = "SKULL"
-		spaced(Vector2(column_x + (COLUMN_WIDTH-spaced_width(label,13,1.5))*.5,top-14),label,13,UI.GLOW,1.5)
-
+		var heading: String = COLUMNS[i]
+		if i == 0 and mode == "Capture the Flag": heading = "CAPTURES"
+		elif i == 0 and mode == "Oddball": heading = "SKULL"
+		words(Vector2(stats_left+i*COLUMN_WIDTH-10,top-12),heading,12,Style.LINE,HORIZONTAL_ALIGNMENT_CENTER,COLUMN_WIDTH+20,true)
 	var y := top
-	var block_tops: Array[float] = []
 	for group in groups:
-		var team: int = group.team
-		var base := team_row(team)
-		draw_line(Vector2(table_left-6,y-4),Vector2(table_right,y-4),Color(UI.GLOW,.65),1.2)
-		block_tops.append(y)
+		var tint := side_tint(group.team)
+		var height: float = group.ids.size()*row_h
+		Style.haze(self,Rect2(table_left-90,y-50,right-table_left+180,height+100),Color(Style.SHADE,.50))
 		var place := 1
 		for id in group.ids:
-			var mine: bool = id == me
-			var row := Rect2(table_left,y,table_right-table_left,row_h-2)
-			var fill := base.lerp(Color.WHITE,.08) if mine else base
-			draw_rect(row,Color(fill,.82))
-			# Alternate stat columns are lighter, like the cells of a ledger.
-			for i in COLUMNS.size():
-				if i % 2 == 0:
-					draw_rect(Rect2(stats_left+i*COLUMN_WIDTH,y,COLUMN_WIDTH,row_h-2),Color(fill.lerp(Color.WHITE,.14),.82))
-			if mine:
-				draw_rect(Rect2(table_left-6,y,3,row_h-2),UI.GLOW)
-				draw_colored_polygon(PackedVector2Array([
-					Vector2(table_left-20,y+row_h*.5-6),Vector2(table_left-12,y+row_h*.5-1),Vector2(table_left-20,y+row_h*.5+4)]),UI.GLOW)
-			var mid := y + row_h*.5 + 5
-			if not teamed or place == 1:
-				UI.text(self,Vector2(table_left+8,mid+1),str(place),17,UI.GLOW,HORIZONTAL_ALIGNMENT_CENTER,20,true)
-			draw_colored_polygon(PackedVector2Array([
-				Vector2(table_left+44,y+row_h*.5-7),Vector2(table_left+51,y+row_h*.5),
-				Vector2(table_left+44,y+row_h*.5+7),Vector2(table_left+37,y+row_h*.5)]),Color(UI.GLOW,.55 if not mine else .95))
-			UI.text(self,Vector2(table_left+62,mid),game._player_name(id),16,UI.GLOW if mine else Color("#e9f4f2"),HORIZONTAL_ALIGNMENT_LEFT,stats_left-table_left-70,true)
-			var tally: Vector2i = stats.get(id,Vector2i.ZERO)
-			var values := [str(scores[id]),str(tally.x),str(tally.y),"%.1f" % (float(tally.x)/maxf(tally.y,1))]
-			for i in values.size():
-				UI.text(self,Vector2(stats_left+i*COLUMN_WIDTH,mid+1),values[i],17,Color("#eef8f8"),HORIZONTAL_ALIGNMENT_CENTER,COLUMN_WIDTH,true)
+			_player(Rect2(table_left,y,right-table_left,row_h-2),stats_left,id,place if not teamed or place == 1 else 0,tint,id == me)
 			y += row_h
 			place += 1
-		draw_line(Vector2(table_left-6,y+2),Vector2(table_right,y+2),Color(UI.GLOW,.4),1.0)
+		# One line of the side's colour ties its players together.
+		if height > 0: Style.glow_line(self,PackedVector2Array([Vector2(table_left,y-height),Vector2(table_left,y-2)]),tint,1.6)
 		y += block_gap
 
-	# Score cards on the left: one per team, or the local player's standing in free-for-all.
-	var card_w := minf(table_left - 120, 300.0)
-	var card_h := 54.0
+	# Where the match stands, as in the corner of the HUD.
 	var cards: Array = []
 	if teamed:
 		for group in groups:
-			cards.append({"team": group.team, "name": team_name(group.team), "score": game.team_scores[group.team],
-				"mine": game.teams.get(me,-1) == group.team})
+			cards.append({"team": group.team, "name": team_name(group.team), "score": game.team_scores[group.team], "mine": game.teams.get(me,-1) == group.team, "badge": ""})
 	else:
 		var place := ranking.find(me) + 1
 		cards.append({"team": -1, "name": "YOU", "score": scores.get(me,0), "mine": true, "badge": ordinal(maxi(place,1))})
 		if place != 1 and not ranking.is_empty():
 			cards.push_front({"team": -1, "name": String(game._player_name(ranking[0])).to_upper(), "score": scores[ranking[0]], "mine": false, "badge": "1ST"})
-	var card_top := (block_tops[0] + y - block_gap)*.5 - (cards.size()*(card_h+18) - 18)*.5
-	for i in cards.size():
-		var card: Dictionary = cards[i]
-		var at := Vector2(78,card_top + i*(card_h+18))
-		var base := team_row(card.team)
-		if card.mine:
-			draw_colored_polygon(PackedVector2Array([Vector2(46,at.y+card_h*.5-6),Vector2(54,at.y+card_h*.5),Vector2(46,at.y+card_h*.5+6)]),UI.GLOW)
-		if teamed:
-			UI.text(self,Vector2(58,at.y+card_h*.5+6),str(i+1),16,Color(UI.GLOW,.8),HORIZONTAL_ALIGNMENT_CENTER,16,true)
-		draw_rect(Rect2(at,Vector2(card_w,card_h)),Color(base,.88))
-		draw_rect(Rect2(at,Vector2(4,card_h)),base.lerp(Color.WHITE,.45))
-		draw_rect(Rect2(at+Vector2(4,0),Vector2(card_h,card_h)),Color(base.darkened(.35),.95))
-		if card.has("badge"):
-			UI.text(self,Vector2(at.x+4,at.y+card_h*.5+7),card.badge,18,UI.GLOW,HORIZONTAL_ALIGNMENT_CENTER,card_h,true)
-		else:
-			emblem(at+Vector2(4+card_h*.5,card_h*.5),card.team,card_h*.5,Color("#eef8f8"))
-		var score_w := 82.0
-		draw_rect(Rect2(at.x+card_w-score_w,at.y,score_w,card_h),Color(base.lerp(Color.WHITE,.16),.95))
-		spaced(Vector2(at.x+card_h+18,at.y+card_h*.5+8),card.name,21,Color("#eef8f8"),3,true)
-		UI.text(self,Vector2(at.x+card_w-score_w,at.y+card_h*.5+9),str(card.score),25,Color("#f4fbfb"),HORIZONTAL_ALIGNMENT_CENTER,score_w,true)
+	for i in cards.size(): _card(Rect2(margin,top+i*58,minf(table_left-margin-58,300.0),50),cards[i],goal(mode))
+
+func _player(row: Rect2, stats_left: float, id: int, place: int, tint: Color, mine: bool) -> void:
+	var middle := row.position.y+row.size.y*.5
+	var deep := tint.darkened(.35)
+	draw_rect(row,Color(.01,.045,.065,.66))
+	band(row,Color(deep,.62 if mine else .34),Color(deep,.34 if mine else .12))
+	if mine:
+		for edge: float in [row.position.y,row.end.y]: draw_line(Vector2(row.position.x,edge),Vector2(row.end.x,edge),Color(tint.lerp(Color.WHITE,.5),.85),1.1,true)
+		draw_colored_polygon(PackedVector2Array([Vector2(row.position.x-7,middle),Vector2(row.position.x-15,middle-5),Vector2(row.position.x-15,middle+5)]),Style.GLOW)
+	var small := row.size.y < 24
+	var font_size := 14 if small else 16
+	var base := middle+font_size*.36
+	if place > 0: words(Vector2(row.position.x+8,base),str(place),font_size,Style.GLOW if place == 1 else Color(Style.GLOW,.75),HORIZONTAL_ALIGNMENT_CENTER,24,true)
+	words(Vector2(row.position.x+42,base),fitted(game._player_name(id),font_size,stats_left-row.position.x-50),font_size,Color.WHITE if mine else tint.lerp(WHITE,.72),HORIZONTAL_ALIGNMENT_LEFT,-1,true)
+	var tally: Vector2i = game.stats.get(id,Vector2i.ZERO)
+	var values := [str(game.scores[id]),str(tally.x),str(tally.y),"%.1f" % (float(tally.x)/maxf(tally.y,1))]
+	for i in values.size():
+		words(Vector2(stats_left+i*COLUMN_WIDTH,base),values[i],font_size+(1 if i == 0 else 0),Color.WHITE if i == 0 or mine else Color(Style.GLOW,.82),HORIZONTAL_ALIGNMENT_CENTER,COLUMN_WIDTH,i == 0 or mine)
+
+func _card(rect: Rect2, card: Dictionary, needed: int) -> void:
+	var tint := side_tint(card.team) if card.team >= 0 or card.mine else RIVAL
+	var cell := rect.size.y+4
+	var open := Rect2(rect.position,rect.size-Vector2(cell,0))
+	Style.haze(self,rect.grow_individual(50,30,50,30),Color(Style.SHADE,.45))
+	# It fills with the side's colour as that side closes in on the win.
+	draw_rect(open,Color(.02,.06,.09,.62))
+	var filled := clampf(float(card.score)/needed,0,1)*open.size.x
+	if filled > 0: band(Rect2(open.position,Vector2(filled,open.size.y)),Color(tint,.16),Color(tint,.50))
+	draw_rect(Rect2(open.end.x,rect.position.y,cell,rect.size.y),Color(tint.darkened(.35),.62 if card.mine else .42))
+	for x: float in [rect.position.x,open.end.x,rect.end.x]: Style.glow_line(self,PackedVector2Array([Vector2(x,rect.position.y),Vector2(x,rect.end.y)]),Color(tint,.95),1.5)
+	var middle := rect.position.y+rect.size.y*.5
+	var score := str(card.score)
+	words(Vector2(open.position.x,middle+11),score,31,Style.GLOW,HORIZONTAL_ALIGNMENT_RIGHT,open.size.x-14,true)
+	words(Vector2(open.position.x+16,middle+7),fitted(card.name,20,open.size.x-Style.text_width(score,31,true)-42),20,tint.lerp(Color.WHITE,.25),HORIZONTAL_ALIGNMENT_LEFT,-1,true)
+	var hub := Vector2(open.end.x+cell*.5,middle)
+	if card.team >= 0: Style.emblem(self,hub,card.team,25,Style.GLOW)
+	else: words(hub+Vector2(-cell*.5,6),card.badge,17,Style.GLOW,HORIZONTAL_ALIGNMENT_CENTER,cell,true)
+	if card.mine: draw_colored_polygon(PackedVector2Array([Vector2(rect.end.x+7,middle),Vector2(rect.end.x+16,middle-6),Vector2(rect.end.x+16,middle+6)]),Style.GLOW)

@@ -73,18 +73,3 @@ static func cell(canvas: CanvasItem, rect: Rect2, slant: float, color: Color) ->
 	canvas.draw_colored_polygon(PackedVector2Array([
 		rect.position + Vector2(slant, 0), Vector2(rect.end.x, rect.position.y),
 		rect.end - Vector2(slant, 0), Vector2(rect.position.x, rect.end.y)]), color)
-
-## A chamfered StyleBox for Control-based UI.
-static func box(bg: Color, outline: Color, cut := 7, border := 1, margin := Vector2(14, 9)) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = bg
-	style.border_color = outline
-	style.set_border_width_all(border)
-	style.set_corner_radius_all(cut)
-	style.corner_detail = 1
-	style.anti_aliasing = true
-	style.content_margin_left = margin.x
-	style.content_margin_right = margin.x
-	style.content_margin_top = margin.y
-	style.content_margin_bottom = margin.y
-	return style
