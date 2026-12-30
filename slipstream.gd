@@ -11,7 +11,7 @@ func _build() -> void:
 	add_child(_static_body)
 	_materials = {
 		"deck": _paint("#828c96",5),
-		"shell": _paint("#e3ded1"),
+		"shell": _paint("#d9d6cd"),
 		"monolith": _paint("#253446",3),
 		"bronze": _paint("#ffb125",2),
 		"west": _paint("#ec651d"),
@@ -20,7 +20,7 @@ func _build() -> void:
 		"dynamo": _paint("#7c4a86"),
 		"amber": Look.glow(AMBER,1.6),
 		"mint": Look.glow(MINT,1.6),
-		"lamp": Look.glow(Color("#fff2cc"),2.1)}
+		"lamp": Look.glow(Color("#fff2cc"),1.7)}
 	for key: String in _materials:
 		_batches[key] = []
 		_batches[key+"_detail"] = []
@@ -38,11 +38,12 @@ func _build() -> void:
 		_trusses()
 		_guides()
 		_glow_items()
+	_finish_walls()
 	_flush_geometry()
 
 func _paint(tint: String, pattern := 4) -> Material:
-	return Look.surface(Color(tint),pattern,{"moss_amount": 0.0,"rough": .54,"metal": .23,
-		"bevel": .065,"stains": .32,"carve": .3})
+	return Look.surface(Color(tint),pattern,{"alt": Color(tint).darkened(.10),"moss_amount": 0.0,"rough": .54,"metal": .23,
+		"bevel": .045,"stains": .14,"carve": .42})
 
 func _crossing() -> void:
 	_deck(-15,15,-15,15,L1,"lamp")
@@ -59,21 +60,32 @@ func _crossing() -> void:
 		_panel("z",s*8,-5.7,9.6,6,11.8,paint,1)
 		_box(Vector3(s*8,11.8,1.95),Vector3(1.16,.25,15.6),"shell")
 		_box(Vector3(s*8,11.5,1.95),Vector3(1.06,.12,15),stripe)
-		_cover(s*5.8,-4.7,6,Vector3(2.4,1.15,1.6),"shell")
+		_cover(s*6.1,-4.7,6,Vector3(3,1.15,1.6),"shell")
 		_cover(s*11.7,1,6,Vector3(2.2,1.25,2.8),"shell")
 		_cover(s*3.9,9.8,6,Vector3(1.6,1.25,2.6),"monolith")
 		# The machinery bay below has a cross passage and separate exits up.
-		_wall("z",s*14.6,-15,15,0,5.4,paint,[[s*8.25-4.2,s*8.25+4.2,0,4.2,stripe]])
+		_wall("z",s*14.6,-15,15,0,5.4,paint,[[s*8.25-3.6,s*8.25+3.6,0,3.8,stripe]])
 		_cover(s*5.4,s*3,0,Vector3(3,5.4,7),"shell")
 		_cover(s*10.5,-s*8,0,Vector3(1.8,1.3,3),"monolith")
 		_light(Vector3(s*9,3.7,-s*6),Color("#bedfff"),15,2.8)
-		_box(Vector3(s*9,5,-s*6),Vector3(.35,.2,7),"lamp")
+		_strip(Vector3(s*9,4.93,-s*6),Vector3(.35,.2,7))
+		_beams("x",-14.2,14.2,[s*11.6],5.07)
 	_cover(-1,-10.4,6,Vector3(5.2,2.6,1.3),"monolith")
 	# The low road runs under the sniper bridge's west side and climbs to Relay.
 	_deck(-15,-5,-36,-15,0,"lamp",[Vector3.BACK])
 	_incline(Vector3(-15,0,-32),Vector3(-30,6,-32),6,"relay",.45)
 	_cover(-9,-25,0,Vector3(1.6,2.6,5),"monolith")
+	_parapet(Vector3(-14.8,0,-35.8),Vector3(-5.2,0,-35.8),"shell")
+	_parapet(Vector3(-5.2,0,-35.8),Vector3(-5.2,0,-15),"shell")
+	_parapet(Vector3(-14.8,0,-28.8),Vector3(-14.8,0,-15),"relay")
 	_deck(-3,3,15,21,0,"lamp",[Vector3.FORWARD])
+	_parapet(Vector3(-2.8,0,15),Vector3(-2.8,0,20.8),"shell")
+	_parapet(Vector3(-2.8,0,20.8),Vector3(2.8,0,20.8),"shell")
+	_parapet(Vector3(2.8,0,20.8),Vector3(2.8,0,15),"shell")
+	# Low walls close the yard's corners. The sides with a lift under them stay open.
+	_parapet(Vector3(4.2,6,-14.8),Vector3(15.1,6,-14.8),"east")
+	_parapet(Vector3(4.2,6,14.8),Vector3(14.8,6,14.8),"shell")
+	_parapet(Vector3(-15.1,6,14.8),Vector3(-11.9,6,14.8),"west")
 	_lift(Vector3(-10,0,-16.7),Vector3.BACK,WHITE)
 	_lift(Vector3(0,0,16.7),Vector3.FORWARD,WHITE)
 	_wall("x",-14.6,-14.2,14.2,0,5.4,"shell",[[-13,-7,0,4.5,"lamp"]])
@@ -84,16 +96,12 @@ func _crossing() -> void:
 # puts its protected entry on the south side of the yard, opposite the east entry.
 func _approach(paint: String, stripe: String, tint: Color) -> void:
 	# The exposed high road is a shortcut. Directly beneath it a wider ramp
-	# descends behind a solid wall into the machinery bay.
+	# descends into the machinery bay, enclosed all the way.
 	_incline(Vector3(15,6,8.25),Vector3(42,12,8.25),5,paint,.45)
 	_incline(Vector3(15,0,8.25),Vector3(42,6,8.25),8,"deck",.45)
-	var tilt := Vector3(0,0,atan2(6,27))
-	for side in [4.45,12.05]:
-		var h := 4.6 if side < 8 else 1.25
-		_box(Vector3(28.5,3+h*.5,side),Vector3(27.6,h*.95,.4),paint,true,tilt)
-		_box(Vector3(28.5,3+h,side),Vector3(27.6,.13,.5),"shell",false,tilt)
-	for x in [23,34]:
-		_light(Vector3(x,1.5+(x-15)*6/27.0+3,8.25),tint,10,1.4)
+	_bay_ramp(paint)
+	for x in [20,28.5,37]:
+		_light(Vector3(x,1.5+(x-15)*6/27.0+2.6,8.25),tint,10,1.4)
 
 	# The middle route is a lighted gallery. The offset bulkheads stop a
 	# player standing in one doorway from firing straight through the other.
@@ -103,7 +111,7 @@ func _approach(paint: String, stripe: String, tint: Color) -> void:
 	_panel("x",-4.4,15,42,6,11.5,paint)
 	_panel("z",24,-10.4,-4.8,6,11.5,"monolith")
 	_panel("z",33,-14.2,-8.6,6,11.5,"monolith")
-	_cover(28.5,-6.2,6,Vector3(3,1.25,1.5),"shell")
+	_cover(28.5,-5.875,6,Vector3(3,1.25,2.15),"shell")
 	_slab(15,42,-15,-4,HIGH,"deck")
 	_cover(20,-7.8,12,Vector3(1.6,2.8,6.6),paint)
 	_cover(28,-13.9,12,Vector3(8,1.15,1.4),"shell")
@@ -111,8 +119,9 @@ func _approach(paint: String, stripe: String, tint: Color) -> void:
 	_panel("z",15.5,-15,-4.9,12,13.2,"shell")
 	_panel("z",41.6,-11,-4.4,12,15.5,"shell")
 	for x in [19.7,28.5,37.5]:
-		_box(Vector3(x,11.4,-9.5),Vector3(.28,.15,8.5),"lamp")
+		_strip(Vector3(x,11.36,-9.5),Vector3(.28,.15,8.5))
 		_light(Vector3(x,9.8,-9.5),Color("#ffe7cc"),10.5,2)
+	_beams("z",-14.2,-4.8,[17.3,21.9,26.2,30.8,35.2,39.8],11.5)
 	_box(Vector3(28.5,10.55,-3.96),Vector3(26,.12,.1),stripe)
 	_label("YARD",Vector3(24.43,8.5,-7.6),PI/2,.022,WHITE)
 
@@ -122,7 +131,8 @@ func _approach(paint: String, stripe: String, tint: Color) -> void:
 	_deck(42,72,-3,30,HIGH,stripe)
 	_deck(29.4,42,-4,3,HIGH,stripe,[Vector3.RIGHT,Vector3.FORWARD])
 	_tower(71,15,paint,stripe,"01" if paint == "west" else "02",-1)
-	_wall("z",42.4,-3,30,6,11.5,paint,[[4,12.5,6,10.4,"lamp"]])
+	_wall("z",42.4,-3,30,6,11.5,paint,[[4.65,11.85,6,9.7,"lamp"]])
+	_panel("z",42.4,-4.8,-3,6,11.5,paint)
 	_wall("x",-2.6,42.8,71.2,6,11.5,"shell",[[46,52,6,10,stripe],[57.5,62.5,6,10,stripe]])
 	_panel("z",71.6,-21,30,6,11.5,"shell")
 	_wall("x",29.6,42.8,71.2,6,11.5,paint,[[47,53,6,10,stripe],[61,67,6,10,stripe]])
@@ -133,12 +143,14 @@ func _approach(paint: String, stripe: String, tint: Color) -> void:
 	_cover(47.5,1.2,6,Vector3(3,1.25,1.5),"shell")
 	for x in [49.5,64.5]:
 		for z in [3,13.5,24]:
-			_box(Vector3(x,11,z),Vector3(6,.25,.35),"lamp")
-			_light(Vector3(x,10,z),Color("#d2e5ff"),12,2.2)
+			_strip(Vector3(x,10.94,z),Vector3(6,.25,.35))
+			_light(Vector3(x,9,z),Color("#d2e5ff"),12,2.2)
+	_beams("x",42.8,56.1,[8.2,18.8],11.07)
+	_beams("x",56.9,71.2,[8.2,18.8],11.07)
 	_lift(Vector3(67,6,-4.7),Vector3.BACK,tint)
 	_cover(55,-12,6,Vector3(2,3.8,8),paint)
 	_cover(65.5,-14.5,6,Vector3(4,1.25,1.6),"shell")
-	_panel("z",42.4,-21,-15,6,9,paint)
+	_panel("z",42.4,-21,-14.2,6,9,paint)
 	_cover(54.5,3.5,12,Vector3(1.8,3.6,7.5),paint)
 	_cover(45.5,15.5,12,Vector3(1.8,1.25,6.5),"shell")
 	_cover(62,12,12,Vector3(1.8,2.6,5),"monolith")
@@ -169,8 +181,9 @@ func _east() -> void:
 	_deck(42,72,-54,-21,L1,"mint",[Vector3.BACK])
 
 	_incline(Vector3(34.5,6,-36),Vector3(34.5,12,-15),6,"east",.4)
+	_ramp_rails(Vector3(34.5,6,-36),Vector3(34.5,12,-15),6,"shell")
 	_cover(51,22.5,12,Vector3(10,3.2,1.6),"east")
-	_panel("z",42.4,-36,-21,6,10.6,"east")
+	_panel("z",42.4,-36.8,-21,6,10.6,"east")
 	_panel("z",71.6,-54,-21,6,10.6,"shell")
 	_panel("x",-53.6,42,71.2,6,10.6,"east")
 	_panel("x",-26.6,42.8,60,6,10.6,"shell")
@@ -196,12 +209,20 @@ func _north() -> void:
 	_cover(17,-49,6,Vector3(4,1.25,1.8),"monolith")
 	_cover(33,-44.5,6,Vector3(4,1.25,1.8),"monolith")
 	for x in [-3,8,17,33]:
-		_box(Vector3(x,10.9,-45),Vector3(6,.22,.32),"lamp")
-		_light(Vector3(x,10,-45),Color("#bafff3"),14,2.4)
+		_strip(Vector3(x,10.88,-45),Vector3(6,.22,.32))
+		_light(Vector3(x,9,-45),Color("#bafff3"),14,2.4)
 	_label("INTAKE",Vector3(17,9,-35.97),0,.045,WHITE)
 	_bridge(Vector3(0,6,-36),Vector3(0,6,-15),8,"lamp")
-	_panel("z",-3.7,-32,-20,6,11.2,"shell",.45)
-	_panel("z",3.7,-33,-21,6,11.2,"east",.45)
+	# The way to the sniper is a covered gallery. It has no windows where the towers could see the rifle.
+	_wall("z",-3.6,-36.1,-15,6,10.45,"shell",[[-34,-29.5,7.3,9.4,"mint"],[-20.3,-16.8,7.3,9.4,"mint"]])
+	_wall("z",3.6,-36.1,-15,6,10.45,"east",[[-34,-29.5,7.3,9.4,"mint"],[-20.3,-16.8,7.3,9.4,"mint"]])
+	_panel("x",-15.4,-3.2,3.2,9.8,10.45,"shell")
+	_slab(-4,4,-36,-15,10.95,"shell")
+	_beams("x",-3.2,3.2,[-33.7,-27.6,-23.4,-17.2],10.45)
+	for z in [-30.7,-20.3]:
+		_strip(Vector3(0,10.34,z),Vector3(.3,.18,3.6))
+		_light(Vector3(0,9.6,z),Color("#d9fff6"),9,1.5)
+	_beams("z",-53.2,-36.8,[-8,2.5,13,26.5,38.5],11)
 	_start(Vector3(18,6,-39.5),Vector3(12,6,-39.5))
 	_start(Vector3(6,6,-50),Vector3(0,6,-45))
 	_start(Vector3(28,6,-50),Vector3(36,6,-50))
@@ -211,17 +232,29 @@ func _service() -> void:
 	_deck(-63,16.5,48,66,0,"amber",[Vector3.RIGHT])
 	_incline(Vector3(-51,0,48),Vector3(-51,6,21),8,"deck",.45)
 	_incline(Vector3(-8.25,0,48),Vector3(-8.25,6,15),7,"west",.45)
+	_ramp_rails(Vector3(-51,0,48),Vector3(-51,6,21),8,"shell")
+	_ramp_rails(Vector3(-8.25,0,48),Vector3(-8.25,6,15),7,"shell")
 	_bridge(Vector3(9,0,48),Vector3(9,0,15),8,"amber")
-	_panel("z",5.3,23,41,0,5,"west",.45)
-	_panel("z",12.7,20,31,0,5,"shell",.45)
+	# The crossing is covered at both ends. Its middle stays open to the sky,
+	# because the man cannon on the Dynamo side fires over it, still low there.
+	_wall("z",5.4,15,48,0,4.7,"west",[[17,20.5,1.3,3.4,"amber"],[33,38,1.3,3.4,"amber"],[41.5,45.5,1.3,3.4,"amber"]])
+	_panel("z",12.6,15,32,0,4.7,"shell")
+	_wall("z",12.6,39,48,0,4.7,"shell",[[41.5,45.5,1.3,3.4,"amber"]])
+	for roof: Array in [[15,32],[39,48]]:
+		_slab(5,13,roof[0],roof[1],5.2,"shell")
+		var middle: float = (roof[0]+roof[1])*.5
+		_strip(Vector3(9,4.59,middle),Vector3(.3,.18,4))
+		_light(Vector3(9,3.8,middle),Color("#ffdb9f"),11,1.7)
+		_beams("x",5.8,12.2,[middle-3.2,middle+3.2],4.7)
 	_wall("x",48.4,-63,16.5,0,5.5,"west",[[-55.5,-46.5,0,4.5,"amber"],[-12.2,-4.3,0,4.5,"amber"],[4.6,13.4,0,4.5,"lamp"]])
 	_panel("x",65.6,-63,16.5,0,5.5,"shell")
 	_panel("z",-62.6,48.8,65.2,0,5.5,"shell")
 	_wall("z",16.1,48.8,65.2,0,5.5,"shell",[[53,61,0,4.5,"amber"]])
 	_slab(-63,16.5,48,66,6,"shell")
 	for x in [-55,-43,-31,-19,-7,7]:
-		_light(Vector3(x,4,57),Color("#ffdb9f"),14,2.2)
-		_box(Vector3(x,5.4,57),Vector3(7,.22,.36),"lamp")
+		_light(Vector3(x,3.2,57),Color("#ffdb9f"),14,2.2)
+		_strip(Vector3(x,5.38,57),Vector3(7,.22,.36))
+	_beams("z",48.8,65.2,[-49,-37,-25,-13,0],5.5)
 	for baffle: Array in [[-41,53.1,"monolith"],[-27,60.9,"west"],[-15,53.1,"monolith"],[1,60.9,"west"]]:
 		_cover(baffle[0],baffle[1],0,Vector3(2.2,4.2,8.6),baffle[2])
 	_cover(-34,61.5,0,Vector3(4,1.25,1.8),"shell")
@@ -248,15 +281,27 @@ func _relay() -> void:
 	_cover(-49.5,-44.6,6,Vector3(4,2.5,1.6),"monolith")
 	_cover(-65.5,-46.5,6,Vector3(4,1.25,1.8),"monolith")
 	for x in [-65,-50]:
-		_box(Vector3(x,10.9,-46.5),Vector3(6,.22,.32),"lamp")
-		_light(Vector3(x,10,-46.5),Color("#ffe3a8"),13,2.4)
+		_strip(Vector3(x,10.88,-46.5),Vector3(6,.22,.32))
+		_light(Vector3(x,9,-46.5),Color("#ffe3a8"),13,2.4)
 	_label("RELAY",Vector3(-57.5,8.6,-38.97),0,.045,WHITE)
 	_cover(-58,-34.6,6,Vector3(2,2.6,4.4),"relay")
 	_incline(Vector3(-38,6,-48),Vector3(-38,12,-30),5,"relay",.4)
-	_panel("x",-53.7,-42,-30,6,8.6,"shell",.6)
+	# Only a kerb here: riders of the northern man cannon come in low over the top of this ramp.
+	_ramp_rails(Vector3(-38,6,-48),Vector3(-38,12,-30),5,"shell",.3)
+	_ramp_rails(Vector3(-15,0,-32),Vector3(-30,6,-32),6,"shell")
+	_beams("z",-53.2,-39.8,[-70,-60.5,-54.5,-45],11)
+	_panel("x",-53.7,-42,-29.2,6,8.6,"shell",.6)
 	_bridge(Vector3(-30,6,-45),Vector3(-12,6,-45),8,"amber")
-	_panel("z",-24,-49,-44.4,6,8.6,"relay",.45)
-	_panel("z",-18,-45.6,-41,6,8.6,"east",.45)
+	_wall("x",-48.6,-30,-11.9,6,10.45,"shell",[[-28,-24.8,7.3,9.4,"amber"],[-17.2,-14,7.3,9.4,"mint"]])
+	_wall("x",-41.4,-30,-11.9,6,10.45,"relay",[[-28,-24.8,7.3,9.4,"amber"],[-17.2,-14,7.3,9.4,"mint"]])
+	_panel("z",-29.6,-48.2,-41.8,9.8,10.45,"relay")
+	_panel("z",-29.6,-53.4,-49,6,8.6,"shell",.6)
+	_slab(-30,-12,-49,-41,10.95,"shell")
+	for x in [-26.5,-15.5]:
+		_strip(Vector3(x,10.34,-45),Vector3(3.2,.18,.3))
+		_light(Vector3(x,9.6,-45),Color("#ffe3a8") if x < -20 else Color("#bafff3"),9,1.5)
+	_panel("z",-24,-48.2,-44.4,6,10.45,"relay",.45)
+	_panel("z",-18,-45.6,-41.8,6,10.45,"east",.45)
 	_start(Vector3(-68,6,-50),Vector3(-61,6,-50))
 	_start(Vector3(-60,6,-42),Vector3(-66,6,-42.5))
 	_start(Vector3(-54,6,-50.5),Vector3(-47,6,-50.5))
@@ -274,13 +319,17 @@ func _dynamo() -> void:
 	_incline(Vector3(24,0,35),Vector3(42,6,35),6,"dynamo",.45)
 	_incline(Vector3(40,0,62),Vector3(60,6,62),6,"dynamo",.45)
 	_lift(Vector3(56,0,41.7),Vector3.FORWARD,WHITE)
-	_panel("x",30.4,42,60,0,5.1,"shell")
-	_panel("z",59.6,30.8,40,0,5.1,"dynamo")
-	_panel("z",42.4,30.8,40,0,5.1,"dynamo")
+	_panel("x",30.4,42,60,0,5.4,"shell")
+	_panel("z",59.6,30.8,40,0,5.4,"dynamo")
+	_panel("z",42.4,30.8,40,0,5.4,"dynamo")
+	_ramp_rails(Vector3(24,0,35),Vector3(42,6,35),6,"shell")
+	_ramp_rails(Vector3(40,0,62),Vector3(60,6,62),6,"shell")
+	_parapet(Vector3(13,0,32.2),Vector3(16.5,0,32.2),"shell")
+	_parapet(Vector3(13,0,38.8),Vector3(16.5,0,38.8),"shell")
 	_cover(49,38.6,0,Vector3(5,2.6,1.4),"monolith")
 	for x in [47,55]:
 		_light(Vector3(x,4,35),Color("#d8ffe9"),10,2.2)
-		_box(Vector3(x,4.95,35),Vector3(5,.2,.32),"lamp")
+		_strip(Vector3(x,4.93,35),Vector3(5,.2,.32))
 	# The generator itself: too tall to see over from the floor.
 	_cylinder(Vector3(38,2.4,51),4.6,4.8,"dynamo",true)
 	_cylinder(Vector3(38,4.86,51),4.2,.14,"monolith",false)
@@ -292,7 +341,7 @@ func _dynamo() -> void:
 	_cover(50,51,0,Vector3(1.8,2.6,6),"dynamo")
 	_cover(45,45,0,Vector3(3,1.25,1.8),"shell")
 	_panel("x",65.7,18,34,0,2.8,"dynamo",.6)
-	_panel("z",16.8,40.5,48,0,2.8,"shell",.6)
+	_panel("z",16.8,40.5,48.8,0,2.8,"shell",.6)
 	_panel("x",39.7,42.2,53,6,7.2,"shell",.5)
 	_panel("z",60.3,40.2,57.5,6,7.2,"shell",.5)
 	_panel("z",71.6,30,66,6,9.2,"dynamo")
@@ -410,6 +459,165 @@ func _tower(x: float, z: float, paint: String, stripe: String, number: String, f
 	_box(Vector3(x,22,z),Vector3(.23,4,.23),"monolith")
 	_box(Vector3(x,24,z),Vector3(.33,.55,.33),"amber")
 
+# ---- Finish ------------------------------------------------------------------
+
+## A box between two points on a slope that keeps its ends upright, so it meets the walls at both ends without a
+## wedge of daylight. `rise` is the way its sides point: straight up for a wall, or leaning in for a coving.
+func _sloped(a: Vector3, b: Vector3, rise: Vector3, thick: float, surface: String, solid := false) -> void:
+	var way := b-a
+	var turned := Basis(Vector3.UP,_quarter*PI/2)
+	var frame := turned*Basis(way,rise,way.cross(rise).normalized()*thick)
+	var center := turn((a+b+rise)*.5,_quarter)
+	_batches[surface if solid else surface+"_detail"].append(Transform3D(frame,center))
+	if not solid: return
+	var points := PackedVector3Array()
+	for x: float in [-.5,.5]:
+		for y: float in [-.5,.5]:
+			for z: float in [-.5,.5]: points.append(frame*Vector3(x,y,z))
+	var collider := CollisionShape3D.new()
+	collider.shape = ConvexPolygonShape3D.new()
+	collider.shape.points = points
+	collider.position = center
+	_static_body.add_child(collider)
+
+## A low wall with a cap and an end post, level or along a ramp.
+func _parapet(a: Vector3, b: Vector3, surface: String, height := 1.0) -> void:
+	var way := (b-a).normalized()
+	_sloped(a,b,Vector3.UP*height,.3,surface,true)
+	# The trim stops just short of the ends, inside the posts.
+	var from := a+way*.02
+	var to := b-way*.02
+	_sloped(from,to,Vector3.UP*.16,.38,"monolith")
+	_sloped(from+Vector3.UP*(height-.05),to+Vector3.UP*(height-.05),Vector3.UP*.12,.42,"monolith")
+	_sloped(from+Vector3.UP*(height-.14),to+Vector3.UP*(height-.14),Vector3.UP*.05,.35,"bronze")
+	for foot: Vector3 in [a+way*.2,b-way*.2]:
+		_box(foot+Vector3.UP*(height*.5+.06),Vector3(.46,height+.24,.46),"monolith")
+
+func _ramp_rails(foot: Vector3, lip: Vector3, width: float, surface: String, height := 1.0) -> void:
+	var side := (lip-foot).cross(Vector3.UP).normalized()*(width*.5-.17)
+	for s: int in [-1,1]: _parapet(foot+side*s,lip+side*s,surface,height)
+
+## The tunnel round the ramp into the machinery bay. The high road is its ceiling. The coving between
+## that and the walls is too steep to stand on, so falling off the road is still fatal.
+func _bay_ramp(paint: String) -> void:
+	var foot := Vector3(15,0,0)
+	var lip := Vector3(42,6,0)
+	var place := func(along: float, h: float, z: float) -> Vector3: return foot.lerp(lip,along)+Vector3(0,h,z)
+	_sloped(place.call(0,-.45,4.45),place.call(1,-.45,4.45),Vector3.UP*4.3,.4,paint,true)
+	# The outer side looks out over the drop through a long window.
+	_sloped(place.call(0,-.45,12.05),place.call(1,-.45,12.05),Vector3.UP*1.7,.4,paint,true)
+	_sloped(place.call(0,3.0,12.05),place.call(1,3.0,12.05),Vector3.UP*.85,.4,paint,true)
+	for h: float in [1.2,2.96]:
+		_sloped(place.call(0,h,12.05),place.call(1,h,12.05),Vector3.UP*.1,.52,"monolith")
+	_sloped(place.call(0,3.8,4.35),place.call(1,3.8,4.35),Vector3(0,1.75,1.5),.22,"shell",true)
+	_sloped(place.call(0,3.8,12.15),place.call(1,3.8,12.15),Vector3(0,1.75,-1.5),.22,"shell",true)
+	for z: float in [4.45,12.05]:
+		var lean := 1.5 if z < 8 else -1.5
+		_sloped(place.call(0,0,z),place.call(1,0,z),Vector3.UP*.3,.52,"monolith")
+		_sloped(place.call(0,3.7,z),place.call(1,3.7,z),Vector3.UP*.2,.5,"monolith")
+		for i in 6:
+			var from := i*.192+.002
+			var to := from+.036
+			_sloped(place.call(from,0,z),place.call(to,0,z),Vector3.UP*3.85,.56,"monolith",z > 8)
+			_sloped(place.call(from,3.76,z+lean*.02),place.call(to,3.76,z+lean*.02),Vector3(0,1.75,lean),.36,"monolith")
+	for i in 5:
+		var middle := i*.192+.115
+		_sloped(place.call(middle-.055,5.38,8.25),place.call(middle+.055,5.38,8.25),Vector3.UP*.18,.55,"monolith")
+		_sloped(place.call(middle-.05,5.33,8.25),place.call(middle+.05,5.33,8.25),Vector3.UP*.1,.28,"lamp")
+
+## A ceiling light in a dark housing.
+func _strip(at: Vector3, size: Vector3) -> void:
+	_box(at,size,"lamp")
+	_box(at+Vector3.UP*size.y*.35,Vector3(size.x+.24,size.y*.8,size.z+.24),"monolith")
+
+## Beams from a to b along `axis` at each of these places, under a ceiling at height `under`.
+func _beams(axis: String, a: float, b: float, places: Array, under: float) -> void:
+	for at: float in places:
+		_place(axis,at,(a+b)*.5,under-.13,Vector3(b-a,.3,.5),"deck")
+		_place(axis,at,(a+b)*.5,under-.29,Vector3(b-a,.05,.16),"bronze")
+
+## Every wall as it goes up, so that _finish_walls can trim it once its neighbours are known.
+var _walls: Array[Dictionary] = []
+var _wall_now := []
+## Where each sign is and half its width.
+var _captions: Array[Array] = []
+
+func _wall(axis: String, at: float, from: float, to: float, y0: float, y1: float, surface: String, holes := []) -> void:
+	_wall_now = [y0,y1,holes]
+	super(axis,at,from,to,y0,y1,surface,holes)
+	_wall_now = []
+
+func _panel(axis: String, at: float, a: float, b: float, y0: float, y1: float, surface: String, thick := T) -> void:
+	super(axis,at,a,b,y0,y1,surface,thick)
+	if b-a < .02 or y1-y0 < .02: return
+	var wall := {"axis": axis,"at": at,"a": a,"b": b,"y0": y0,"y1": y1,"thick": thick,"quarter": _quarter,
+		"foot": true,"head": true,"full": y1-y0,"open": [true,true]}
+	if _wall_now:
+		wall.full = _wall_now[1]-_wall_now[0]
+		wall.foot = y0 == _wall_now[0]
+		wall.head = y1 == _wall_now[1]
+		for hole: Array in _wall_now[2]:
+			# Doorways and windows bring their own frame.
+			if is_equal_approx(a,hole[1]) or is_equal_approx(a,hole[0]): wall.open[0] = false
+			if is_equal_approx(b,hole[0]) or is_equal_approx(b,hole[1]): wall.open[1] = false
+	_walls.append(wall)
+
+func _label(caption: String, pos: Vector3, yaw: float, scale_per_pixel: float, tint: Color) -> void:
+	super(caption,pos,yaw,scale_per_pixel,tint)
+	_captions.append([turn(pos,_quarter),caption.length()*17*scale_per_pixel])
+
+## Whether something put up here would cover a sign.
+func _captioned(at: Vector3) -> bool:
+	at = turn(at,_quarter)
+	for caption: Array in _captions:
+		var off: Vector3 = at-caption[0]
+		if Vector2(off.x,off.z).length() < caption[1]+.5 and absf(off.y) < 5: return true
+	return false
+
+## Skirting, a cornice, ribs and end caps for every wall. They also cover the joints where walls, floors and ceilings meet.
+func _finish_walls() -> void:
+	var solids: Array[Transform3D] = []
+	for key: String in _batches:
+		if not key.ends_with("_detail"):
+			for box: Transform3D in _batches[key]: solids.append(box.affine_inverse())
+	for wall in _walls:
+		_quarter = wall.quarter
+		var length: float = wall.b-wall.a
+		var tall: float = wall.y1-wall.y0
+		var middle: float = (wall.a+wall.b)*.5
+		if wall.foot:
+			_place(wall.axis,wall.at,middle,wall.y0+.15,Vector3(length+.04,.34,wall.thick+.12),"monolith")
+			_place(wall.axis,wall.at,middle,wall.y0+.35,Vector3(length+.04,.05,wall.thick+.07),"bronze")
+		if wall.head:
+			# Tall walls run up behind the ceiling, so their cornice reaches down below it.
+			var drop := .62 if wall.full > 5 else .3
+			_place(wall.axis,wall.at,middle,wall.y1-drop*.5+.02,Vector3(length+.04,drop+.04,wall.thick+.12),"monolith")
+		if wall.foot and wall.head:
+			if tall > 2 and length > 6:
+				var bays := floori(length/4.4)
+				for i in range(1,bays):
+					var along: float = lerpf(wall.a,wall.b,float(i)/bays)
+					var spot := Vector3(along,wall.y0+tall*.5,wall.at) if wall.axis == "x" else Vector3(wall.at,wall.y0+tall*.5,along)
+					if _captioned(spot): continue
+					_place(wall.axis,wall.at,along,wall.y0+tall*.5,Vector3(.46,tall-.02,wall.thick+.16),"monolith")
+					_place(wall.axis,wall.at,along,wall.y0+tall*.5,Vector3(.1,tall*.45,wall.thick+.2),"bronze")
+		for end in 2:
+			if not wall.open[end]: continue
+			var edge: float = wall.b if end else wall.a
+			var out := .06 if end else -.06
+			var probe := Vector3(edge+out,wall.y0+tall*.5,wall.at) if wall.axis == "x" else Vector3(wall.at,wall.y0+tall*.5,edge+out)
+			probe = turn(probe,_quarter)
+			var buried := false
+			for solid in solids:
+				var off := (solid*probe).abs()
+				if off[off.max_axis_index()] < .5:
+					buried = true
+					break
+			if buried: continue
+			_place(wall.axis,wall.at,edge-signf(out)*.16,wall.y0+tall*.5+.02,Vector3(.4,tall+.06,wall.thick+.2),"monolith")
+	_quarter = 0
+	_walls.clear()
+
 # ---- Beyond the playable decks ----------------------------------------------
 
 func _weather() -> void:
@@ -486,7 +694,6 @@ func _fan_bank(first: float, count: int, step: float, z: float, y: float, front:
 		var edge := Vector3(hub.x,y-.65,front)
 		_box(edge,Vector3(step,1,.16),"monolith")
 		_box(edge,Vector3(step*.7,.12,.18),stripe)
-		_box(edge+Vector3(-step*.48,-2,0),Vector3(.4,5,.3),"monolith")
 
 func _guides() -> void:
 	_fan_bank(-55,5,15.9,57,6,66.05,"amber")
