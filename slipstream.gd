@@ -160,7 +160,8 @@ func _west() -> void:
 	_deck(-42,-27,-30,-18,HIGH,"amber",[Vector3.LEFT])
 	_cover(-31.3,-27.8,12,Vector3(6,1.2,1.4),"west")
 	_panel("x",-18.6,-51,-34.5,12,15.8,"west")
-	_panel("x",20.6,-71.2,-56,6,10.8,"shell")
+	# This stops short of the ramp, so that a rider can swerve on the way out of the cannon beside it.
+	_panel("x",20.6,-71.2,-58.5,6,10.8,"shell")
 	_panel("x",20.6,-46,-42.8,6,9.4,"shell")
 
 func _east() -> void:
@@ -308,7 +309,7 @@ func _dynamo() -> void:
 func _man_cannons() -> void:
 	# Two pairs, one along each open side of the yard. Each joins a tower to the wing diagonally beyond it,
 	# the longest walks on the station, and leaves over a lethal drop.
-	_launcher(Vector3(-62,6,17.5),Vector3(26.5,0,51.5),3.6,"amber")
+	_launcher(Vector3(-62,6,17.5),Vector3(29.5,0,52.5),3.6,"amber")
 	_launcher(Vector3(20,0,37.5),Vector3(-50.5,6,18),3.6,"amber")
 	_launcher(Vector3(60,6,-34.5),Vector3(-51,6,-35),3.9,"mint")
 	_launcher(Vector3(-32,6,-38.5),Vector3(57,6,-29.5),3.6,"mint")

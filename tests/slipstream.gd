@@ -99,25 +99,51 @@ func traversal() -> void:
 	pilot._physics_process(STEP)
 	expect(not pilot.alive and pilot.death_cause == "fall","Stepping off the bridge did not kill the pilot")
 
-## Every cannon has to put its rider down on the mark whatever they press, and take grenades along.
+var flown := 0.0
+
+## Rides a cannon facing the way it throws, with `keys` held from one time to another.
+func fly(cannon: Dictionary, keys: Vector2, from := 0.0, to := 99.0) -> void:
+	await place(cannon.at)
+	arena.transit_locks.clear()
+	arena.transit_tick([pilot],0)
+	expect(pilot.cannon_flight,"Cannon at %s did not fire" % cannon.at)
+	pilot.rotation.y = atan2(-cannon.launch.x,-cannon.launch.z)
+	pilot.jump_queued = true
+	flown = 0
+	while pilot.cannon_flight and flown < 6:
+		pilot.wish = keys if flown >= from and flown < to else Vector2.ZERO
+		await physics_frame
+		pilot.simulate(STEP)
+		flown += STEP
+	pilot.wish = Vector2.ZERO
+
+## Every cannon has to put its rider down on the mark, answer to steering and take grenades along.
 func man_cannons() -> void:
 	expect(arena.cannons.size() == 4,"Missing man cannon")
 	for cannon in arena.cannons:
-		for keys in [Vector2.ZERO,Vector2.UP,Vector2.RIGHT]:
-			await place(cannon.at)
-			arena.transit_locks.clear()
-			arena.transit_tick([pilot],0)
-			expect(pilot.cannon_flight,"Cannon at %s did not fire" % cannon.at)
-			pilot.wish = keys
-			pilot.jump_queued = true
-			var ticks := 0
-			while pilot.cannon_flight and ticks < 400:
-				await physics_frame
-				pilot.simulate(STEP)
-				ticks += 1
-			expect(pilot.is_on_floor() and pilot.position.distance_to(cannon.to) < .8 and absf(ticks*STEP-cannon.seconds) < .1,
-				"Cannon at %s landed at %s after %.2f s" % [cannon.at,pilot.position,ticks*STEP])
-			expect(pilot.velocity.length() <= pilot.RUN+.01,"Landed from %s still at flight speed" % cannon.at)
+		var heading: Vector3 = (cannon.launch*Vector3(1,0,1)).normalized()
+		await fly(cannon,Vector2.ZERO)
+		expect(pilot.is_on_floor() and pilot.position.distance_to(cannon.to) < .8 and absf(flown-cannon.seconds) < .1,
+			"Cannon at %s landed at %s after %.2f s" % [cannon.at,pilot.position,flown])
+		expect(pilot.velocity.length() <= pilot.RUN+.01,"Landed from %s still at flight speed" % cannon.at)
+		# Most people never let go of forward.
+		await fly(cannon,Vector2.UP)
+		# They may come down against some cover first.
+		for tick in 40:
+			await physics_frame
+			pilot.simulate(STEP)
+		expect(pilot.is_on_floor() and absf(pilot.position.y-cannon.to.y) < .1 and pilot.position.distance_to(cannon.to) < 8,
+			"Holding forward from %s ended at %s" % [cannon.at,pilot.position])
+		# Swerving straight away must not catch the walls beside the cannon.
+		for keys in [Vector2.LEFT,Vector2.RIGHT]:
+			await fly(cannon,keys,0.0,.8)
+			expect(flown > 2.5,"Swerving %s out of the cannon at %s ended at %s" % [keys,cannon.at,pilot.position])
+		# Half a second of steering just before the landing moves it by a few steps, any way but forward.
+		for keys in [Vector2.LEFT,Vector2.RIGHT,Vector2.DOWN]:
+			await fly(cannon,keys,cannon.seconds-.6,cannon.seconds-.1)
+			var off: Vector3 = (pilot.position-cannon.to)*Vector3(1,0,1)
+			var way := Basis.looking_at(heading)*Vector3(keys.x,0,keys.y)
+			expect(off.dot(way) > .8 and off.length() > 1.8 and off.length() < 7,"Steering %s at the end from %s moved the landing by %s" % [keys,cannon.at,off])
 		for sticky: bool in [false,true]:
 			pilot.position = cannon.at+Vector3(0,0,30)
 			var frag = pilot.get_or_create_frag(1,sticky)
