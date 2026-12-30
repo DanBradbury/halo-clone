@@ -117,7 +117,7 @@ func _update_markers(delta := 0.0) -> void:
 		if rules != "Oddball":
 			# Gripped near the foot of the pole. Smaller, high and edge-on, so the cloth never hides its carrier.
 			if carrier:
-				var hand: Transform3D = carrier.avatar.weapon_mount.global_transform
+				var hand: Transform3D = carrier.avatar.weapon_mount.get_global_transform_interpolated()
 				mark.global_transform = Transform3D(hand.basis.orthonormalized()*Basis(Vector3.UP,PI/2).scaled(Vector3.ONE*.72),hand*Moves.GRIP)*Transform3D(Basis.IDENTITY,Vector3.DOWN*.20)
 			elif flights[i] != Vector3.ZERO:
 				# Leans into its flight, and swings upright again as it falls.
@@ -140,14 +140,14 @@ func _update_markers(delta := 0.0) -> void:
 				# Keep the skull and forearm inside the lower left at every regular FOV.
 				var framing := tan(deg_to_rad(carrier.camera.fov)*.5)/tan(deg_to_rad(100.)*.5)
 				var grip := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*framing),Vector3(-.24*framing,-.156*framing,-.63))
-				local_arm.global_transform = carrier.camera.global_transform * grip
+				local_arm.global_transform = carrier.sight() * grip
 				local_arm.show()
 				if carrier.support_hand: carrier.support_hand.hide()
 				mark.global_transform = local_arm.global_transform * Transform3D(Basis(Vector3.UP,PI+.12).scaled(Vector3.ONE*.41),Vector3.ZERO)
 			else:
-				mark.transform = carrier.transform * Transform3D(Basis(Vector3.UP,-.50),Vector3(-.37,1.02,-.20))
+				mark.global_transform = carrier.get_global_transform_interpolated() * Transform3D(Basis(Vector3.UP,-.50),Vector3(-.37,1.02,-.20))
 		elif rolling and loose_skull:
-			mark.transform = loose_skull.transform
+			mark.global_transform = loose_skull.get_global_transform_interpolated()
 		elif rolling and delta > 0:
 			motion_age += delta
 			var pose := Transform3D(skull_basis,spots[i] + skull_speed*minf(motion_age,.10))
@@ -238,6 +238,7 @@ func _pick_up(p, i: int) -> void:
 
 func _drop_skull(p) -> void:
 	loose_skull = Skull.drop_body()
+	loose_skull.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	var forward: Vector3 = -p.basis.z
 	loose_skull.transform = Transform3D(p.basis,p.position+Vector3.UP*.84)
 	loose_skull.linear_velocity = (p.velocity*.65 + forward*2.5 + Vector3.UP*1.3).limit_length(12)
@@ -414,7 +415,7 @@ func waypoints(me) -> Array:
 	if rules == "Oddball":
 		if holders[0] == me.peer_id: return []
 		var carrier = players.get_node_or_null(str(holders[0])) if holders[0] != 0 else null
-		if carrier: return [] if carrier.cloak_left > 0 else [[carrier.global_position+Vector3.UP*2.5,"CARRIER",Color("#ffac87"),true]]
+		if carrier: return [] if carrier.cloak_left > 0 else [[carrier.get_global_transform_interpolated().origin+Vector3.UP*2.5,"CARRIER",Color("#ffac87"),true]]
 		return [[markers[0].global_position+Vector3.UP*.9,"SKULL",Color("#f4d79a"),true]]
 	if me.team < 0: return []
 	var out := []
@@ -424,7 +425,7 @@ func waypoints(me) -> Array:
 		if holders[me.team] == 0 and spots[me.team] == homes[me.team]: return [[home,"CAPTURE",TEAM[me.team],false]]
 	else:
 		var friend = players.get_node_or_null(str(holders[enemy])) if holders[enemy] != 0 else null
-		out.append([friend.global_position+Vector3.UP*3.5,"ESCORT",TEAM[enemy],false] if friend else [spots[enemy]+Vector3.UP*3.1,"TAKE",TEAM[enemy],false])
+		out.append([friend.get_global_transform_interpolated().origin+Vector3.UP*3.5,"ESCORT",TEAM[enemy],false] if friend else [spots[enemy]+Vector3.UP*3.1,"TAKE",TEAM[enemy],false])
 	if holders[me.team] != 0: out.append([home,"STOLEN",TEAM[me.team],false])
 	elif spots[me.team] != homes[me.team]: out.append([spots[me.team]+Vector3.UP*3.1,"RETURN",TEAM[me.team],false])
 	else: out.append([home,"DEFEND",TEAM[me.team],false])

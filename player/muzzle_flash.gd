@@ -32,6 +32,7 @@ static func pop(muzzle: Node3D, id: String, origin: Vector3) -> void:
 	flash.fire(id)
 
 func _ready() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	for index in 3:
 		var quad := QuadMesh.new()
 		quad.size = Vector2.ONE

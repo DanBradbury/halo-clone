@@ -60,6 +60,7 @@ static func clear(world: Node) -> void:
 
 func _ready() -> void:
 	top_level = true
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	global_transform = Transform3D.IDENTITY
 	var ribbon := _quad(Vector3(-.5, 0, 0), Vector3(.5, 0, 0), Vector3(.5, 0, 1), Vector3(-.5, 0, 1))
 	var card := _quad(Vector3(-.5, -.5, 0), Vector3(.5, -.5, 0), Vector3(.5, .5, 0), Vector3(-.5, .5, 0))
@@ -385,7 +386,7 @@ func shatter(item: Dictionary) -> void:
 
 func crystal_pose(item: Dictionary) -> Transform3D:
 	if item.victim != null and is_instance_valid(item.victim):
-		return item.victim.global_transform * item.pose
+		return item.victim.get_global_transform_interpolated() * item.pose
 	return item.pose
 
 ## A sticky goes off as a clean burst of blue plasma, with little smoke and no metal.

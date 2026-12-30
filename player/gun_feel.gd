@@ -39,6 +39,8 @@ var actor
 # Built only for the local player; everyone else's gun hangs straight off the aim.
 var lens: Camera3D
 var mount: Node3D
+## How far the lens is turned away from the line of fire.
+var jerk := Basis.IDENTITY
 # Each channel chases a decaying target through a slightly loose spring: [value, speed, target].
 var gun_move := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 var gun_turn := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
@@ -62,7 +64,12 @@ func setup(owner_actor) -> void:
 	lens.near = base.near * VIEW_SCALE
 	lens.far = base.far
 	lens.fov = base.fov
+	# Placed every drawn frame, so that neither the mouse nor recoil waits for a physics tick.
+	lens.top_level = true
+	lens.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	actor.view_mount.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	base.add_child(lens)
+	lens.global_transform = base.global_transform
 	var foreground := Node3D.new()
 	foreground.scale = Vector3.ONE * VIEW_SCALE
 	lens.add_child(foreground)
@@ -134,8 +141,9 @@ func _process(delta: float) -> void:
 	rumble = move_toward(rumble, 0.0, delta * 9.0)
 	var quake := trauma * trauma
 	var jolt := Vector3(sin(clock * 61.0) + sin(clock * 97.0 + 1.0), sin(clock * 53.0 + 2.0) + sin(clock * 83.0), sin(clock * 71.0 + 4.0) + sin(clock * 47.0)) * .5
-	lens.rotation = view_turn[0] + jolt * Vector3(.030, .026, .045) * quake + jolt * rumble * .0022
-	lens.fov = clampf(actor.camera.fov * (1.0 + widen[0] / 100.0), 1.0, 170.0)
+	jerk = Basis.from_euler(view_turn[0] + jolt * Vector3(.030, .026, .045) * quake + jolt * rumble * .0022)
+	lens.global_transform = actor.sight() * Transform3D(jerk, Vector3.ZERO)
+	lens.fov = clampf(lerpf(actor.last_fov, actor.camera.fov, Engine.get_physics_interpolation_fraction()) * (1.0 + widen[0] / 100.0), 1.0, 170.0)
 	var move: Vector3 = gun_move[0] + jolt * (rumble * .0035 + quake * .012)
 	var turn: Vector3 = gun_turn[0] + jolt * rumble * .010
 	var work := _work_parts()
@@ -204,6 +212,6 @@ func _work_parts() -> float:
 
 ## Where the reticle belongs while the view is kicked, as a fraction of half the screen width.
 func aim_offset() -> Vector2:
-	var aim: Vector3 = lens.basis.inverse() * Vector3.FORWARD
+	var aim: Vector3 = jerk.inverse() * Vector3.FORWARD
 	if aim.z > -.1: return Vector2.ZERO
 	return Vector2(aim.x, -aim.y) / -aim.z / tan(deg_to_rad(lens.fov) * .5)
