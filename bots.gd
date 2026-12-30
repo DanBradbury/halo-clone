@@ -226,6 +226,13 @@ func _plan() -> void:
 	waypoint = 1
 
 func _follow_route() -> Vector3:
+	if actor.cannon_flight:
+		# Hold the arc, and only steer when something has pushed the landing off its mark.
+		if link_time <= 0 or link_kind != "cannon": return Vector3.ZERO
+		var left := link_goal-actor.position
+		var miss := left-actor.velocity*_landing_time(actor.velocity.y,left.y)
+		miss.y = 0
+		return miss.limit_length(1.0) if miss.length() > .5 else Vector3.ZERO
 	if temple and link_time > 0:
 		var to_exit := link_goal-actor.position
 		var flat := Vector3(to_exit.x,0,to_exit.z)
@@ -236,7 +243,7 @@ func _follow_route() -> Vector3:
 		if flat.length() > .35 or absf(to_exit.y) > .45:
 			var steering := to_exit
 			if (link_kind == "gate" and to_exit.length() > 5) or (link_kind == "lift" and actor.jet_time <= 0 and actor.position.y < link_goal.y-.5) \
-					or (link_kind == "cannon" and not actor.cannon_flight and flat.length() > 12):
+					or (link_kind == "cannon" and flat.length() > 12):
 				steering = link_entry-actor.position
 			return Vector3(steering.x,0,steering.z).normalized()
 		link_time = 0

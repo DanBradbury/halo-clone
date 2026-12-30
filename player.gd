@@ -61,6 +61,12 @@ const JUMP_SPEED := 6.0
 const LIFT_GRAVITY := 16.0
 const LIFT_SPEED := 10.72
 const LIFT_DURATION := 1.10
+# Steering on a man cannon's arc, as the speed it can add and how fast it builds up. Both grow from the first number
+# to the second as the pilot comes down, so the landing is theirs to choose.
+const FLIGHT_STEER := Vector2(4.5,9.0)
+const FLIGHT_GRIP := Vector2(7.0,24.0)
+## The most it can add along the arc. Most people arrive holding forward, and should not sail past the landing.
+const FLIGHT_FORWARD := 2.0
 # A lunge closes on its target fast, but climbs no harder than a good jump. `reach` is where the blow lands,
 # measured between the two pilots' feet, and `windup` is the least time before it can.
 const LUNGE := {
@@ -94,6 +100,9 @@ var jet_time := 0.0
 var jet_heading := Vector3.ZERO
 ## On the way from a man cannon to wherever it lands.
 var cannon_flight := false
+var cannon_heading := Vector2.ZERO
+## The part of the flight's speed that came from steering.
+var cannon_drift := Vector2.ZERO
 var peer_id := 1
 var team := -1
 var controls_enabled := true
@@ -608,12 +617,13 @@ func simulate(delta: float) -> void:
 	if dash_left>0: _lunge(delta)
 	move_and_slide()
 
-## The arc is fixed: there is no steering, but aiming, shooting, throwing and hitting all work. Being hit by a blast or
-## running into something throws the pilot off course.
+## Hands off, the arc ends on its mark. The movement keys bend it sideways or cut it short, gently on the way up and
+## firmly on the way down. Aiming, shooting, throwing and hitting all work. A blast pushes the pilot off course.
 func _fly(delta: float) -> void:
 	jump_queued = false
 	motion_push = Vector3.ZERO
 	velocity.y -= GRAVITY*delta
+	_steer(delta)
 	if dash_left > 0:
 		# A blow lands on anyone within reach, but nobody lunges off the arc.
 		var course := velocity
@@ -622,10 +632,29 @@ func _fly(delta: float) -> void:
 	move_and_slide()
 	if get_slide_collision_count() == 0: return
 	cannon_flight = false
-	if is_on_floor():
-		# Boots grip on landing. Sliding on at flight speed would run off the far edge.
+	if not is_on_floor():
+		# Hitting something takes the speed off, which leaves a normal fall with normal control.
+		var rest := Vector2(velocity.x,velocity.z).limit_length(RUN)
+		velocity = Vector3(rest.x,velocity.y,rest.y)
+	else:
+		# Boots grip on landing: sliding on at flight speed would run off the far edge. Whoever is already
+		# holding a direction sets off that way at once.
 		var planar := Vector2(velocity.x,velocity.z).limit_length(RUN)
+		if not wish.is_zero_approx():
+			var onward := global_basis*Vector3(wish.x,0,wish.y)*planar.length()
+			planar = Vector2(onward.x,onward.z)
 		velocity = Vector3(planar.x,0,planar.y)
+
+func _steer(delta: float) -> void:
+	# As with any jump, letting go keeps the speed there is.
+	if wish.is_zero_approx(): return
+	var falling := clampf(-velocity.y/8.0,0,1)
+	var push := global_basis*Vector3(wish.x,0,wish.y)
+	var aim := Vector2(push.x,push.z)*lerpf(FLIGHT_STEER.x,FLIGHT_STEER.y,falling)
+	aim -= cannon_heading*maxf(0,aim.dot(cannon_heading)-FLIGHT_FORWARD)
+	var next := cannon_drift.move_toward(aim,lerpf(FLIGHT_GRIP.x,FLIGHT_GRIP.y,falling)*delta)
+	velocity += Vector3(next.x-cannon_drift.x,0,next.y-cannon_drift.y)
+	cannon_drift = next
 
 ## Swings right away, even while a gun is recovering from a shot: a burst and then a blow is the classic finish.
 func _melee() -> void:
@@ -1563,6 +1592,8 @@ func launch_jet(pos: Vector3,heading: Vector3,revision: int,rise := LIFT_SPEED) 
 @rpc("authority","call_local","reliable")
 func launch_cannon(pos: Vector3,launch: Vector3,revision: int) -> void:
 	if revision < travel_revision: return
+	cannon_heading = Vector2(launch.x,launch.z).normalized()
+	cannon_drift = Vector2.ZERO
 	if revision == travel_revision and has_snapshot:
 		# A snapshot got here first and already has the pilot under way.
 		cannon_flight = not net_grounded
