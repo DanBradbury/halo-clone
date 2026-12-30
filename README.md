@@ -236,7 +236,7 @@ Earn a **Perfect** by killing an enemy who had full shield and health in the few
 | **Camouflage** | 20 s, or until you fire |
 | **Motion tracker range** | 20 m |
 
-You hear your own shield. It cracks when it breaks, an alarm pulses for as long as it is down, and a rising hum that ends in a chime means it is charging again. Being hit cuts the hum off. Nobody else hears any of these.
+You hear your own shield. It cracks when it breaks, an alarm pulses for as long as it is down, and a rising hum means it is charging again. Being hit cuts the hum off. Nobody else hears any of these.
 
 ### Footsteps and the motion tracker
 

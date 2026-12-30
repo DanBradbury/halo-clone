@@ -545,18 +545,16 @@ def shield_low(_):
 
 
 def shield_charge(_):
-    """Four seconds of power climbing back, the time an empty shield takes, then a chime as it locks in."""
-    k = Take("shield_charge", 0, 5.0)
+    """Four seconds of power climbing back, the time an empty shield takes, then a soft fade."""
+    k = Take("shield_charge", 0, 4.4)
     rise = np.clip(k.t / 4, 0, 1)
     pitch = 2 * np.pi * np.cumsum(150 * 2 ** (1.75 * rise)) / RATE
     # Three slightly detuned voices beat against each other, faster as they climb.
     hum = sum(np.sin(pitch * d) + .4 * np.sin(2 * pitch * d) + .18 * np.sin(3 * pitch * d) for d in (.996, 1, 1.005))
     shimmer = k.noise(2500, 7000) * (.5 + .5 * np.sin(2 * np.pi * np.cumsum(5 + 11 * rise) / RATE))
-    swell = np.clip(k.t / .12, 0, 1) * (.45 + .55 * rise) * np.clip((4.10 - k.t) / .14, 0, 1)
+    swell = np.clip(k.t / .12, 0, 1) * (.45 + .55 * rise) * np.clip((4.30 - k.t) / .35, 0, 1) ** 1.5
     k.x += (.26 * hum + .07 * shimmer * rise) * swell
-    for at, hz in [(3.98, 1010), (4.06, 1515)]:
-        glass(k, at, hz, .5, .28, modes=((1, 1), (2, .3), (3.01, .12)))
-    finish(k, "shield_charge", floor=90, fade=.3, drive=.8, peak=.8)
+    finish(k, "shield_charge", floor=90, fade=.1, drive=.8, peak=.8)
 
 
 CUES = {br: 4, pistol: 3, smg: 4, shotgun: 3, sniper: 2, rocket: 2,
