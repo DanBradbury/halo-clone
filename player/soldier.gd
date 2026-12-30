@@ -4,8 +4,6 @@ extends Node3D
 ## the torso, gun and head weight, and hand-keyed weapon handling on top.
 ## The body uses a capsule. Headshots follow the helmet joint.
 
-## A boot came down while walking or running.
-signal footfall
 ## Came down from a jump or a drop.
 signal landed
 
@@ -52,8 +50,6 @@ var reload_weight := 0.0
 var strike_weight := 0.0
 var throw_weight := 0.0
 var was_grounded := true
-## Which boots were on the floor last tick.
-var treading := [true,true]
 var local_body := false
 ## Menu pose, from shouldered to low ready.
 var low_ready := 0.0
@@ -346,10 +342,7 @@ func pose(delta: float, motion: Vector3, grounded: bool, low: float, aim: bool, 
 	for i in 2: _pose_leg(i,goals[i],shown_pitch[i],loaded[i])
 	_place_torso(look,weight,loading,backpedal)
 	_pose_arms(look,weapon,weight)
-	# A hard landing covers the step that comes with it.
 	if impact > HARD_LANDING: landed.emit()
-	elif mode == MOVE and ((loaded[0] and not treading[0]) or (loaded[1] and not treading[1])): footfall.emit()
-	treading = loaded
 	was_grounded = grounded
 
 ## Turns raw motion into the forces the springs react to.

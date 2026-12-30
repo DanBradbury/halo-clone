@@ -240,7 +240,7 @@ The round tracker above your shield covers 20 meters, with the way you face at t
 
 Walk (hold **Shift**, or push the stick about halfway), crouch or stand still to stay off it. Slowing down leaves a dot that fades within a second where you were last noticed. Jumping and falling show.
 
-Running footsteps and landings can be heard up to 30 meters away and come from where the player is. Walking is much quieter, and crouched steps are silent. Your own steps are kept low so you can hear everyone else's.
+Running footsteps and landings can be heard up to 30 meters away and come from where the player is. Walking is slower and much quieter, and crouched steps are silent. Your own steps are kept low so you can hear everyone else's.
 
 The range and colors are at the top of `player/motion_tracker.gd`, and the speed that gives you away is `QUIET_SPEED` in `player.gd`.
 
@@ -363,7 +363,7 @@ The other reloads are also cut from CC0 Freesound recordings, by `tools/reload_a
 - **Crystal seeker:** [SciFi Gun Magazine In and Out](https://freesound.org/people/Lilrandy2009/sounds/836546/) by Lilrandy2009, [Ice dropped into glass](https://freesound.org/people/dr19/sounds/427090/) by dr19 and [Atonal Crystal Chime Transition](https://freesound.org/people/newlocknew/sounds/773403/) by newlocknew.
 - **Energy repeater:** [SciFi Gun Magazine In and Out](https://freesound.org/people/Lilrandy2009/sounds/836546/) by Lilrandy2009, [Arming a Sci-Fi Gun](https://freesound.org/people/jackolous/sounds/645778/) by jackolous, [Tesla Tower Zap](https://freesound.org/people/el_boss/sounds/853286/) by el_boss and [Mortar Shell Loading Slide 3](https://freesound.org/people/qubodup/sounds/854481/) by qubodup.
 
-The footsteps and landings are cut by the same script from a CC0 Freesound recording, [Jogging Past Footsteps Back and Forth in Tennis Shoes on Sidewalk 2](https://freesound.org/people/dhallcomposer/sounds/505296/) by dhallcomposer.
+The footsteps and landings are cut by the same script from a CC0 Freesound recording, [Running_Boots_medium_speed](https://freesound.org/people/jcdecha/sounds/235470/) by jcdecha.
 
 ## Distribution
 

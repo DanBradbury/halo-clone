@@ -86,6 +86,10 @@ const WALK := 3.0
 const CROUCH_SPEED := 1.9
 ## Between a walk and a run. Anyone faster shows on motion trackers and has loud footsteps.
 const QUIET_SPEED := 3.6
+## Steps heard each second at a walk and at a full run. The legs turn over faster than this at both,
+## which sounds like a sprint, so the sound keeps its own time.
+const WALK_STEPS := 1.8
+const RUN_STEPS := 2.75
 const S_WALK := 1
 const S_CROUCH := 2
 const S_AIM := 4
@@ -117,6 +121,8 @@ var grenades := 2
 var stickies := 0
 ## The type picked with the switch key. It only counts while there is one left: see sticky_next().
 var prefers_sticky := false
+## How far along the next audible step is, from 0 to 1.
+var step_clock := 0.0
 var grenade_cooldown := 0.0
 var grenade_serial := 0
 ## Serials that have gone off. They do not go off in the order they were thrown.
@@ -219,7 +225,6 @@ func _ready() -> void:
 		tint = Color("#a24a32") if team==0 else Color("#56769a")
 	suit_color = tint
 	avatar.build(tint, local_player())
-	avatar.footfall.connect(_footfall)
 	avatar.landed.connect(_landed)
 	add_child(avatar)
 	avatar.probe = DisplayServer.get_name() != "headless"
@@ -745,16 +750,27 @@ func step_trim() -> float:
 	return 0.0 if noticeable() else -11.0
 
 # Every machine hears steps from the soldiers it animates, so none of this is sent over the network.
-func _footfall() -> void:
+func _step_tick(delta: float, grounded: bool) -> void:
+	var speed := Vector2(motion().x,motion().z).length()
+	if speed < .5:
+		# The first step comes soon after setting off.
+		step_clock = .5
+		return
+	if not grounded: return
+	step_clock += delta*clampf(remap(speed,WALK,RUN,WALK_STEPS,RUN_STEPS),1.3,RUN_STEPS)
+	if step_clock < 1.0: return
+	step_clock -= 1.0
 	var trim := step_trim()
 	if trim > -INF: _boots("step",trim)
 
 func _landed() -> void:
+	# A landing takes the place of the step that comes with it.
+	step_clock = 0.0
 	_boots("land",0.0)
 
 func _boots(id: String, trim: float) -> void:
 	# Your own boots stay well under everyone else's.
-	Sound.play(self,global_position,id,local_player(),trim-(11.0 if local_player() else 0.0))
+	Sound.play(self,global_position,id,local_player(),trim-(12.0 if local_player() else 0.0))
 
 func _physics_process(delta: float) -> void:
 	var server := multiplayer.is_server()
@@ -820,8 +836,10 @@ func _physics_process(delta: float) -> void:
 	if alive:
 		var replica := _replica()
 		if weapon=="rocket" and reload_left>0: avatar.reload_tube = clampi(ammo.rocket-int(reload_left<=Moves.ROCKET_SEATED),0,1)
-		avatar.pose(delta,global_basis.inverse()*motion(),net_grounded if replica else is_on_floor(),
+		var grounded := net_grounded if replica else is_on_floor()
+		avatar.pose(delta,global_basis.inverse()*motion(),grounded,
 			lowered(),net_aiming if replica else aiming,pitch,weapon,reload_left)
+		_step_tick(delta,grounded)
 	elif server and ragdoll and not snapshot_peers.is_empty():
 		ragdoll_clock += delta
 		if ragdoll_clock >= .085:
