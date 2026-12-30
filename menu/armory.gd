@@ -4,6 +4,8 @@ extends HBoxContainer
 
 const Matches = preload("res://match_options.gd")
 const UI = preload("res://look/ui.gd")
+const Style = preload("res://look/hud_style.gd")
+const Plate = preload("res://look/plate.gd")
 const LEVELS := {Matches.ORIGINAL: preload("res://arena.gd"), Matches.TEMPLE: preload("res://four_shrines.gd"),
 	Matches.JUNGLE: preload("res://overgrowth/overgrowth.gd"), Matches.SLIPSTREAM: preload("res://slipstream.gd")}
 ## Half the size of each map's floor pictures in metres, then their files, the name of each floor and the height it ends at.
@@ -61,7 +63,7 @@ class Art:
 			"camo":
 				canvas.draw_arc(middle,7,0,TAU,24,color,2.0,true)
 				canvas.draw_circle(middle,2.5,color)
-			Matches.RANDOM: canvas.draw_string(UI.font(true),middle+Vector2(-20,7),"?",HORIZONTAL_ALIGNMENT_CENTER,40,20,color)
+			Matches.RANDOM: canvas.draw_string(Style.font(true),middle+Vector2(-20,7),"?",HORIZONTAL_ALIGNMENT_CENTER,40,20,color)
 			_: canvas.draw_line(middle-Vector2(6,0),middle+Vector2(6,0),color,2.5)
 
 ## The floor being looked at. It keeps the map's proportions and puts each pin where its spot is.
@@ -84,7 +86,7 @@ class Plan extends Control:
 		pin.position = (box.position+(Vector2(at.x,at.z)/(half*2)+Vector2(.5,.5))*box.size-Pin.SIZE*.5).round()
 	func _draw() -> void:
 		draw_texture_rect(picture,area(),false)
-		draw_rect(area(),Color(UI.EDGE,.3),false,1.0)
+		draw_rect(area(),Color(Style.LINE,.5),false,1.2)
 
 class Pin extends Button:
 	const SIZE := Vector2(40,24)
@@ -94,7 +96,11 @@ class Pin extends Button:
 	func _draw() -> void:
 		var hot := chosen or has_focus() or is_hovered()
 		var color := Art.tint(kind)
-		draw_style_box(UI.box(color if chosen else Color(DARK,.92),Color.WHITE if hot else Color(color,.8),5,2 if hot else 1),Rect2(Vector2.ZERO,size))
+		var shape := Style.clipped(Rect2(Vector2.ZERO,size),6)
+		if chosen: Style.haze(self,Rect2(Vector2.ZERO,size).grow(16),Color(color,.55))
+		draw_colored_polygon(shape,color if chosen else Color(DARK,.92))
+		if hot: Style.glow_line(self,Style.closed(shape),Color.WHITE,1.6)
+		else: draw_polyline(Style.closed(shape),Color(color,.8),1.1,true)
 		Art.draw_kind(self,kind,Rect2(Vector2(3,2),size-Vector2(6,4)),DARK if chosen else color)
 
 ## One entry in the list of things a spot can hold.
@@ -133,7 +139,7 @@ func build(owner_menu, level_name: String, weapons: Dictionary) -> void:
 		pins[spot.key] = pin
 
 	var right := _column(self,8)
-	menu.label(right,"EVERYONE SPAWNS WITH",14,menu.LIME)
+	menu.caption(right,"Everyone spawns with")
 	var hands: HBoxContainer = menu.row(right)
 	for i in 2:
 		var gun := _picker(hands,"Weapon %d" % (i+1),Matches.GUNS+[Matches.RANDOM],func(kind): return NAMES[kind])
@@ -144,8 +150,10 @@ func build(owner_menu, level_name: String, weapons: Dictionary) -> void:
 		var count := _picker(pouch,type[1],range(Matches.MOST_GRENADES+1),str)
 		count.selected = setup[type[0]]
 		count.item_selected.connect(func(index: int): setup[type[0]] = index)
-	right.add_child(HSeparator.new())
-	title = menu.label(right,"",14,menu.LIME)
+	var space := Control.new()
+	space.custom_minimum_size.y = 4
+	right.add_child(space)
+	title = menu.caption(right,"")
 	var grid := GridContainer.new()
 	grid.columns = 5
 	for gap in ["h_separation","v_separation"]: grid.add_theme_constant_override(gap,6)
@@ -163,9 +171,11 @@ func build(owner_menu, level_name: String, weapons: Dictionary) -> void:
 		choice.add_theme_font_size_override("font_size",13)
 		for state in ["normal","hover","pressed","hover_pressed","focus"]:
 			var on: bool = state in ["pressed","hover_pressed"]
-			var box := UI.box(Art.tint(kind) if on else menu.PANEL,Color.WHITE if state != "normal" and not on else Color(Art.tint(kind),.35),6,1,Vector2(4,4))
+			var tint := Art.tint(kind)
+			var box := Plate.pane(state,Vector2(4,4))
+			if on: box = Plate.make(Plate.PANE,tint.lightened(.45),tint,Color.WHITE,true,Vector2(4,4))
+			elif state == "normal": box.edge = Color(tint,.40)
 			box.content_margin_top = 28
-			if state == "focus": box.draw_center = false
 			choice.add_theme_stylebox_override(state,box)
 		for state in ["font_pressed_color","font_hover_pressed_color"]: choice.add_theme_color_override(state,DARK)
 		choice.pressed.connect(_kind_chosen.bind(kind))

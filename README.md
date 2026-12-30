@@ -349,9 +349,9 @@ godot --headless --path . --script res://tests/hud.gd
 
 To test a local connection, run `godot --headless -- --host` in one terminal and `godot --headless -- --loopback` in another. Add `--bots` to the host command for three bots and `--bot-difficulty=Heroic` to pick their level. The default is Normal. To host Four Shrines headlessly, run `godot --headless -- --host "--map=Four Shrines" "--mode=Oddball"`.
 
-## The HUD
+## The HUD and menus
 
-`player/hud.gd` draws the player's readouts and `look/hud_style.gd` holds the shared look. The weapon and grenade drawings are traced from the game's own models; `tools/hud_icons.py` explains how to make them again after a model changes. The lettering is [Saira](https://github.com/Omnibus-Type/Saira) by Omnibus-Type, under the SIL Open Font License in `look/fonts/OFL.txt`.
+`player/hud.gd` draws the player's readouts and `look/hud_style.gd` holds the look they share with the scoreboard (`look/scoreboard.gd`) and the menus. The menus' buttons and panels are in `look/plate.gd`, and their sliders, switches and map cards in `menu/widgets.gd`. The weapon and grenade drawings are traced from the game's own models; `tools/hud_icons.py` explains how to make them again after a model changes. The lettering is [Saira](https://github.com/Omnibus-Type/Saira) by Omnibus-Type, under the SIL Open Font License in `look/fonts/OFL.txt`.
 
 ## Audio credits
 

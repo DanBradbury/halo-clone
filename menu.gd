@@ -26,13 +26,16 @@ const BLURB := {
 	Matches.JUNGLE: "Four jungle districts on three floors. Best with 6 to 8 players, up to 16.",
 	Matches.SLIPSTREAM: "Wind station with enclosed halls and exposed sky bridges. Best with 8 to 16 players."}
 const UI = preload("res://look/ui.gd")
-const BASE := Color("#071016")
-const PANEL := Color(.055, .110, .145, .88)
-const BORDER := Color(.45, .72, .84, .34)
-const TEXT := Color("#eef8fa")
-const MUTED := Color("#9fbac4")
-# The accent keeps its historical name; it is now the shared white-cyan energy colour.
-const LIME := UI.ICE
+const Style = preload("res://look/hud_style.gd")
+const Plate = preload("res://look/plate.gd")
+const Widgets = preload("res://menu/widgets.gd")
+const BASE := Color("#04141a")
+const TEXT := Color("#effaff")
+const MUTED := Color("#a9c8d4")
+const ACCENT := Style.LINE
+## Pages with little on them keep to the left, and the scene shows beside them.
+const NARROW := ["home","pause","settings","direct"]
+const COLUMN := 780.0
 var save_file := "user://controls.cfg"
 var actions := {
 	"move_forward": ["Move forward",KEY_W], "move_backward": ["Move backward",KEY_S],
@@ -116,30 +119,60 @@ func _ready() -> void:
 	_set_volume(volume)
 	Quality.restore(config,get_viewport())
 	ProjectSettings.set_setting("arena/show_fps",bool(config.get_value("video","show_fps",false)))
-	theme_ui.default_font_size = 16
-	theme_ui.default_font = UI.font()
-	for state in ["normal","hover","pressed","focus","disabled"]:
-		var color := PANEL
-		if state == "hover" or state == "focus":
-			color = Color(.12,.27,.35,.94)
-		elif state == "pressed":
-			color = Color(.18,.38,.48,.96)
-		elif state == "disabled":
-			color = Color(.04,.07,.09,.55)
-		theme_ui.set_stylebox(state,"Button",style(color,LIME if state in ["focus","hover"] else BORDER))
-	theme_ui.set_color("font_color","Button",TEXT)
-	theme_ui.set_color("font_hover_color","Button",Color.WHITE)
-	theme_ui.set_color("font_disabled_color","Button",Color(MUTED,.45))
-	theme_ui.set_stylebox("normal","LineEdit",style(Color(BASE,.8),BORDER))
-	theme_ui.set_stylebox("focus","LineEdit",style(BASE,LIME))
-	theme_ui.set_stylebox("panel","Tree",style(Color(BASE,.72),BORDER))
-	theme_ui.set_stylebox("selected","Tree",style(Color("#1c3940"),LIME))
-	theme_ui.set_stylebox("selected_focus","Tree",style(Color("#1c3940"),LIME))
-	theme_ui.set_constant("v_separation","Tree",12)
+	_dress()
 	show_home()
 
-func style(bg: Color, outline: Color) -> StyleBoxFlat:
-	return UI.box(bg, outline, 7)
+## Everything the menus are made of, in the look of the HUD.
+func _dress() -> void:
+	var look := theme_ui
+	look.default_font_size = 16
+	look.default_font = Style.font()
+	for state in ["normal","hover","pressed","hover_pressed","focus","disabled"]: look.set_stylebox(state,"Button",Plate.pane(state))
+	look.set_color("font_color","Button",TEXT)
+	for state in ["hover","pressed","hover_pressed","focus"]: look.set_color("font_%s_color" % state,"Button",Color.WHITE)
+	look.set_color("font_disabled_color","Button",Color(MUTED,.40))
+	look.set_constant("modulate_arrow","OptionButton",1)
+	look.set_constant("arrow_margin","OptionButton",12)
+	# An open list belongs to the page, not to the picked state of a button.
+	look.set_stylebox("pressed","OptionButton",Plate.pane("hover"))
+	look.set_stylebox("normal","LineEdit",Plate.pane("normal"))
+	look.set_stylebox("focus","LineEdit",Plate.pane("focus"))
+	look.set_color("font_color","LineEdit",TEXT)
+	look.set_color("font_placeholder_color","LineEdit",Color(MUTED,.6))
+	look.set_color("caret_color","LineEdit",ACCENT)
+	look.set_color("selection_color","LineEdit",Color(ACCENT,.35))
+	var solid := Color(.012,.07,.09,.98)
+	look.set_stylebox("panel","PopupMenu",Plate.make(Plate.PANE,solid,solid,Color(ACCENT,.8),false,Vector2(8,8)))
+	look.set_stylebox("hover","PopupMenu",Plate.strip("hover",Vector2(8,4)))
+	look.set_color("font_color","PopupMenu",MUTED)
+	look.set_color("font_hover_color","PopupMenu",Color.WHITE)
+	look.set_constant("v_separation","PopupMenu",8)
+	look.set_constant("item_start_padding","PopupMenu",8)
+	look.set_constant("item_end_padding","PopupMenu",16)
+	look.set_stylebox("panel","TooltipPanel",Plate.make(Plate.PANE,solid,solid,Color(ACCENT,.6),false,Vector2(10,4),5))
+	look.set_color("font_color","TooltipLabel",TEXT)
+	look.set_stylebox("panel","Tree",Plate.make(Plate.PANE,Color(Style.SHADE,.62),Color(Style.SHADE,.42),Color(ACCENT,.30),false,Vector2(14,10),12))
+	for state in ["normal","hover","pressed"]:
+		look.set_stylebox("title_button_"+state,"Tree",Plate.make(Plate.PANE,Color.TRANSPARENT,Color.TRANSPARENT,Color.TRANSPARENT,false,Vector2(8,8)))
+	for state in ["selected","selected_focus"]: look.set_stylebox(state,"Tree",Plate.strip("hover"))
+	for state in ["hovered","hovered_dimmed"]: look.set_stylebox(state,"Tree",Plate.strip("faint"))
+	for state in ["cursor","cursor_unfocused","focus"]: look.set_stylebox(state,"Tree",StyleBoxEmpty.new())
+	look.set_font("title_button_font","Tree",Style.caption_font())
+	look.set_font_size("title_button_font_size","Tree",13)
+	look.set_color("title_button_color","Tree",ACCENT)
+	look.set_color("font_color","Tree",TEXT)
+	for state in ["font_selected_color","font_hovered_color","font_hovered_selected_color"]: look.set_color(state,"Tree",Color.WHITE)
+	look.set_color("guide_color","Tree",Color(ACCENT,.13))
+	look.set_constant("v_separation","Tree",16)
+	look.set_constant("inner_item_margin_left","Tree",8)
+	for part in ["scroll","grabber","grabber_highlight","grabber_pressed"]:
+		var bar := StyleBoxFlat.new()
+		bar.bg_color = Color(ACCENT,{"scroll": .10,"grabber": .55}.get(part,.95))
+		# Drawn narrower than the room it takes, so it stands clear of the page.
+		bar.content_margin_left = 10
+		bar.expand_margin_left = -8
+		bar.content_margin_right = 2
+		look.set_stylebox(part,"VScrollBar",bar)
 
 func add_binding(action: String, code: int) -> void:
 	var e := event_from_code(code)
@@ -284,10 +317,16 @@ func _page(id: String, section: String) -> void:
 	if id != "home":
 		veil.set_shader_parameter("left",.93)
 		veil.set_shader_parameter("right",.86 if not in_match else .62)
+	if id in NARROW and id != "home":
+		veil.set_shader_parameter("right",.38)
+		veil.set_shader_parameter("reach",.66 if id == "pause" else 1.05)
 	frame.material = veil
 	frame.theme = theme_ui
 	add_child(frame)
 	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var visor := Widgets.Visor.new()
+	frame.add_child(visor)
+	visor.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var margin := MarginContainer.new()
 	frame.add_child(margin)
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -299,19 +338,18 @@ func _page(id: String, section: String) -> void:
 	column.add_theme_constant_override("separation",12)
 	margin.add_child(column)
 	var header := row(column)
-	var mark := ColorRect.new()
-	mark.color = LIME
-	mark.custom_minimum_size = Vector2(6,24)
-	header.add_child(mark)
-	label(header,"VECTOR FALL",20,TEXT).add_theme_font_override("font",UI.font(true))
+	header.add_child(Widgets.Mark.new())
+	label(header,"VECTOR FALL",17,TEXT).add_theme_font_override("font",Style.title_font())
 	spacer(header)
-	label(header,section.to_upper()+"    /    PLAYTEST "+str(ProjectSettings.get_setting("application/config/version","")),14,MUTED)
-	column.add_child(HSeparator.new())
+	caption(header,"%s   |   Playtest %s" % [section,ProjectSettings.get_setting("application/config/version","")],MUTED)
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 4
+	column.add_child(gap)
 	body = VBoxContainer.new()
 	body.add_theme_constant_override("separation",12)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(body)
-	notice = label(column,"",14,LIME)
+	notice = label(column,"",15,UI.HEALTH)
 	notice.visible = false
 
 ## A scrolling column for a page. Pages are rebuilt whenever a choice changes, so a rebuilt one stays where it was.
@@ -343,9 +381,34 @@ func label(parent: Control, value: String, font_size: int = 16, color: Color = T
 	item.text = value
 	item.add_theme_font_size_override("font_size",font_size)
 	item.add_theme_color_override("font_color",color)
-	if font_size >= 22: item.add_theme_font_override("font",UI.font(true))
+	item.add_theme_color_override("font_shadow_color",Color(Style.SHADE,.7))
 	parent.add_child(item)
 	return item
+
+## The name of a page.
+func title(parent: Control, value: String, font_size := 34) -> Label:
+	var item := label(parent,value.to_upper(),font_size)
+	item.add_theme_font_override("font",Style.title_font())
+	return item
+
+## Small capitals that name a group of settings.
+func caption(parent: Control, value: String, color := ACCENT) -> Label:
+	var item := label(parent,value.to_upper(),13,color)
+	item.add_theme_font_override("font",Style.caption_font())
+	item.add_theme_color_override("font_outline_color",Color(Style.SHADE,.62))
+	item.add_theme_constant_override("outline_size",5)
+	return item
+
+## One setting: its name on the left of a strip, and whatever changes it goes on the right.
+func setting(parent: Control, name_of_it: String, height := 46.0) -> HBoxContainer:
+	var plate := PanelContainer.new()
+	plate.add_theme_stylebox_override("panel",Plate.strip("faint",Vector2(16,3)))
+	plate.custom_minimum_size.y = height
+	plate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(plate)
+	var line := row(plate)
+	label(line,name_of_it).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return line
 
 func row(parent: Control) -> HBoxContainer:
 	var item := HBoxContainer.new()
@@ -360,37 +423,52 @@ func spacer(parent: Control) -> void:
 	space.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(space)
 
-func button(parent: Control, title: String, callback: Callable, primary: bool = false) -> Button:
+func button(parent: Control, name_of_it: String, callback: Callable, primary: bool = false) -> Button:
 	var item := Button.new()
-	item.text = title
+	item.text = name_of_it
 	item.custom_minimum_size.y = 42
-	if primary:
-		for state in ["normal","hover","pressed","focus"]:
-			var fill := LIME if state == "normal" else Color("#cdf4ff")
-			item.add_theme_stylebox_override(state,style(fill,TEXT if state == "focus" else fill))
-			item.add_theme_color_override("font_"+state+"_color",BASE)
-		item.add_theme_color_override("font_color",BASE)
-		item.add_theme_color_override("font_hover_pressed_color",BASE)
+	if primary: _light(item)
 	item.pressed.connect(callback)
 	parent.add_child(item)
 	return item
 
+## Lights a button up as the main one on the page.
+func _light(item: Button) -> void:
+	for state in ["normal","hover","pressed","hover_pressed","focus","disabled"]: item.add_theme_stylebox_override(state,Plate.bar(state))
+	for state in ["","hover_","pressed_","hover_pressed_","focus_"]: item.add_theme_color_override("font_%scolor" % state,BASE)
+	item.add_theme_font_override("font",Style.font(true))
+
+## One of several to pick from. The picked one is lit.
+func option(parent: Control, value: String, callback: Callable, chosen: bool) -> Button:
+	var item := button(parent,value,callback)
+	if chosen:
+		item.add_theme_stylebox_override("normal",Plate.pane("pressed"))
+		item.add_theme_stylebox_override("hover",Plate.pane("hover_pressed"))
+		item.add_theme_font_override("font",Style.font(true))
+	return item
+
 ## A wide home-screen entry with a line of explanation; it slides out a little under the pointer.
-func entry(parent: Control, title: String, note: String, callback: Callable, primary := false) -> Button:
+func entry(parent: Control, name_of_it: String, note: String, callback: Callable, primary := false) -> Button:
 	var inset := MarginContainer.new()
 	parent.add_child(inset)
 	var item := button(inset,"",callback,primary)
-	item.custom_minimum_size = Vector2(380,58)
+	item.custom_minimum_size = Vector2(400,58)
+	if not primary:
+		for state in ["normal","hover","pressed","focus"]: item.add_theme_stylebox_override(state,Plate.strip(state))
 	var texts := VBoxContainer.new()
 	texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texts.add_theme_constant_override("separation",-3)
 	texts.alignment = BoxContainer.ALIGNMENT_CENTER
 	item.add_child(texts)
 	texts.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	texts.offset_left = 20
-	var heading := label(texts,title,22,BASE if primary else TEXT)
-	var detail := label(texts,note,13,Color(BASE,.78) if primary else MUTED)
-	for line in [heading,detail]: line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texts.offset_left = 24
+	var heading := label(texts,name_of_it,21,BASE if primary else TEXT)
+	heading.add_theme_font_override("font",Style.title_font())
+	var lines := [heading]
+	if not note.is_empty(): lines.append(label(texts,note,14,Color(BASE,.85) if primary else MUTED))
+	for line: Label in lines:
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if primary: line.add_theme_color_override("font_shadow_color",Color.TRANSPARENT)
 	var slide := func(to: int) -> void:
 		var tween := item.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		tween.tween_method(func(v: float): inset.add_theme_constant_override("margin_left",roundi(v)),float(inset.get_theme_constant("margin_left")),float(to),.14)
@@ -407,16 +485,12 @@ func show_home() -> void:
 	nav.add_theme_constant_override("separation",9)
 	body.add_child(nav)
 	spacer(nav)
-	label(nav,"COMPETITIVE ARENA SHOOTER",15,LIME)
-	var title := label(nav,"VECTOR\nFALL",clampi(roundi(get_viewport().get_visible_rect().size.y / 6.4),64,150))
-	title.add_theme_constant_override("line_spacing",-roundi(title.get_theme_font_size("font_size")*.17))
-	var rule := ColorRect.new()
-	rule.color = LIME
-	rule.custom_minimum_size = Vector2(72,3)
-	rule.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	nav.add_child(rule)
+	caption(nav,"Competitive arena shooter")
+	var name_size := clampi(roundi(get_viewport().get_visible_rect().size.y / 7.2),64,140)
+	var wordmark := title(nav,"Vector\nFall",name_size)
+	wordmark.add_theme_constant_override("line_spacing",-roundi(name_size*.66))
 	var gap := Control.new()
-	gap.custom_minimum_size.y = 10
+	gap.custom_minimum_size.y = 8
 	nav.add_child(gap)
 	entry(nav,"PLAY","Find a match online or on your network" if online else "Find a match on your network",open_browser,true)
 	entry(nav,"CREATE MATCH","Host a lobby or fight bots",new_match)
@@ -445,27 +519,34 @@ func set_bot_slots(count: int, free: int) -> void:
 func show_pause() -> void:
 	in_match = true
 	_page("pause","Match menu")
-	spacer(body)
-	label(body,"Match menu",38)
-	button(body,"Resume game",resume_game,true)
-	if in_lobby: button(body,"Invite friends",func(): invite_requested.emit())
+	var nav := VBoxContainer.new()
+	nav.custom_minimum_size.x = 520
+	nav.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	nav.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	nav.add_theme_constant_override("separation",9)
+	body.add_child(nav)
+	spacer(nav)
+	title(nav,"Match menu",38)
+	entry(nav,"RESUME","",resume_game,true)
+	if in_lobby: entry(nav,"INVITE FRIENDS","",func(): invite_requested.emit())
 	if multiplayer.is_server():
-		var bots := row(body)
-		label(bots,"Bots in match   %d" % match_bots)
-		spacer(bots)
+		var bots := setting(nav,"Bots in match   %d" % match_bots)
 		var remove := button(bots,"Remove bot",func(): remove_bot_requested.emit())
 		remove.disabled = match_bots == 0
 		var add := button(bots,"Add bot",func(): add_bot_requested.emit())
 		add.disabled = free_slots == 0
-		var skill := row(body)
-		label(skill,"Bot difficulty")
-		spacer(skill)
-		skill.add_child(difficulty_picker(host_difficulty,func(level: String):
+		for item: Button in [remove,add]:
+			item.custom_minimum_size.y = 36
+			item.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var picker := difficulty_picker(host_difficulty,func(level: String):
 			host_difficulty = level
-			bot_difficulty_changed.emit(level)))
-	button(body,"Settings",show_settings)
-	button(body,"Leave match",func(): leave_requested.emit())
-	spacer(body)
+			bot_difficulty_changed.emit(level))
+		picker.custom_minimum_size = Vector2(150,36)
+		picker.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		setting(nav,"Bot difficulty").add_child(picker)
+	entry(nav,"SETTINGS","",show_settings)
+	entry(nav,"LEAVE MATCH","",func(): leave_requested.emit())
+	spacer(nav)
 
 func set_status(value: String) -> void:
 	if is_instance_valid(notice):
@@ -479,11 +560,11 @@ func open_browser() -> void:
 func show_browser() -> void:
 	_page("browser","Multiplayer")
 	var heading := row(body)
-	label(heading,"Server browser",36)
+	title(heading,"Server browser")
 	spacer(heading)
-	button(heading,"Create match",new_match,true)
+	button(heading,"Create match",new_match,true).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var filters := row(body)
-	label(filters,"STEAM AND LOCAL NETWORK" if online else "LOCAL NETWORK",14,LIME)
+	caption(filters,"Steam and local network" if online else "Local network")
 	spacer(filters)
 	button(filters,"Direct connect",show_direct)
 	button(filters,"Refresh",func(): refresh_requested.emit())
@@ -499,7 +580,7 @@ func show_browser() -> void:
 	server_table.select_mode = Tree.SELECT_ROW
 	var titles := ["Server name","Map","Mode","Players","Ping"]
 	for i in range(titles.size()):
-		server_table.set_column_title(i,titles[i])
+		server_table.set_column_title(i,titles[i].to_upper())
 		server_table.set_column_title_alignment(i,HORIZONTAL_ALIGNMENT_LEFT)
 		server_table.set_column_expand_ratio(i,[4,2,3,2,1][i])
 	server_empty = Label.new()
@@ -564,17 +645,24 @@ func join_selected() -> void:
 
 func show_direct() -> void:
 	_page("direct","Multiplayer")
-	label(body,"Direct connect",36)
-	label(body,"Server address",16,MUTED)
+	title(body,"Direct connect")
+	var form := VBoxContainer.new()
+	form.custom_minimum_size.x = COLUMN
+	form.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	form.add_theme_constant_override("separation",10)
+	body.add_child(form)
+	caption(form,"Server address")
 	var address := LineEdit.new()
 	address.placeholder_text = "IP address or hostname"
-	body.add_child(address)
-	label(body,"Game port",16,MUTED)
+	address.custom_minimum_size.y = 42
+	form.add_child(address)
+	caption(form,"Game port")
 	var port := SpinBox.new()
 	port.min_value = 1
 	port.max_value = 65535
 	port.value = 27660
-	body.add_child(port)
+	port.custom_minimum_size.y = 42
+	form.add_child(port)
 	spacer(body)
 	var foot := row(body)
 	button(foot,"Back",show_browser)
@@ -598,22 +686,22 @@ func new_match() -> void:
 
 func create_page() -> void:
 	_page("create","Match setup")
-	label(body,"Create match",36)
+	title(body,"Create match")
 	var form := _scroll_list("create")
-	label(form,"Server name",16,MUTED)
+	caption(form,"Server name")
 	var field := LineEdit.new()
 	field.max_length = 48
 	field.text = host_name
 	form.add_child(field)
 	if online:
-		label(form,"Who can join",16,MUTED)
+		caption(form,"Who can join")
 		var doors := row(form)
 		for access in ["Public","Friends only","LAN"]:
-			button(doors,access,choose_access.bind(access),host_access == access)
-	label(form,"Lobby size",16,MUTED)
+			option(doors,access,choose_access.bind(access),host_access == access)
+	caption(form,"Lobby size")
 	var sizes := row(form)
 	for count in Matches.SIZES:
-		var b := button(sizes,str(count),choose_size.bind(count),count == host_size)
+		var b := option(sizes,str(count),choose_size.bind(count),count == host_size)
 		b.custom_minimum_size.x = 70
 	if host_size > 0:
 		var bots := row(form)
@@ -624,26 +712,25 @@ func create_page() -> void:
 		count.selected = host_bots
 		count.item_selected.connect(func(index: int): host_bots = index)
 		bots.add_child(count)
-		var skill := row(form)
-		label(skill,"Bot difficulty",16,MUTED)
-		skill.add_child(difficulty_picker(host_difficulty,func(level: String): host_difficulty = level))
-	label(form,"Map",16,MUTED)
+		label(bots,"   Bot difficulty",16,MUTED)
+		bots.add_child(difficulty_picker(host_difficulty,func(level: String): host_difficulty = level))
+	caption(form,"Map")
 	var maps := row(form)
 	for map_name: String in Matches.MAPS:
 		map_card(maps,map_name)
-	label(form,"Mode",16,MUTED)
+	caption(form,"Mode")
 	var modes := HFlowContainer.new()
 	modes.add_theme_constant_override("h_separation",12)
 	modes.add_theme_constant_override("v_separation",10)
 	form.add_child(modes)
 	for mode in Matches.modes(host_map):
-		var b := button(modes,mode,choose_mode.bind(mode),host_mode == mode)
+		var b := option(modes,mode,choose_mode.bind(mode),host_mode == mode)
 		b.disabled = host_map == ""
-	label(form,"Weapons",16,MUTED)
+	caption(form,"Weapons")
 	var arms := row(form)
-	button(arms,"Standard",choose_standard,host_mode != "" and host_weapons.is_empty()).disabled = host_mode == ""
-	button(arms,"Customize…" if host_weapons.is_empty() else "Custom, edit…",show_weapons,not host_weapons.is_empty()).disabled = host_mode == ""
-	if not host_weapons.is_empty(): label(form,Armory.summary(host_weapons,host_mode,host_map),14,LIME)
+	option(arms,"Standard",choose_standard,host_mode != "" and host_weapons.is_empty()).disabled = host_mode == ""
+	option(arms,"Customize…" if host_weapons.is_empty() else "Custom, edit…",show_weapons,not host_weapons.is_empty()).disabled = host_mode == ""
+	if not host_weapons.is_empty(): label(form,Armory.summary(host_weapons,host_mode,host_map),15,MUTED)
 	var foot := row(body)
 	button(foot,"Back",show_browser)
 	spacer(foot)
@@ -654,36 +741,27 @@ func create_page() -> void:
 		start.disabled = host_mode == "" or value.strip_edges().is_empty()
 	)
 
-## A picture of the map that doubles as its button.
 func map_card(parent: Control, map_name: String) -> void:
-	var chosen := host_map == map_name
-	var card := button(parent,"",choose_map.bind(map_name))
-	card.custom_minimum_size = Vector2(260,186)
-	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.clip_contents = true
+	var card := Widgets.MapCard.new()
+	card.chosen = host_map == map_name
+	card.picture = load(PREVIEWS[map_name])
 	card.disabled = host_size == 0 or host_size > Matches.ROOM[map_name]
-	if chosen:
-		for state in ["normal","hover","focus"]:
-			card.add_theme_stylebox_override(state,UI.box(Color(.12,.27,.35,.94),LIME,7,2))
-	var picture := TextureRect.new()
-	picture.texture = load(PREVIEWS[map_name])
-	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	picture.modulate = Color(1,1,1,.30) if card.disabled else (Color.WHITE if chosen else Color(.78,.82,.85))
-	card.add_child(picture)
-	picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT,Control.PRESET_MODE_MINSIZE,4)
-	picture.offset_bottom = -62
+	card.custom_minimum_size = Vector2(260,190)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.pressed.connect(choose_map.bind(map_name))
+	parent.add_child(card)
 	var texts := VBoxContainer.new()
 	texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	texts.add_theme_constant_override("separation",-3)
+	texts.add_theme_constant_override("separation",-2)
 	card.add_child(texts)
 	texts.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	texts.offset_left = 12
-	texts.offset_top = -60
-	texts.offset_right = -8
-	label(texts,map_name.to_upper(),18,LIME if chosen else TEXT)
-	var blurb := label(texts,BLURB[map_name],11,MUTED)
+	texts.offset_left = 14
+	texts.offset_right = -14
+	texts.offset_top = -86
+	var fade := .45 if card.disabled else 1.0
+	title(texts,map_name,17).add_theme_color_override("font_color",Color(TEXT,fade))
+	var blurb := label(texts,BLURB[map_name],12,Color(MUTED,fade))
+	blurb.add_theme_constant_override("line_spacing",-3)
 	blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 func difficulty_picker(current: String, chosen: Callable) -> OptionButton:
@@ -739,7 +817,7 @@ func show_weapons() -> void:
 		host_weapons = Matches.clean(saved if saved is Dictionary else {},host_mode,Armory.LEVELS[host_map].armory())
 	_page("weapons","Match setup")
 	var heading := row(body)
-	label(heading,"Custom weapons",30)
+	title(heading,"Custom weapons",28)
 	label(heading,"%s on %s" % [host_mode,host_map],16,MUTED)
 	var editor := Armory.new()
 	body.add_child(editor)
@@ -760,29 +838,26 @@ func finish_weapons() -> void:
 
 func show_settings(tab: String = "General") -> void:
 	_page("settings","Preferences")
-	label(body,"Settings",36)
+	title(body,"Settings")
 	var tabs := row(body)
-	for title in ["General","Key bindings","Controller","Video","Audio"]:
-		button(tabs,title,show_settings.bind(title),tab == title)
+	for page in ["General","Key bindings","Controller","Video","Audio"]:
+		option(tabs,page,show_settings.bind(page),tab == page)
 	var settings := _scroll_list("settings/"+tab)
+	settings.add_theme_constant_override("separation",6)
+	scroll.custom_minimum_size.x = COLUMN+20
+	scroll.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	match tab:
 		"General":
 			slider(settings,"Field of view","fov",60,140,1)
 			slider(settings,"Horizontal look sensitivity","sensitivity_x",0,20,0.01)
 			slider(settings,"Vertical look sensitivity","sensitivity_y",0,20,0.01)
 		"Key bindings":
-			var header := row(settings)
-			var action_label := label(header,"ACTION",14,MUTED)
-			action_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			label(header,"DEFAULT",14,MUTED).custom_minimum_size.x = 100
-			label(header,"SECONDARY",14,MUTED).custom_minimum_size.x = 140
+			column_names(settings,"Action",[["Default",110],["Secondary",150]])
 			for action in actions:
-				var controls := row(settings)
-				var name_label := label(controls,actions[action][0])
-				name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				label(controls,key_name(actions[action][1]),16,MUTED).custom_minimum_size.x = 100
+				var controls := setting(settings,actions[action][0],42)
+				label(controls,key_name(actions[action][1]),16,ACCENT).custom_minimum_size.x = 110
 				var bind := Button.new()
-				bind.custom_minimum_size = Vector2(140,36)
+				bind.custom_minimum_size = Vector2(150,34)
 				bind.text = key_name(int(config.get_value("secondary",action,0)))
 				bind.pressed.connect(listen_for_key.bind(action,bind))
 				controls.add_child(bind)
@@ -804,6 +879,15 @@ func show_settings(tab: String = "General") -> void:
 			show_home()
 	)
 
+## Names over the columns of a list of settings, each with its width.
+func column_names(parent: Control, first: String, others: Array) -> void:
+	var inset := MarginContainer.new()
+	for side in ["left","right"]: inset.add_theme_constant_override("margin_"+side,16)
+	parent.add_child(inset)
+	var line := row(inset)
+	caption(line,first).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for other: Array in others: caption(line,other[0]).custom_minimum_size.x = other[1]
+
 const PRESET_NOTES := {
 	"Competitive": "Highest frame rate. Clean image with no bloom, haze, ambient shading or dust.",
 	"Balanced": "Adds ambient shading and smoother edges.",
@@ -812,25 +896,16 @@ const PRESET_NOTES := {
 
 func video_settings(parent: Control) -> void:
 	choice(parent,"Quality","preset",Quality.PRESETS,Quality.preset,func(id: String): Quality.choose(id,get_viewport()))
-	label(parent,PRESET_NOTES[Quality.preset],14,MUTED)
+	label(parent,"     "+PRESET_NOTES[Quality.preset],14,MUTED)
 	choice(parent,"Display mode","window",Quality.WINDOWS,str(config.get_value("video","window","Windowed")),Quality.window)
 	var caps := Quality.FRAME_CAPS.map(func(n): return "Unlimited" if n == 0 else str(n))
 	var cap := int(config.get_value("video","cap",0))
 	choice(parent,"Frame rate limit","cap",caps,"Unlimited" if cap == 0 else str(cap),func(id: String): Quality.frame_cap(int(id)),func(id: String): return int(id))
 	toggle(parent,"Vertical sync","vsync",true,Quality.vsync)
 	toggle(parent,"Show performance bar","show_fps",false,func(on: bool): ProjectSettings.set_setting("arena/show_fps",on))
-	var heading := row(parent)
-	label(heading,"Render scale (%)")
-	spacer(heading)
 	var scale := float(config.get_value("video","scale",100.0))
-	var readout := label(heading,str(int(scale)),18,LIME)
-	var control := HSlider.new()
-	control.min_value = 50
-	control.max_value = 100
-	control.step = 5
-	control.value = scale
-	control.custom_minimum_size.y = 30
-	parent.add_child(control)
+	var control := meter(parent,"Render scale (%)",50,100,5,scale)
+	var readout := meter_value(control,str(int(scale)))
 	control.value_changed.connect(func(value: float):
 		readout.text = str(int(value))
 		Quality.render_scale(value,get_viewport())
@@ -840,12 +915,11 @@ func _save_video(key: String, value: Variant, section := "video") -> void:
 	config.set_value(section,key,value)
 	config.save(save_file)
 
-func choice(parent: Control, title: String, key: String, options: Array, current: String, apply: Callable, stored := Callable()) -> void:
-	var line := row(parent)
-	label(line,title)
-	spacer(line)
+func choice(parent: Control, name_of_it: String, key: String, options: Array, current: String, apply: Callable, stored := Callable()) -> void:
+	var line := setting(parent,name_of_it)
 	var picker := OptionButton.new()
-	picker.custom_minimum_size = Vector2(190,38)
+	picker.custom_minimum_size = Vector2(210,36)
+	picker.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	for option: String in options: picker.add_item(option)
 	picker.selected = maxi(0,options.find(current))
 	line.add_child(picker)
@@ -855,11 +929,9 @@ func choice(parent: Control, title: String, key: String, options: Array, current
 		_save_video(key,stored.call(id) if stored.is_valid() else id)
 		if key == "preset": show_settings("Video"))
 
-func toggle(parent: Control, title: String, key: String, fallback: bool, apply: Callable, section := "video") -> void:
-	var line := row(parent)
-	label(line,title)
-	spacer(line)
-	var control := CheckButton.new()
+func toggle(parent: Control, name_of_it: String, key: String, fallback: bool, apply: Callable, section := "video") -> void:
+	var line := setting(parent,name_of_it)
+	var control := Widgets.Switch.new()
 	control.button_pressed = bool(config.get_value(section,key,fallback))
 	line.add_child(control)
 	control.toggled.connect(func(on: bool):
@@ -868,25 +940,20 @@ func toggle(parent: Control, title: String, key: String, fallback: bool, apply: 
 
 ## Every action with its two buttons. Moving, looking and the match menu cannot be changed.
 func pad_page(parent: Control) -> void:
-	var header := row(parent)
-	label(header,"BUTTONS",14,MUTED).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	label(header,"FIRST",14,MUTED).custom_minimum_size.x = 210
-	label(header,"SECOND",14,MUTED).custom_minimum_size.x = 210
+	column_names(parent,"Buttons",[["First",200],["Second",200]])
 	for action in Gamepad.buttons:
-		var line := row(parent)
-		label(line,Gamepad.TITLES[action]).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var line := setting(parent,Gamepad.TITLES[action],42)
 		pad_buttons[action] = []
 		for slot in 2:
 			var bind := Button.new()
-			bind.custom_minimum_size = Vector2(210,36)
+			bind.custom_minimum_size = Vector2(200,34)
 			bind.pressed.connect(listen_for_pad.bind(action,slot))
 			line.add_child(bind)
 			pad_buttons[action].append(bind)
 	for line in [["Move","Left stick"],["Look","Right stick"],["Match menu",Gamepad.title(JOY_BUTTON_START)]]:
-		var fixed := row(parent)
-		label(fixed,line[0]).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		label(fixed,line[1],16,MUTED).custom_minimum_size.x = 210
-		label(fixed,"").custom_minimum_size.x = 210
+		var fixed := setting(parent,line[0],42)
+		label(fixed,line[1],16,ACCENT).custom_minimum_size.x = 200
+		label(fixed,"").custom_minimum_size.x = 200
 	button(parent,"Reset buttons",func():
 		Gamepad.reset()
 		if config.has_section("pad"): config.erase_section("pad")
@@ -957,19 +1024,28 @@ func _pad_steps(control: HSlider) -> void:
 				control.value += maxf(control.step,(control.max_value-control.min_value)/40.0)*(-1.0 if way == "ui_left" else 1.0)
 				control.accept_event())
 
-func slider(parent: Control, title: String, key: String, low: float, high: float, step_size: float) -> void:
-	var heading := row(parent)
-	label(heading,title)
-	spacer(heading)
-	var value := float(ProjectSettings.get_setting("arena/"+key))
-	var readout := label(heading,str(int(value)) if step_size == 1 else "%.2f" % value,18,LIME)
-	var control := HSlider.new()
+func meter(parent: Control, name_of_it: String, low: float, high: float, step_size: float, value: float) -> HSlider:
+	var line := setting(parent,name_of_it)
+	var control := Widgets.Meter.new()
 	control.min_value = low
 	control.max_value = high
 	control.step = step_size
 	control.value = value
-	control.custom_minimum_size.y = 30
-	parent.add_child(control)
+	line.add_child(control)
+	return control
+
+## The number beside a slider.
+func meter_value(control: HSlider, value: String) -> Label:
+	var readout := label(control.get_parent(),value,18,Style.GLOW)
+	readout.add_theme_font_override("font",Style.font(true))
+	readout.custom_minimum_size.x = 58
+	readout.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	return readout
+
+func slider(parent: Control, name_of_it: String, key: String, low: float, high: float, step_size: float) -> void:
+	var value := float(ProjectSettings.get_setting("arena/"+key))
+	var control := meter(parent,name_of_it,low,high,step_size,value)
+	var readout := meter_value(control,str(int(value)) if step_size == 1 else "%.2f" % value)
 	_pad_steps(control)
 	control.value_changed.connect(func(new_value: float):
 		readout.text = str(int(new_value)) if step_size == 1 else "%.2f" % new_value

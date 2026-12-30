@@ -291,9 +291,7 @@ func draw_visor(bounds: Vector2) -> void:
 	var reach := minf(400.0,mid-190.0)
 	Style.fading_line(self,PackedVector2Array([Vector2(mid-reach,50),Vector2(mid-218,50),Vector2(mid-196,27),
 		Vector2(mid+196,27),Vector2(mid+218,50),Vector2(mid+reach,50)]),Color(Style.LINE,.62),.34)
-	var low := bounds.y-14.0
-	Style.fading_line(self,PackedVector2Array([Vector2(mid-300,low),Vector2(mid-150,low),Vector2(mid-128,low-14),
-		Vector2(mid+128,low-14),Vector2(mid+150,low),Vector2(mid+300,low)]),Color(Style.LINE,.34),.4)
+	Style.sill(self,bounds)
 
 ## Shield over health at the top of the view. Both drain toward the middle.
 func draw_vitals(center_x: float) -> void:
