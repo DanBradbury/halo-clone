@@ -130,7 +130,26 @@ func run() -> void:
 	for height: float in [1.2,.5]:
 		await revive()
 		shoot(target.global_position+Vector3.UP*height,0,0)
-		expect(target.alive and is_equal_approx(target.shield+target.health,50),"Wrong body shot damage at %.1f m" % height)
+		expect(target.alive and target.shield == 0 and is_equal_approx(target.health,30),"Wrong body shot damage at %.1f m" % height)
+	# It leaves them one precision headshot from death. A body shot is not enough, and an SMG gets no such help.
+	for finish: Array in [["br",true],["pistol",true],["br",false],["pistol",false],["smg",true]]:
+		await revive()
+		var chest := target.global_position+Vector3.UP*1.2
+		shoot(chest,0,0)
+		shooter.equip(finish[0])
+		shooter.global_position += (skull()-chest) if finish[1] else Vector3.ZERO
+		shooter.fire_round()
+		expect(target.alive == (not finish[1] or finish[0] == "smg"),"Wrong finish with one %s round to the %s" % [finish[0],"head" if finish[1] else "body"])
+	# A shield takes the same from a round to the head as from one to the body, however little of it is left.
+	for left: float in [80.0,1.0]:
+		await revive()
+		target.shield = left
+		shooter.equip("br")
+		shooter.rotation.y = 0
+		shooter.camera.rotation.x = 0
+		shooter.global_position += skull()+Vector3.BACK*12-shooter.eye()
+		shooter.fire_round()
+		expect(is_equal_approx(target.shield+target.health,left+40-8),"Wrong headshot damage through a shield of %d" % left)
 	# Nor does a near miss count.
 	await revive()
 	shoot(skull()+Vector3.UP*.45,0,0)
