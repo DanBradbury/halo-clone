@@ -161,7 +161,7 @@ Two pairs of **man cannons** save the longest walks, about 20 seconds on foot an
 - The orange pair flies between Tower 01’s lift courtyard and the Dynamo floor, along the south side.
 - The teal pair flies between the room north of Tower 02’s courtyard and Relay, along the north side.
 
-The arc is fixed, so you cannot steer, but you can look around, shoot, throw and melee on the way. You are easy to see up there, and a rocket or another rider in your path can knock you off course into the clouds. Grenades thrown into a cannon fly the same arc and go off after they land. Bots use the cannons too. They are placed in `_man_cannons()` in `slipstream.gd`.
+Left alone, the arc ends on a glowing mark. The movement keys bend it: a little on the way up, and much more on the way down, so you can pick your landing, pull up short or drift off to one side. Steer too far and you miss the deck. You can look around, shoot, throw and melee on the way. You are easy to see up there, and a rocket or another rider in your path can knock you off course into the clouds, unless you steer back in time. Grenades thrown into a cannon fly the same arc and go off after they land. Bots use the cannons too. They are placed in `_man_cannons()` in `slipstream.gd`, and the steering is the `FLIGHT_` constants in `player.gd`.
 
 The exposed ramps and bridge ends have lethal drops.
 
