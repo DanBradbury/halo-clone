@@ -59,7 +59,7 @@ func run() -> void:
 	game.set_physics_process(false)
 	game.set_process(false)
 
-	for test in [["br",10],["pistol",7]]:
+	for test in [["br",11],["pistol",7]]:
 		var gun: String = test[0]
 		var fewest: int = test[1]
 		await ready_up(gun)

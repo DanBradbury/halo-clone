@@ -42,7 +42,7 @@ const BR_BURST_INTERVAL := 2.0 * BR_SHOT_INTERVAL + BR_RECOVERY
 const SHOTGUN_CLOSE := 4.0
 const SHOTGUN_FAR := 14.0
 const SHOTGUN_FAINT := .2
-# Time to kill a full shield and health, all headshots to all body shots: battle rifle 1.45 to 2.07 s, pistol 1.70 to 2.27 s,
+# Time to kill a full shield and health, all headshots to all body shots: battle rifle 1.52 to 2.07 s, pistol 1.70 to 2.27 s,
 # SMG 1.10 to 1.70 s. The rifle has to stay ahead of the pistol. tests/kill_times.gd measures every weapon.
 const INTERVAL := {"br":BR_BURST_INTERVAL,"pistol":.28,"shotgun":.88,"rocket":1.0,"sniper":.9,"sword":.8,"smg":.088,"repeater":.14,"crystal":.19}
 # These fire once per press of the trigger. Holding it down does nothing more.
@@ -72,8 +72,11 @@ const FLIGHT_FORWARD := 2.0
 const LUNGE := {
 	"sword": {"speed": 29.0, "climb": 8.0, "time": .43, "reach": 1.7, "windup": 0.0},
 	"melee": {"speed": 17.0, "climb": 5.0, "time": .32, "reach": 1.30, "windup": .085}}
-# Damage of a round to the head. A perfect kill takes nothing but these, and only as many as a full shield and health need.
-const PERFECT_HEADSHOT := {"br":12.0,"pistol":18.0}
+# Damage of a precision round, wherever it lands. A shield takes the same from a headshot as from a body shot,
+# but once it is down, one of these rounds to the head kills.
+const PRECISION := {"br":8.0,"pistol":14.0}
+# Takes a full shield and some health, so a precision headshot can finish the job. Two of them kill.
+const SNIPER_BODY := 90.0
 # Two blows kill, or one once the shield is down. From behind, one is always enough.
 const MELEE_DAMAGE := 70
 const MELEE_CLOSE := 2.5
@@ -1203,9 +1206,8 @@ func fire_round() -> void:
 		var damage: float
 		match weapon:
 			"smg": damage = 10 if head else 7
-			"br": damage = PERFECT_HEADSHOT.br if head else 8.0
-			"pistol": damage = PERFECT_HEADSHOT.pistol if head else 14.0
-			"sniper": damage = maxf(125,victim.shield+victim.health) if head else 70.0
+			"br","pistol": damage = victim.health if head and victim.shield<=0 else PRECISION[weapon]
+			"sniper": damage = maxf(125,victim.shield+victim.health) if head else SNIPER_BODY
 			_: damage = 12.5*clampf(remap(start.distance_to(impact.position),SHOTGUN_CLOSE,SHOTGUN_FAR,1.0,SHOTGUN_FAINT),SHOTGUN_FAINT,1.0)
 		_count_perfect(victim,head)
 		victim.hurt(damage,peer_id,weapon,start)
@@ -1216,7 +1218,7 @@ func fire_round() -> void:
 
 ## Call it before applying damage. A miss, a body shot, another target or another gun ends the run.
 func _count_perfect(victim: Node, head: bool) -> void:
-	if not head or not PERFECT_HEADSHOT.has(weapon):
+	if not head or not PRECISION.has(weapon):
 		perfect_hits = 0
 	elif victim.shield>=80 and victim.health>=40:
 		perfect_victim = victim.peer_id
@@ -1227,9 +1229,9 @@ func _count_perfect(victim: Node, head: bool) -> void:
 	else:
 		perfect_hits = 0
 
-## Whether the kill just made took the fewest shots it could. Help from anyone else leaves the count short.
+## Whether the kill just made took the fewest shots it could: enough to drop a full shield, and one more. Help from anyone else leaves the count short.
 func perfect_kill(victim_id: int, cause: String) -> bool:
-	return perfect_hits>0 and victim_id==perfect_victim and cause==perfect_gun and perfect_hits==ceili(120.0/PERFECT_HEADSHOT[cause])
+	return perfect_hits>0 and victim_id==perfect_victim and cause==perfect_gun and perfect_hits==ceili(80.0/PRECISION[cause])+1
 
 ## What a ray struck, for choosing the impact effect. Call it before applying damage.
 func surface_of(hit: Dictionary) -> int:
