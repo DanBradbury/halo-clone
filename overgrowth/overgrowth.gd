@@ -81,6 +81,8 @@ func _build() -> void:
 	flag_homes = [Vector3(-28.6,0,-27.6),Vector3(28.6,0,25.4)]
 	skull_home = Vector3(0,L1,0)
 	skull_place = "Back on the Heart"
+	hills = [[Vector3(0,L1,0),6.0,"The Heart"],[Vector3(-28.0,0,-27.4),4.6,"Sunspire"],[Vector3(32,L1,-20),4.0,"Archive, upper floor"],
+		[Vector3(29.2,0,25),5.2,"Cistern"],[Vector3(-33,0,19),4.2,"Rootworks"]]
 	_flush_geometry()
 	_debris(Rect2(-42,-37,84,74),520,["stone","mossy","slate"])
 	_finish_atmosphere()

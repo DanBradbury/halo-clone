@@ -183,12 +183,12 @@ func _plan() -> void:
 	var position: Vector3 = actor.global_position
 	var goal: Vector3
 	var objective_goal := Vector3.INF
+	var objective = arena.get_node_or_null("Objectives")
+	if objective:
+		objective_goal = objective.bot_goal(actor)
+		if is_instance_valid(target) and objective_goal.is_finite() and position.distance_to(target.position) < 16.0 and not objective.bot_hurries(actor,objective_goal):
+			objective_goal = Vector3.INF
 	if temple:
-		var objective = arena.get_node_or_null("Objectives")
-		if objective:
-			objective_goal = objective.bot_goal(actor)
-			if is_instance_valid(target) and objective_goal.is_finite() and position.distance_to(target.position) < 16.0 and not objective.bot_hurries(actor,objective_goal):
-				objective_goal = Vector3.INF
 		var game = arena.get_parent()
 		if game.has_method("_take"): game._take(actor.peer_id)
 	if objective_goal.is_finite():

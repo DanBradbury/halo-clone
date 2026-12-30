@@ -28,6 +28,8 @@ var skull_home := Vector3.ZERO
 var skull_place := "Back at the center"
 ## Set for Capture the Flag: each team then always returns on its own side.
 var bases_held := false
+## Places nobody should appear on top of, such as an open hill.
+var keep_clear: Array[Vector3] = []
 var nav_map: RID
 var old_nav_merge_scale := 1.0
 var old_nav_cell := Vector2.ZERO
@@ -477,6 +479,10 @@ func spawn_transform(team: int, slot: int) -> Transform3D:
 			var near: float = spot.origin.distance_to(friend.global_position)
 			score += 5.0*maxf(0.0,1.0-near/34.0)
 			if near < 1.2: score -= 1000.0
+		for place in keep_clear:
+			var walk := spot.origin.distance_to(place)
+			# Not on the doorstep, and not a whole map away either.
+			score -= 40.0*maxf(0.0,1.0-walk/24.0)+.2*maxf(0.0,walk-45.0)
 		if team >= 0:
 			if bases_held:
 				if not _opening_side(team,spot.origin): score -= 400.0

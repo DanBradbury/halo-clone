@@ -392,6 +392,8 @@ static func armory() -> Array:
 func _stock_station() -> void:
 	skull_home = Vector3(0,6,0)
 	skull_place = "Back at the switchyard"
+	hills = [[Vector3(0,L1,0),5.6,"Switchyard"],[Vector3(4,L1,-44.8),5.0,"Intake"],[Vector3(-64.6,L1,-44.5),4.7,"Relay"],
+		[Vector3(-34,0,57),5.0,"Service"],[Vector3(29.5,0,55),5.0,"Dynamo"]]
 	_arms(armory())
 	# Bots wander between these. The yard and the crossings come up most, so patrols meet.
 	patrol_points = [skull_home,Vector3(11,6,-9),Vector3(-11,6,9),Vector3(-46,12,-8),Vector3(47,12,8),

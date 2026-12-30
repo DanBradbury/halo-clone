@@ -1,6 +1,6 @@
 # Vector Fall
 
-A Godot 4.5 multiplayer arena FPS with four maps, nine weapons, bots and seven modes, for 2 to 16 players.
+A Godot 4.5 multiplayer arena FPS with four maps, nine weapons, bots and eight modes, for 2 to 16 players.
 
 | [The Arena](#the-arena) | [Four Shrines](#four-shrines) |
 | :---: | :---: |
@@ -173,6 +173,7 @@ The exposed ramps and bridge ends have lethal drops.
 | --- | --- | :---: | :---: | :---: | :---: |
 | **Death Match** (Slayer on Four Shrines) | 25 kills | ✓ | ✓ | ✓ | ✓ |
 | **Team Death Match** | 50 team kills | ✓ | | ✓ | ✓ |
+| **King of the Hill** | 150 team points | ✓ | ✓ | ✓ | ✓ |
 | **Oddball** | Hold the skull for 60 s | | ✓ | ✓ | ✓ |
 | **Capture the Flag** | 3 captures | | ✓ | ✓ | |
 | **Shotty/Sniper** | 25 kills | ✓ | ✓ | ✓ | ✓ |
@@ -183,11 +184,28 @@ After six seconds the next round starts in the same lobby.
 
 ### Objectives
 
-Markers on screen show where the flags or the skull are and how far away. They fade out near your crosshair.
+Markers on screen show where the flags, the skull or the hill are and how far away. They fade out near your crosshair.
 
 In **Oddball**, pick up the skull at the center of the map and hold it for 60 total seconds. A dropped skull tumbles through the arena and returns to the center after 18 seconds if nobody takes it.
 
 In **Capture the Flag**, press E beside the enemy flag to take it. It fills your hands in place of your gun: fire swings it, and E throws it a short way ahead and brings the gun back. Your speed goes with the throw, so a toss from the top of a running jump flies furthest. Teammates can press E to catch it in the air. Bring the enemy flag to your own stand while your flag is home. The first team to three captures wins. Walking over a friendly dropped flag returns it. Teams always respawn on their own side. On Four Shrines the flags stand in Ember and Tide. On Overgrowth red defends the ground floor of the Sunspire and blue the pool in the Cistern.
+
+**King of the Hill** is red against blue. A team scores a point for every second it has someone standing in the ring and the other side does not. While both are in it, nobody scores. The first team to 150 wins.
+
+- A round opens with ten seconds to get to the first hill, which is marked but does not count yet.
+- Each hill lasts 60 seconds. For the last ten, the next one is marked with a countdown, and it opens the moment the old one closes. The old one still scores until then.
+- The first hill is always the one in the middle. After that all the others come up once, in random order, before any comes back.
+- The ring shows who holds it: pale for nobody, red or blue for a side, and both colors chasing each other while it is contested. The dial along its edge is the time left. A readout under the health bar shows the same from anywhere.
+- After dying you come back away from the hill, except in The Arena, where each team returns to its own base.
+
+| Map | First hill | The others |
+| --- | --- | --- |
+| The Arena | Under the center platform | Under the Overlook, under the Forge, west and east deck |
+| Four Shrines | The round deck | The four shrines |
+| Overgrowth | The Heart | Sunspire, Archive (upper floor), Cistern, Rootworks |
+| Slipstream | Switchyard | Intake, Relay, Service, Dynamo |
+
+The places are in `hills` in each map's script, the timing is at the top of `hill/hill.gd`, and the ring is `hill/ring.gd` with its shaders.
 
 ### Loadout modes
 
@@ -336,6 +354,7 @@ godot --headless --fixed-fps 60 --path . --script res://tests/locomotion.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/ragdoll.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/shotgun.gd
 godot --headless --path . --script res://tests/objectives.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/hill.gd
 godot --headless --path . --script res://tests/pickups.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/shotty_sniper.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/shotties_swords.gd
@@ -375,6 +394,8 @@ The other reloads are also cut from CC0 Freesound recordings, by `tools/reload_a
 - **Energy repeater:** [SciFi Gun Magazine In and Out](https://freesound.org/people/Lilrandy2009/sounds/836546/) by Lilrandy2009, [Arming a Sci-Fi Gun](https://freesound.org/people/jackolous/sounds/645778/) by jackolous, [Tesla Tower Zap](https://freesound.org/people/el_boss/sounds/853286/) by el_boss and [Mortar Shell Loading Slide 3](https://freesound.org/people/qubodup/sounds/854481/) by qubodup.
 
 The footsteps and landings are cut by the same script from a CC0 Freesound recording, [Running_Boots_medium_speed](https://freesound.org/people/jcdecha/sounds/235470/) by jcdecha.
+
+The King of the Hill cues are synthesized by `tools/hill_audio.py`. Its opening call is spoken by the `am_onyx` voice of [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0) and processed by the same script to match the others.
 
 ## Distribution
 

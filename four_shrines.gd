@@ -76,6 +76,8 @@ func _build() -> void:
 	_quarter = 0
 	flag_homes = [Vector3(MID,0,-MID),Vector3(-MID,0,MID)]
 	skull_home = Vector3(4.8,0,0)
+	hills = [[Vector3(0,L1,0),7.0,"The Deck"]]
+	for q in 4: hills.append([turn(Vector3(MID,0,-MID),q),5.5,SHRINES[q].capitalize()+" shrine"])
 	skull_place = "Back beneath the center deck"
 	_arms(armory())
 	# Overgrown ledges of the cliff, where the Root trees stand outside the windows.
