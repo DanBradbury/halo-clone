@@ -27,6 +27,7 @@ func _ready() -> void:
 	shooter = get_parent()
 	ignored = [shooter.get_rid()]
 	top_level = true
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	global_transform = Transform3D.IDENTITY
 	set_process(false)
 
@@ -120,13 +121,13 @@ func _process(delta: float) -> void:
 		stop()
 		return
 	var mount: Node3D = shooter.view_mount if shooter.local_player() else shooter.world_mount
-	global_position = shooter.feel.world_point(mount.to_global(MUZZLE))
+	global_position = shooter.feel.world_point(mount.get_global_transform_interpolated()*MUZZLE)
 	var end := hit_offset
 	if target_id != 0:
 		if not is_instance_valid(victim) or not victim.alive:
 			lines.clear_surfaces()
 			return
-		end = victim.to_global(hit_offset)
+		end = victim.get_global_transform_interpolated()*hit_offset
 	var span := (end-global_position).limit_length(REACH+1.0)
 	var length := span.length()
 	if length < .02:

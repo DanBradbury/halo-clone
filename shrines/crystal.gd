@@ -22,6 +22,7 @@ func _ready() -> void:
 		look_at(origin+direction,Vector3.UP if absf(direction.y) < .98 else Vector3.RIGHT)
 		if muzzle.is_finite(): drift = muzzle-origin
 		_pose_needle()
+	reset_physics_interpolation()
 
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(shooter):

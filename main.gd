@@ -97,6 +97,8 @@ func _ready() -> void:
 	var overlay := CanvasLayer.new()
 	overlay.layer = 3
 	add_child(overlay)
+	# Only players and what they throw move on physics ticks. Everything else already moves every frame.
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	markers.game = self
 	overlay.add_child(markers)
 	overlay.add_child(oddball_hud)

@@ -15,6 +15,7 @@ var gap := 0.0
 
 func _init(start: Vector3, muzzle: Vector3, speed: Vector3) -> void:
 	top_level = true
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	line = start
 	velocity = speed
 	# It leaves the tube, then eases onto the true line of flight.

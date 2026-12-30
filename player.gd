@@ -150,6 +150,8 @@ var aiming := false
 var kills := 0
 # The true line of sight and fire. The view is drawn through feel.lens, which recoil shakes.
 var camera := Camera3D.new()
+## The zoom a tick ago, so that the lens can widen and narrow between ticks.
+var last_fov := camera.fov
 var feel := GunFeel.new()
 var gamepad := Gamepad.new()
 var had_controls := false
@@ -211,6 +213,8 @@ func local_player() -> bool:
 
 func _ready() -> void:
 	add_to_group("arena_players")
+	# Physics runs at 60 ticks a second. Drawn frames in between show the body on its way from one to the next.
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	collision_layer = 2
 	# Layer 3 holds invisible walls: they stop players, while shots and grenades pass.
 	collision_mask = 7
@@ -414,6 +418,7 @@ func _spawn(pos: Vector3, yaw: float, revision := -1, guns := []) -> void:
 	update_visibility()
 	has_snapshot = false
 	reset_loadout(guns)
+	reset_physics_interpolation()
 
 func update_visibility() -> void:
 	if not alive: tether.stop()
@@ -437,14 +442,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		rotation.y -= event.relative.x * float(ProjectSettings.get_setting("arena/sensitivity_x",5.0))*.00038*zoom_scale
 		pitch = clampf(pitch-event.relative.y*float(ProjectSettings.get_setting("arena/sensitivity_y",5.0))*.00038*zoom_scale,-1.54,1.54)
 
-## A stick turns the view every drawn frame, as the mouse does.
+## The view turns every drawn frame, with a stick or a mouse.
 func _process(delta: float) -> void:
 	if not local_player(): return
-	if not Gamepad.active or not accepting_controls():
-		gamepad.release()
-		return
-	var moving := Input.get_vector("move_left","move_right","move_forward","move_backward") != Vector2.ZERO
-	gamepad.look(self,Gamepad.look_stick(),moving,delta)
+	if Gamepad.active and accepting_controls():
+		var moving := Input.get_vector("move_left","move_right","move_forward","move_backward") != Vector2.ZERO
+		gamepad.look(self,Gamepad.look_stick(),moving,delta)
+	else: gamepad.release()
 	camera.rotation.x = pitch
 
 func collect_input() -> void:
@@ -808,6 +812,7 @@ func _physics_process(delta: float) -> void:
 			var error := net_pos+net_vel*minf(snapshot_age+.025,.1)-global_position
 			if error.length()>4:
 				global_position = net_pos
+				reset_physics_interpolation()
 			else:
 				var correction := error*minf(1,delta*8)
 				move_and_collide(correction)
@@ -868,6 +873,7 @@ func snapshot(p: Vector3, v: Vector3, yaw: float, tilt: float, low: float, live:
 		global_position = p
 		velocity = v
 		if not has_snapshot: rotation.y = yaw
+		reset_physics_interpolation()
 	net_pos = p
 	net_vel = v
 	net_yaw = yaw
@@ -898,7 +904,10 @@ func snapshot(p: Vector3, v: Vector3, yaw: float, tilt: float, low: float, live:
 			continue
 		var state: Array = projectiles[serial]
 		var wearer := get_parent().get_node_or_null(str(state[5])) as Node3D if state[5] != 0 else null
-		get_or_create_frag(serial,state[4]).synchronize(state[0],state[1],state[2],state[3],wearer,state[6],state[7])
+		var unseen := not active_grenades.has(serial)
+		var frag := get_or_create_frag(serial,state[4])
+		frag.synchronize(state[0],state[1],state[2],state[3],wearer,state[6],state[7])
+		if unseen: frag.reset_physics_interpolation()
 
 func magnification() -> float:
 	return 4.0 if weapon=="sniper" else (2.0 if weapon=="br" else 1.35)
@@ -906,6 +915,7 @@ func magnification() -> float:
 func view_tick(delta: float) -> void:
 	var base := clampf(float(ProjectSettings.get_setting("arena/fov",100.0)),60,140)
 	var fov := rad_to_deg(2.0*atan(tan(deg_to_rad(base)*.5)/(magnification() if aiming else 1.0)))
+	last_fov = camera.fov
 	camera.fov = lerpf(camera.fov,fov,minf(1,delta*16))
 	view_mount.visible = not (aiming and weapon in ["br","sniper"])
 	Look.shade_view(eye(),get_world_3d().direct_space_state,delta)
@@ -993,6 +1003,10 @@ func view_tick(delta: float) -> void:
 
 func eye() -> Vector3:
 	return camera.global_position
+
+## Where the eye is drawn this frame. It glides between ticks, while the direction follows the mouse at once.
+func sight() -> Transform3D:
+	return Transform3D(camera.global_basis,camera.get_global_transform_interpolated().origin)
 
 func ray(start: Vector3, end: Vector3, ignored: Array[RID]) -> Dictionary:
 	var query := PhysicsRayQueryParameters3D.create(start,end,3,ignored)
@@ -1261,7 +1275,9 @@ func _launch_frag(serial: int, pos: Vector3, speed: Vector3, sticky := false) ->
 		return
 	avatar.play_action("frag")
 	if not active_grenades.has(serial):
-		get_or_create_frag(serial,sticky).synchronize(pos,speed,Frag.FLIGHT if sticky else Frag.FUSE,false)
+		var frag := get_or_create_frag(serial,sticky)
+		frag.synchronize(pos,speed,Frag.FLIGHT if sticky else Frag.FUSE,false)
+		frag.reset_physics_interpolation()
 	Sound.play(get_parent(),pos,"frag_throw",local_player())
 
 func frag_states() -> Dictionary:
@@ -1595,6 +1611,7 @@ func gate_warp(pos: Vector3,yaw: float,revision: int) -> void:
 	dash_left = 0
 	jet_time = 0
 	cannon_flight = false
+	reset_physics_interpolation()
 
 @rpc("authority","call_local","reliable")
 func launch_jet(pos: Vector3,heading: Vector3,revision: int,rise := LIFT_SPEED) -> void:

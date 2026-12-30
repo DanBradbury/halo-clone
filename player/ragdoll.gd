@@ -36,6 +36,7 @@ func build(soldier: Soldier, speed: Vector3, fall: Vector3, poses: Array = []) -
 		for i in segments.size():
 			segments[i].transform = poses[i]
 		targets = poses
+	reset_physics_interpolation()
 
 func _segment(joint: Node3D, center: Vector3, size: Vector3, mass: float, parent_index: int, give := Vector2.ONE, hinge := 0.0) -> int:
 	var part: Node3D
@@ -114,6 +115,7 @@ func watch(from: Basis) -> void:
 	add_child(death_camera)
 	camera_offset = from.z*2.35 + from.x*.55 + Vector3.UP*1.05
 	_update_camera()
+	death_camera.reset_physics_interpolation()
 	death_camera.make_current()
 
 func _physics_process(delta: float) -> void:

@@ -131,7 +131,7 @@ func _update_pose(delta: float) -> void:
 	shield_time = maxf(0.0, shield_time - delta)
 	if shield_time > 0:
 		field.set_shader_parameter("phase", 1.0 - shield_time / shield_duration)
-		field.set_shader_parameter("base_height", get_parent_node_3d().global_position.y - (1.0 - crouch_scale) * 0.6)
+		field.set_shader_parameter("base_height", get_parent_node_3d().get_global_transform_interpolated().origin.y - (1.0 - crouch_scale) * 0.6)
 	else:
 		_cover(false)
 
