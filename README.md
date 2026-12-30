@@ -226,13 +226,15 @@ Earn a **Perfect** by killing an enemy who had full shield and health in the few
 | | |
 | --- | --- |
 | **Shield / health** | 80 / 40 |
-| **Shield recharge** | Starts 4.5 s after the last hit, full 4 s later |
+| **Shield and health recharge** | Both start 4.5 s after the last hit, full 4 s later |
 | **Run / walk / crouch** | 5.6 / 3.0 / 1.9 m/s |
 | **Jump height** | 2.3 m, or 5 to 6 m with a grenade |
 | **Weapon switch** | 0.25 s |
 | **Respawn** | 2.5 s |
 | **Camouflage** | 20 s, or until you fire |
 | **Motion tracker range** | 20 m |
+
+You hear your own shield. It cracks when it breaks, an alarm pulses for as long as it is down, and a rising hum that ends in a chime means it is charging again. Being hit cuts the hum off. Nobody else hears any of these.
 
 ### Footsteps and the motion tracker
 
@@ -345,6 +347,7 @@ godot --headless --path . --script res://tests/steam_lobby.gd
 godot --headless --path . --script res://tests/menu_scroll.gd
 godot --headless --path . --script res://tests/custom.gd
 godot --headless --path . --script res://tests/hud.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/recharge.gd
 ```
 
 To test a local connection, run `godot --headless -- --host` in one terminal and `godot --headless -- --loopback` in another. Add `--bots` to the host command for three bots and `--bot-difficulty=Heroic` to pick their level. The default is Normal. To host Four Shrines headlessly, run `godot --headless -- --host "--map=Four Shrines" "--mode=Oddball"`.

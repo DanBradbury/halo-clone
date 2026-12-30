@@ -7,6 +7,7 @@ const Ragdoll = preload("res://player/ragdoll.gd")
 const Models = preload("res://player/models.gd")
 const Hud = preload("res://player/hud.gd")
 const Sound = preload("res://player/sound.gd")
+const ShieldVoice = preload("res://player/shield_voice.gd")
 const Frag = preload("res://player/grenade.gd")
 const Repeater = preload("res://player/repeater_tether.gd")
 const HitFeedback = preload("res://player/hit_feedback.gd")
@@ -258,6 +259,9 @@ func _ready() -> void:
 		hud = Hud.new()
 		hud.actor = self
 		canvas.add_child(hud)
+		var shield_voice := ShieldVoice.new()
+		shield_voice.name = "ShieldVoice"
+		add_child(shield_voice)
 	hit_feedback.name = "HitFeedback"
 	add_child(hit_feedback)
 	if multiplayer.is_server():
@@ -1092,7 +1096,9 @@ func _load_rounds(most: int) -> void:
 func weapons_tick(delta: float) -> void:
 	recovery = maxf(0,recovery-delta)
 	if recovery<=0:
-		shield = minf(80,shield+delta*20)
+		# Both take 4 s from empty, so they are full together.
+		if shield<80: shield = minf(80,shield+delta*20)
+		if health<40: health = minf(40,health+delta*10)
 	cooldown = maxf(0,cooldown-delta)
 	for id in gun_rest: gun_rest[id] = maxf(0,gun_rest[id]-delta)
 	melee_rest = maxf(0,melee_rest-delta)

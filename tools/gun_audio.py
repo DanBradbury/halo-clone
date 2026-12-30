@@ -514,11 +514,57 @@ def man_cannon(i):
     finish(k, f"man_cannon_{i + 1}", floor=34, fade=.5, drive=1.0, peak=.9)
 
 
+# --- The player's own shield ------------------------------------------------
+
+def shield_crack(i):
+    """The shield bursting around you: an electric snap, falling glass and the power draining away."""
+    k = Take("shield_crack", i, 1.1)
+    k.pressure(.0004, .003, .9)
+    k.rush(1500, 11000, .0005, .0003, .022, .9)
+    k.thump(.0005, 240, .09, .8)
+    crackle(k, .004, .30, 34, .45)
+    k.squash(1.2)
+    for at in np.sort(k.rng.uniform(.004, .22, 9)):
+        glass(k, at, k.rng.uniform(1900, 3900), .10, .10)
+    u = k.t
+    fall = 2 * np.pi * np.cumsum(k.tune * (130 + 760 * np.exp(-u / .16))) / RATE
+    k.x += .42 * (np.sin(fall) + .35 * np.sin(2.01 * fall)) * k.env(.004, .006, .24)
+    k.tail(.05, .22, 2600)
+    finish(k, f"shield_crack_{i + 1}", floor=45, presence=.4, drive=.9, fade=.2)
+
+
+def shield_low(_):
+    """No shield: two quick falling notes and a rest, in step with the red pulse at the edge of the view."""
+    k = Take("shield_low", 0, .698)
+    for at, hz in [(.004, 932), (.130, 740)]:
+        u = np.maximum(k.t - at, 0)
+        gate = np.clip(u / .006, 0, 1) * np.clip((.095 - u) / .03, 0, 1)
+        tone = sum(level * np.sin(2 * np.pi * hz * n * u) for n, level in [(1, 1), (2, .32), (3, .16), (.5, .3)])
+        k.x += np.tanh(1.3 * tone) * gate
+    finish(k, "shield_low", floor=120, fade=.05, drive=.8, peak=.8)
+
+
+def shield_charge(_):
+    """Four seconds of power climbing back, the time an empty shield takes, then a chime as it locks in."""
+    k = Take("shield_charge", 0, 5.0)
+    rise = np.clip(k.t / 4, 0, 1)
+    pitch = 2 * np.pi * np.cumsum(150 * 2 ** (1.75 * rise)) / RATE
+    # Three slightly detuned voices beat against each other, faster as they climb.
+    hum = sum(np.sin(pitch * d) + .4 * np.sin(2 * pitch * d) + .18 * np.sin(3 * pitch * d) for d in (.996, 1, 1.005))
+    shimmer = k.noise(2500, 7000) * (.5 + .5 * np.sin(2 * np.pi * np.cumsum(5 + 11 * rise) / RATE))
+    swell = np.clip(k.t / .12, 0, 1) * (.45 + .55 * rise) * np.clip((4.10 - k.t) / .14, 0, 1)
+    k.x += (.26 * hum + .07 * shimmer * rise) * swell
+    for at, hz in [(3.98, 1010), (4.06, 1515)]:
+        glass(k, at, hz, .5, .28, modes=((1, 1), (2, .3), (3.01, .12)))
+    finish(k, "shield_charge", floor=90, fade=.3, drive=.8, peak=.8)
+
+
 CUES = {br: 4, pistol: 3, smg: 4, shotgun: 3, sniper: 2, rocket: 2,
         crystal_launch: 3, crystal_stick: 3, crystal_break: 3,
         repeater: 2, repeater_hum: 1, repeater_off: 1,
         rocket_fly: 1, rocket_blast: 2, blast: 2, lift: 3, man_cannon: 2,
-        casing: 2, shell: 2, hit: 2, kill: 1, sword: 2, melee: 2, smack: 3}
+        casing: 2, shell: 2, hit: 2, kill: 1, sword: 2, melee: 2, smack: 3,
+        shield_crack: 2, shield_low: 1, shield_charge: 1}
 
 if __name__ == "__main__":
     wanted = set(sys.argv[1:])

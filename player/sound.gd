@@ -59,6 +59,9 @@ const TAKES := {
 	"blast": [preload("res://player/audio/blast_1.wav"), preload("res://player/audio/blast_2.wav")],
 	"sword": [preload("res://player/audio/sword_1.wav"), preload("res://player/audio/sword_2.wav")],
 	"melee": [preload("res://player/audio/melee_1.wav"), preload("res://player/audio/melee_2.wav")],
+	"shield_crack": [preload("res://player/audio/shield_crack_1.wav"), preload("res://player/audio/shield_crack_2.wav")],
+	"shield_low": [preload("res://player/audio/shield_low.wav")],
+	"shield_charge": [preload("res://player/audio/shield_charge.wav")],
 	"smack": [preload("res://player/audio/smack_1.wav"), preload("res://player/audio/smack_2.wav"), preload("res://player/audio/smack_3.wav")],
 }
 const LEVEL_DB := {
@@ -74,6 +77,7 @@ const LEVEL_DB := {
 	"sword": -6.0, "melee": -9.0, "smack": -1.5,
 	"step": -12.0, "land": -10.0,
 	"casing": -20.0, "shell": -18.0, "hit": -9.0, "kill": -6.0,
+	"shield_crack": -4.0, "shield_low": -13.0, "shield_charge": -11.0,
 }
 # How far a sound carries, as the distance in metres where it starts to fall off. Big guns are heard across the map.
 const CARRY := {
@@ -123,7 +127,23 @@ static func loop(parent: Node3D, id: String) -> void:
 	parent.add_child(voice)
 	voice.play()
 
-static func play(parent: Node3D, where: Vector3, id: String, first_person := false, trim := 0.0) -> Node:
+## Starts a sound in the player's own ears, `from` seconds in, that the caller stops.
+static func hold(parent: Node, id: String, looping: bool, from := 0.0) -> AudioStreamPlayer:
+	if DisplayServer.get_name() == "headless": return null
+	setup_bus()
+	var stream: AudioStreamWAV = TAKES[id][0]
+	if looping:
+		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		stream.loop_end = int(stream.get_length() * stream.mix_rate)
+	var voice := AudioStreamPlayer.new()
+	voice.stream = stream
+	voice.bus = BUS
+	voice.volume_db = LEVEL_DB[id]
+	parent.add_child(voice)
+	voice.play(from)
+	return voice
+
+static func play(parent: Node, where: Vector3, id: String, first_person := false, trim := 0.0) -> Node:
 	if DisplayServer.get_name() == "headless" or not TAKES.has(id):
 		return null
 	if not first_person and REACH.has(id):
