@@ -36,7 +36,10 @@ func move(wish: Vector2, flags: int, jump := false) -> Dictionary:
 	other.wish = wish
 	if jump: other.jump_queued = true
 	for i in 110:
+		var before := other.step_clock
 		await physics_frame
+		# The clock wraps round as each step sounds.
+		if before > .8 and other.step_clock < .2: steps += 1
 		me.hud.tracker.tick(1.0/60.0,me,[me,other])
 		if me.hud.tracker.blips.has(other.peer_id): seen += 1
 	return {"seen": seen, "steps": steps, "landings": landings, "trim": other.step_trim()}
@@ -60,16 +63,15 @@ func run() -> void:
 	root.add_child(floor_body)
 	me.global_position = Vector3(300,40.02,300)
 	me.rotation.y = 0
-	other.avatar.footfall.connect(func(): steps += 1)
 	other.avatar.landed.connect(func(): landings += 1)
 	await frames(5)
 
 	var run_result := await move(Vector2(1,0),0)
 	expect(run_result.seen > 75,"A runner was missing from the tracker: %s" % run_result)
-	expect(run_result.steps >= 4 and run_result.steps <= 8 and run_result.trim == 0.0,"A run should have a loud step about every quarter second: %s" % run_result)
+	expect(run_result.steps >= 3 and run_result.steps <= 4 and run_result.trim == 0.0,"A run should have a loud step about twice a second: %s" % run_result)
 	var walk := await move(Vector2(1,0),Pilot.S_WALK)
 	expect(walk.seen == 0,"Walking showed on the tracker: %s" % walk)
-	expect(walk.steps >= 2 and walk.trim < -10.0 and is_finite(walk.trim),"Walking should be faintly audible: %s" % walk)
+	expect(walk.steps >= 2 and walk.steps < run_result.steps and walk.trim < -10.0 and is_finite(walk.trim),"Walking should be faint and slower than a run: %s" % walk)
 	var nudge := await move(Vector2(.5,0),0)
 	expect(nudge.seen == 0,"Half stick showed on the tracker: %s" % nudge)
 	var crouch := await move(Vector2(1,0),Pilot.S_CROUCH)

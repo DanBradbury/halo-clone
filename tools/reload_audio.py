@@ -23,7 +23,7 @@ SOURCES = {
     "hipower": "674569_7157894", "beretta": "580869_12681134",
     "spas": "882671_7157894", "handling": "673317_14265036",
     "rpg": "725401_7157894", "mortar": "854481_71257",
-    "jogger": "505296_7678208",
+    "runner": "235470_3843719",
     "uzi": "677160_7157894", "scifi": "836546_14143165", "charge": "645778_3371712",
     "zap": "853286_9129912", "ice": "427090_5984825", "chime": "773403_5828667",
 }
@@ -100,20 +100,22 @@ CUES = {
          ("charge", .43, .76, .553, .98, .85, .82), ("zap", .60, 1.02, .62, 1.00, .5, .97, .3)],
     ]),
 }
-# A jogger in tennis shoes. Light, short steps that stay out of the way of the guns.
-CUES["step"] = (.20, [
-    [("jogger", at - .012, at + .16, at, .014, .8, 1.0)] for at in (3.20, 3.57, 17.27, 29.08, 43.10, 43.46)
+# Someone running in boots, dulled so each step is a low thud and not a click.
+CUES["step"] = (.30, [
+    [("runner", at - .02, at + .28, at, .02, .8, .90, .12)] for at in (.06, .50, 2.51, 3.92, 5.54, 4.26)
 ])
 # Both feet, one just after the other.
-CUES["land"] = (.26, [
-    [("jogger", first - .012, first + .17, first, .014, .8, .90), ("jogger", second - .012, second + .17, second, .055, .55, .94)]
-    for first, second in [(29.08, 3.57), (17.27, 43.10)]
+CUES["land"] = (.38, [
+    [("runner", first - .02, first + .29, first, .02, .8, .80, .12), ("runner", second - .02, second + .28, second, .065, .6, .84, .12)]
+    for first, second in [(5.54, .06), (3.92, 2.51)]
 ])
+# These lose their treble and their rumble, and have the first crack of the heel pressed down into the thud behind it.
+DULL = ("step", "land")
 # Matches the loudness of the sniper reloads.
 LOUDEST = .067
 
 
-def recording(name):
+def recording(name, dull=False):
     ident = SOURCES[name]
     wav = CACHE / f"{ident}.wav"
     if not wav.exists():
@@ -123,14 +125,15 @@ def recording(name):
         urllib.request.urlretrieve(PREVIEW.format(number // 1000, ident), mp3)
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", mp3, "-ac", "1", "-ar", str(RATE), wav], check=True)
     _, x = wavfile.read(wav)
-    return sosfilt(butter(2, 110, btype="highpass", fs=RATE, output="sos"), x / 32768)
+    x = sosfilt(butter(2, 150 if dull else 110, btype="highpass", fs=RATE, output="sos"), x / 32768)
+    return sosfilt(butter(2, 2000, fs=RATE, output="sos"), x) if dull else x
 
 
 def mix(name, seconds, takes):
     for number, parts in enumerate(takes, 1):
         out = np.zeros(round(seconds * RATE))
         for source, start, stop, hit, at, gain, pitch, *fade in parts:
-            x = recording(source)[round(start * RATE):round(stop * RATE)]
+            x = recording(source, name in DULL)[round(start * RATE):round(stop * RATE)]
             x = np.interp(np.arange(0, len(x) - 1, pitch), np.arange(len(x)), x)
             ease = [round(.004 * RATE), round((fade[0] if fade else .05) * RATE)]
             x[:ease[0]] *= np.linspace(0, 1, ease[0])
@@ -140,7 +143,7 @@ def mix(name, seconds, takes):
             if begin < 0: x, begin = x[-begin:], 0
             x = x[:len(out) - begin]
             out[begin:begin + len(x)] += x
-        out = np.tanh(out * 1.3)
+        out = np.tanh(out * (3.5 if name in DULL else 1.3))
         out *= min(LOUDEST / np.std(out), .85 / np.max(np.abs(out)))
         out[:64] *= np.linspace(0, 1, 64)
         out[-882:] *= np.linspace(1, 0, 882)
