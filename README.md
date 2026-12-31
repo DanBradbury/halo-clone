@@ -1,6 +1,6 @@
 # Vector Fall
 
-A Godot 4.5 multiplayer arena FPS with four maps, nine weapons, bots and eight modes, for 2 to 16 players.
+A Godot 4.8 multiplayer arena FPS with four maps, nine weapons, bots and eight modes, for 2 to 16 players.
 
 | [The Arena](#the-arena) | [Four Shrines](#four-shrines) |
 | :---: | :---: |
@@ -268,7 +268,7 @@ The range and colors are at the top of `player/motion_tracker.gd`, and the speed
 
 ## Run from source
 
-Clone this repository and open `project.godot` in the Godot 4.5 standard editor on Windows, Linux, or macOS. Wait for the initial asset import, then press **F5**. The project uses the Forward+ renderer (falling back to OpenGL where Vulkan, Direct3D 12 or Metal is unavailable) and ENet networking.
+Clone this repository and open `project.godot` in the Godot 4.8 standard editor on Windows, Linux, or macOS. Wait for the initial asset import, then press **F5**. The project uses the Forward+ renderer (falling back to OpenGL where Vulkan, Direct3D 12 or Metal is unavailable) and ENet networking.
 
 **Settings → Video** has four quality presets, plus display mode, frame rate limit, vertical sync, a performance bar and render scale. The performance bar runs along the top of the screen with FPS, frame time, CPU and GPU times and a UTC clock, plus ping and packet loss when joined to someone else's match. *Competitive* gives the highest frame rate and the cleanest image; map geometry, armour colours and distance fog are the same in every preset.
 
@@ -287,7 +287,7 @@ godot --path .
 
 ## Play a packaged build
 
-For the Windows playtest, extract the entire zip and run **VectorFall.exe** beside **VectorFall.pck**. If you have only the portable pack, run `godot --main-pack VectorFall.pck` with Godot 4.5. See the [packaging guide](packaging/README.md) to build desktop clients.
+For the Windows playtest, extract the entire zip and run **VectorFall.exe** beside **VectorFall.pck**. If you have only the portable pack, run `godot --main-pack VectorFall.pck` with Godot 4.8. See the [packaging guide](packaging/README.md) to build desktop clients.
 
 ## Start or join a match
 

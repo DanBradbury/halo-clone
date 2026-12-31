@@ -212,7 +212,7 @@ static func held_interact(playing: bool, delta: float) -> bool:
 static func interact_hint() -> String:
 	if active: return slot_title("interact",0).to_upper()
 	for event in InputMap.action_get_events("interact"):
-		if event is InputEventKey or event is InputEventMouseButton: return event.as_text().trim_suffix(" (Physical)")
+		if event is InputEventKey or event is InputEventMouseButton: return event.as_text().trim_suffix(" - Physical")
 	return ""
 
 static func setting(key: String, fallback: Variant) -> Variant:
