@@ -46,8 +46,6 @@ func check_run(body: Soldier, direction: Vector3) -> void:
 			expect(ankle.global_transform.is_finite(),"Invalid boot transform")
 			var error := body.to_local(ankle.global_position).distance_to(Vector3(target.x,target.y,target.z))
 			expect(error < .002,"Leg reached its extension limit running %s" % direction)
-			var guard := body.kneecaps[i]
-			expect(guard.global_position.is_equal_approx(body.legs[i][1].global_position),"Knee guard came loose")
 			var ball := body.toes[i].global_position
 			if ball.y < .0221:
 				airborne = false

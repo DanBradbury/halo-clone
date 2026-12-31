@@ -25,6 +25,7 @@ func build(soldier: Soldier, speed: Vector3, fall: Vector3, poses: Array = []) -
 		var upper := _segment(chain[0],Vector3.DOWN*.14,Vector3(.145,.30,.145),3,1,Vector2(1.35,.60))
 		var lower := _segment(chain[1],Vector3.DOWN*.12,Vector3(.115,.25,.115),2,upper,Vector2.ZERO,1.0)
 		_segment(chain[2],Vector3(0,-.021,-.019),Vector3(.089,.101,.099),.8,lower,Vector2(.70,.40))
+	_wear(soldier)
 	if simulating:
 		var spin := Vector3.UP.cross(fall)*1.7
 		for i in segments.size():
@@ -37,6 +38,21 @@ func build(soldier: Soldier, speed: Vector3, fall: Vector3, poses: Array = []) -
 			segments[i].transform = poses[i]
 		targets = poses
 	reset_physics_interpolation()
+
+# The body hangs off the falling segments. Toes and waist have none of their own and stay as they were.
+func _wear(soldier: Soldier) -> void:
+	var body := Soldier.Body.new()
+	add_child(body)
+	body.build(Soldier.Armor.paint_for(soldier.suit),false)
+	var rigged := soldier.rig()
+	var owners := [soldier.hips,soldier.spine,soldier.head]
+	for i in 2: owners.append_array(soldier.legs[i])
+	for i in 2: owners.append_array(soldier.arms[i])
+	var stiff := {soldier.waist: soldier.spine, soldier.toes[0]: soldier.legs[0][2], soldier.toes[1]: soldier.legs[1][2]}
+	for bone: String in rigged:
+		var joint: Node3D = rigged[bone]
+		var part := segments[owners.find(stiff.get(joint,joint))]
+		body.drive(bone,part,part.global_transform.affine_inverse()*joint.global_transform)
 
 func _segment(joint: Node3D, center: Vector3, size: Vector3, mass: float, parent_index: int, give := Vector2.ONE, hinge := 0.0) -> int:
 	var part: Node3D
@@ -65,16 +81,6 @@ func _segment(joint: Node3D, center: Vector3, size: Vector3, mass: float, parent
 		part = Node3D.new()
 	part.transform = joint.global_transform.translated_local(center)
 	add_child(part)
-	# Plates carried on a joint's helper nodes fall as part of the same segment.
-	for source: Node3D in [joint]+joint.get_meta("with",[]):
-		var offset := joint.global_transform.affine_inverse()*source.global_transform
-		for original in source.get_children():
-			if original is MeshInstance3D:
-				var armor := MeshInstance3D.new()
-				armor.mesh = original.mesh
-				armor.material_override = original.material_override
-				armor.transform = Transform3D(Basis.IDENTITY,-center)*offset*original.transform
-				part.add_child(armor)
 	var index := segments.size()
 	segments.append(part)
 	if simulating and parent_index >= 0:
