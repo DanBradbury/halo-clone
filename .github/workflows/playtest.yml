@@ -14,15 +14,15 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
-          base=https://github.com/godotengine/godot-builds/releases/download/4.5-stable
-          curl -fLS --retry 3 "$base/Godot_v4.5-stable_linux.x86_64.zip" -o editor.zip
-          curl -fLS --retry 3 "$base/Godot_v4.5-stable_export_templates.tpz" -o templates.zip
+          base=https://github.com/godotengine/godot-builds/releases/download/4.8-stable
+          curl -fLS --retry 3 "$base/Godot_v4.8-stable_linux.x86_64.zip" -o editor.zip
+          curl -fLS --retry 3 "$base/Godot_v4.8-stable_export_templates.tpz" -o templates.zip
           unzip -q editor.zip
           unzip -q templates.zip
           mkdir -p ~/.local/share/godot/export_templates
-          mv templates ~/.local/share/godot/export_templates/4.5.stable
+          mv templates ~/.local/share/godot/export_templates/4.8.stable
       - name: Export desktop depots
-        run: python3 packaging/build.py export --godot "$RUNNER_TEMP/Godot_v4.5-stable_linux.x86_64"
+        run: python3 packaging/build.py export --godot "$RUNNER_TEMP/Godot_v4.8-stable_linux.x86_64"
       - name: Archive depots with executable permissions
         run: tar -czf "$RUNNER_TEMP/vector-fall-depots.tar.gz" -C build content
       - uses: actions/upload-artifact@v4
