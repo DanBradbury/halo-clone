@@ -18,13 +18,13 @@ func run() -> void:
 	expect(Vector2(Hud.HUD_ICON_ATLAS.get_size()) == Hud.HUD_ICON_CELL*Vector2(4,ceili(Hud.HUD_ICONS.size()/4.0)),"Drawings do not fit their cells")
 	var game := Game.new()
 	root.add_child(game)
-	for setup: Array in [["The Arena","Death Match"],["The Arena","Team Death Match"],["Four Shrines","Oddball"],["Four Shrines","Capture the Flag"]]:
+	for setup: Array in [["The Arena","Death Match"],["The Arena","Team Death Match"],["The Arena","King of the Hill"],["Four Shrines","Oddball"],["Four Shrines","Capture the Flag"]]:
 		var mode: String = setup[1]
 		game._host("HUD test",4,setup[0],mode,3)
 		await physics_frame
 		var me = game.actors.get_node("1")
 		var hud = me.hud
-		if mode in ["Team Death Match","Capture the Flag"]:
+		if mode in ["Team Death Match","Capture the Flag","King of the Hill"]:
 			game.team_scores = [2,1]
 			var rows: Array = hud.standing()
 			expect(rows.size() == 2 and rows[0].own and rows[0].team == me.team and not rows[1].own,mode+": own side is not first")
@@ -34,6 +34,12 @@ func run() -> void:
 				game.objectives.holders[me.team] = -1
 				expect(hud.standing()[0].note == "FLAG TAKEN","A taken flag is not called out")
 				game.objectives.holders[me.team] = 0
+			if mode == "King of the Hill":
+				expect(rows[0].goal == 150.0 and rows[0].note.is_empty(),"The hill is not played to 150")
+				game.objectives.owner_team = 1-me.team
+				expect(hud.standing()[1].note == "SCORING" and hud.standing()[0].note.is_empty(),"Nobody can tell who is scoring")
+				game.objectives.contested = true
+				expect(hud.standing()[1].note == "CONTESTED","A contested hill is not called out")
 		else:
 			for id: int in game.scores: game.scores[id] = 5 if id == 1 else (9 if id == -2 else 1)
 			var rows: Array = hud.standing()

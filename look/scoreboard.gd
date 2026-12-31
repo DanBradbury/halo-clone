@@ -5,6 +5,7 @@ extends Control
 const UI = preload("res://look/ui.gd")
 const Style = preload("res://look/hud_style.gd")
 const Widgets = preload("res://menu/widgets.gd")
+const Matches = preload("res://match_options.gd")
 const COLUMNS := ["SCORE","KILLS","DEATHS","K/D"]
 const COLUMN_WIDTH := 78.0
 const WHITE := Color("#effaff")
@@ -36,10 +37,10 @@ func team_name(team: int) -> String:
 	return "RED" if team == 0 else "BLUE"
 
 static func goal(mode: String) -> int:
-	return {"Team Death Match": 50,"Capture the Flag": 3,"Oddball": 60}.get(mode,25)
+	return {"Team Death Match": 50,"Capture the Flag": 3,"Oddball": 60,Matches.HILL: 150}.get(mode,25)
 
 static func goal_text(mode: String) -> String:
-	return "%d %s TO WIN" % [goal(mode),{"Capture the Flag": "CAPTURES","Oddball": "POINTS"}.get(mode,"KILLS")]
+	return "%d %s TO WIN" % [goal(mode),{"Capture the Flag": "CAPTURES","Oddball": "POINTS",Matches.HILL: "POINTS"}.get(mode,"KILLS")]
 
 static func ordinal(place: int) -> String:
 	if place % 100 in [11,12,13]:
@@ -66,7 +67,7 @@ func _draw() -> void:
 	var me: int = game.multiplayer.get_unique_id()
 	var mode: String = game.mode
 	var finished: bool = game.round_end > 0
-	var teamed: bool = mode in ["Team Death Match","Capture the Flag"]
+	var teamed: bool = mode in Matches.TEAMS
 	var margin := Style.MARGIN
 	var right := bounds.x-margin
 
@@ -109,6 +110,7 @@ func _draw() -> void:
 		var heading: String = COLUMNS[i]
 		if i == 0 and mode == "Capture the Flag": heading = "CAPTURES"
 		elif i == 0 and mode == "Oddball": heading = "SKULL"
+		elif i == 0 and mode == Matches.HILL: heading = "HILL TIME"
 		words(Vector2(stats_left+i*COLUMN_WIDTH-10,top-12),heading,12,Style.LINE,HORIZONTAL_ALIGNMENT_CENTER,COLUMN_WIDTH+20,true)
 	var y := top
 	for group in groups:

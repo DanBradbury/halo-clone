@@ -5,6 +5,8 @@ var pickup_nodes: Dictionary = {}
 ## Set before entering the tree to change what the weapon spots hold: [kind, seconds to refill] by key.
 ## A spot that is not in here keeps what `armory()` gives it.
 var layout := {}
+## Where King of the Hill can put its ring: [floor position, radius, name]. The first one opens every round.
+var hills := []
 var _materials: Dictionary = {}
 var _batches: Dictionary = {}
 var _static_body := StaticBody3D.new()
@@ -61,6 +63,8 @@ func _ready() -> void:
 	_flush_geometry()
 	for spot: Dictionary in armory(): _pickup(spot)
 	_arena_lights()
+	hills = [[Vector3.ZERO,4.2,"Under the center platform"],[Vector3(0,0,-16),4.5,"Under the Overlook"],[Vector3(0,0,16),4.5,"Under the Forge"],
+		[Vector3(-10.5,0,0),4.2,"West deck"],[Vector3(10.5,0,0),4.2,"East deck"]]
 
 func spawn_transform(team: int, slot: int) -> Transform3D:
 	var side := -1 if team == 0 else 1

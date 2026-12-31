@@ -3,6 +3,8 @@ extends Node
 const Player = preload("res://player.gd")
 const Matches = preload("res://match_options.gd")
 const Objectives = preload("res://shrines/objectives.gd")
+const Hill = preload("res://hill/hill.gd")
+const HillStyle = preload("res://hill/hill_style.gd")
 const Markers = preload("res://shrines/objective_markers.gd")
 const OddballHUD = preload("res://shrines/oddball_hud.gd")
 const Shrines = preload("res://four_shrines.gd")
@@ -17,6 +19,7 @@ const SteamLobby = preload("res://steam.gd")
 const BotBrain = preload("res://bots.gd")
 const UI = preload("res://look/ui.gd")
 const Backdrop = preload("res://look/backdrop.gd")
+const Sound = preload("res://player/sound.gd")
 const GunFx = preload("res://player/gun_fx.gd")
 const PORT := 27660
 var menu = Menu.new()
@@ -30,7 +33,8 @@ var pending := {}
 var names := {}
 var arena
 var backdrop: Node3D
-var objectives: Objectives
+## Flags and the skull, or the hill. Null in modes that only count kills.
+var objectives
 var oddball_hud := OddballHUD.new()
 var markers := Markers.new()
 var announcer := AudioStreamPlayer.new()
@@ -169,6 +173,13 @@ func _world() -> void:
 		objectives.configure(mode,actors)
 		objectives.point_scored.connect(_objective_point)
 		objectives.objective_event.connect(_objective_event)
+	elif mode == Matches.HILL:
+		objectives = Hill.new()
+		objectives.name = "Objectives"
+		arena.add_child(objectives)
+		objectives.configure(mode,actors)
+		objectives.hill_scored.connect(_hill_point)
+		objectives.objective_event.connect(_hill_event)
 
 func _host(title: String, size: int, map: String, rules: String, bot_count: int = 0, difficulty: String = "Normal", access: String = "LAN", weapons := {}) -> void:
 	if connected or joining:
@@ -304,7 +315,7 @@ func _match_info(rules: String, level_name: String, weapons := {}) -> void:
 
 func _add_peer(id: int, title := "") -> void:
 	var team := -1
-	if mode in ["Team Death Match","Capture the Flag"]:
+	if mode in Matches.TEAMS:
 		team = 0 if teams.values().count(0) <= teams.values().count(1) else 1
 	var start: Transform3D = arena.spawn_transform(team,slot)
 	slot += 1
@@ -434,6 +445,38 @@ func _objective_point(id: int) -> void:
 		round_end = Time.get_ticks_msec()+6000
 	_score_update.rpc(scores,team_scores,round_end > 0,stats)
 
+## A second alone on the hill is a point for the team, and for everyone who stood there.
+func _hill_point(team: int, holders: Array) -> void:
+	if round_end: return
+	team_scores[team] += 1
+	for id: int in holders:
+		if scores.has(id): scores[id] += 1
+	var goal := Scoreboard.goal(mode)
+	if team_scores[team] == goal-10: _hill_final_ten.rpc(team)
+	if team_scores[team] >= goal: round_end = Time.get_ticks_msec()+6000
+	_score_update.rpc(scores,team_scores,round_end > 0,stats)
+
+## `which` is a team for news about who holds the hill, and a hill for news about where it is.
+func _hill_event(kind: String, _actor_id: int, which: int) -> void:
+	var ours: bool = teams.get(multiplayer.get_unique_id(),0) == which
+	var cue := kind
+	match kind:
+		"hill_first": oddball_hud.show_event("HILL OPENS IN %d SECONDS" % int(Hill.OPENING),objectives.title(which),HillStyle.COMING)
+		"hill_next": oddball_hud.show_event("NEXT HILL MARKED",objectives.title(which),HillStyle.COMING)
+		"hill_live": oddball_hud.show_event("HILL OPEN",objectives.title(which),HillStyle.NEUTRAL)
+		"hill_taken":
+			if ours: oddball_hud.show_event("HILL CONTROLLED","Your team is scoring",OddballHUD.HUD.MINT)
+			else:
+				oddball_hud.show_event("HILL TAKEN","%s is scoring" % ["Red","Blue"][which],OddballHUD.OPPONENT)
+				cue = "hill_lost"
+	Sound.play(self,Vector3.ZERO,"hill_next" if kind == "hill_first" else cue,true)
+
+@rpc("authority","call_local","reliable")
+func _hill_final_ten(team: int) -> void:
+	var ours: bool = teams.get(multiplayer.get_unique_id(),0) == team
+	oddball_hud.show_event("10 POINTS TO WIN","Your team is almost there" if ours else "%s is almost there" % ["Red","Blue"][team],
+		OddballHUD.HUD.MINT if ours else OddballHUD.OPPONENT)
+
 func _player_name(id: int) -> String:
 	if id == multiplayer.get_unique_id():
 		return "YOU"
@@ -511,7 +554,7 @@ func _score_update(values: Dictionary, totals: Array, finished: bool, tallies :=
 	team_scores = totals.duplicate()
 	stats = tallies.duplicate()
 	summary = ("ROUND COMPLETE" if finished else mode.to_upper()+("" if custom.is_empty() else " (CUSTOM)")) + "\n"
-	if mode in ["Team Death Match","Capture the Flag"]:
+	if mode in Matches.TEAMS:
 		summary += "RED   %d     /     BLUE   %d\n" % totals
 	var ranking := values.keys()
 	ranking.sort_custom(func(a, b): return values[a] > values[b])

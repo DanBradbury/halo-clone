@@ -53,6 +53,8 @@ const HUD_ICON_CELL := Vector2(512,256)
 const UI = preload("res://look/ui.gd")
 const Style = preload("res://look/hud_style.gd")
 const Scoreboard = preload("res://look/scoreboard.gd")
+const Matches = preload("res://match_options.gd")
+const HillStyle = preload("res://hill/hill_style.gd")
 const STICKY := Color("#8cc8ff")
 const HEALTHY := Color("#3fd0b4")
 const NAME_SECONDS := 2.2
@@ -404,15 +406,17 @@ func prompt(center: Vector2, offset_y: float, value: String, tint: Color) -> voi
 func standing() -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	var me: int = actor.peer_id
-	if game.mode in ["Team Death Match","Capture the Flag"]:
+	if game.mode in Matches.TEAMS:
 		var mine: int = maxi(actor.team,0)
 		for team: int in [mine,1-mine]:
 			var note := ""
 			if game.mode == "Capture the Flag" and game.objectives:
 				note = game.objectives.flag_state(team)
-				if note == "HOME": note = ""
-			rows.append({"name": ["RED","BLUE"][team], "score": int(game.team_scores[team]), "goal": 3.0 if game.mode == "Capture the Flag" else 50.0,
-				"tint": [UI.RED_TEAM,UI.BLUE_TEAM][team], "own": team == mine, "team": team, "note": "FLAG "+note if not note.is_empty() else "", "skull": false})
+				note = "" if note == "HOME" else "FLAG "+note
+			elif game.mode == Matches.HILL and game.objectives and game.objectives.owner_team == team:
+				note = "CONTESTED" if game.objectives.contested else "SCORING"
+			rows.append({"name": ["RED","BLUE"][team], "score": int(game.team_scores[team]), "goal": float(Scoreboard.goal(game.mode)),
+				"tint": [UI.RED_TEAM,UI.BLUE_TEAM][team], "own": team == mine, "team": team, "note": note, "skull": false})
 		return rows
 	var skull: bool = game.mode == "Oddball"
 	var holder: int = game.objectives.holders[0] if skull and game.objectives else 0
@@ -469,6 +473,36 @@ func draw_standing(bounds: Vector2) -> void:
 		top += height+2.0
 	var goal: String = Scoreboard.goal_text(game.mode).capitalize().replace(" To "," to ")
 	words(Vector2(right-420,goal_y),"%s  |  %s" % [goal,game.mode],12,Color(Style.GLOW,.82),HORIZONTAL_ALIGNMENT_RIGHT,420)
+
+## Who holds the hill, beside a crown and a dial of the time it has left. Below the health bar in the middle.
+func draw_hill(bounds: Vector2) -> void:
+	if game == null or game.mode != Matches.HILL or not game.objectives or game.round_end: return
+	var hill = game.objectives
+	var hub := Vector2(bounds.x*.5,90.0)
+	var moving: bool = hill.next >= 0
+	var mine: bool = hill.owner_team == actor.team and hill.owner_team >= 0
+	var here: bool = hill.current >= 0 and actor.alive and hill.within(actor.position,hill.current)
+	var beat := .5+.5*sin(Time.get_ticks_msec()*.012)
+	var tint: Color = HillStyle.side(hill.owner_team) if hill.current >= 0 else HillStyle.COMING
+	var status := "OPENS IN"
+	if hill.current >= 0:
+		if hill.contested:
+			status = "CONTESTED"
+			tint = UI.RED_TEAM.lerp(UI.BLUE_TEAM,smoothstep(.3,.7,beat))
+		elif hill.owner_team < 0: status = "HILL EMPTY"
+		elif mine: status = "YOU HOLD THE HILL" if here else "YOUR TEAM HOLDS"
+		else: status = "%s HOLDS" % ["RED","BLUE"][hill.owner_team]
+	var seconds := ceili(hill.clock)
+	var time := "%d:%02d" % [seconds/60,seconds%60]
+	if moving and hill.current >= 0: time = "MOVES IN %d" % seconds
+	Style.haze(self,Rect2(hub.x-170,hub.y-36,340,72),Color(Style.SHADE,.50))
+	for s: int in [-1,1]: Style.fading_line(self,PackedVector2Array([hub+Vector2(s*20,12),hub+Vector2(s*150,12)]),Color(tint,.75),.45)
+	draw_circle(hub,17,Color(.01,.05,.08,.72))
+	if mine and not hill.contested: Style.haze(self,Rect2(hub-Vector2(34,34),Vector2(68,68)),Color(tint,.20+.14*beat))
+	HillStyle.crown(self,hub+Vector2(0,1),8.4,Color(tint,.98))
+	HillStyle.dial(self,hub,17,hill.share(hill.next if hill.current < 0 else hill.current),Color(HillStyle.COMING.lerp(Color.WHITE,beat*.6) if moving else tint,.95))
+	words(hub+Vector2(-226,6),status,14,tint.lerp(Color.WHITE,.30),HORIZONTAL_ALIGNMENT_RIGHT,200,true)
+	words(hub+Vector2(26,6),time,14,HillStyle.COMING if moving else Style.GLOW,HORIZONTAL_ALIGNMENT_LEFT,-1,true)
 
 func draw_medals(center: Vector2) -> void:
 	# Below the reticle and out of the fight: newest nearest the middle, each landing with a small punch.
@@ -530,6 +564,7 @@ func _draw() -> void:
 	draw_damage_bearings(bounds)
 	draw_kill_feed()
 	draw_standing(bounds)
+	draw_hill(bounds)
 	draw_medals(center)
 	if not actor.alive:
 		draw_death(center)
