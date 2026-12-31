@@ -274,6 +274,8 @@ Clone this repository and open `project.godot` in the Godot 4.5 standard editor 
 
 The pictures and plans in `docs/` and the floors in `menu/floors/` come from the game itself. After moving a weapon, rebalancing one or changing a map, run `python tools/readme_art.py --godot <path to Godot>` (needs NumPy and Pillow) to remake them, then update the tables above.
 
+The soldier's body is generated too. Its shapes are in `tools/sculpt_soldier.py`, which writes `player/body/`. Run it with `--draft` while trying something out, then without. It takes about a minute, and the packages it needs are listed at the top of the file. The paint, metal and visor are in `look/soldier.gdshader`, and the poses in `player/soldier.gd`.
+
 The surface detail textures in `look/` are generated. To change them, edit and run `python tools/surface_maps.py` (needs NumPy and Pillow).
 
 If the Godot executable is on your PATH as `godot`, you can also run it from a terminal.

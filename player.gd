@@ -33,7 +33,7 @@ const GRENADE_LIMIT := 2
 const THROW_SPEED := 24.0
 const THROW_LIFT := 3.7
 # The helmet, measured from the neck joint. A sniper round through it always kills.
-const HEAD_CENTER := Vector3(0,.17,0)
+const HEAD_CENTER := Vector3(0,.16,0)
 const HEAD_RADIUS := .18
 const CAPACITY := {"br":36,"pistol":12,"shotgun":8,"rocket":2,"sniper":4,"sword":0,"smg":32,"repeater":26,"crystal":18}
 const BR_SHOT_INTERVAL := 1.0 / 15.0

@@ -18,7 +18,7 @@ const FOREARM := .253
 const WAIST := .165
 enum {STAND, MOVE, AIR}
 # Relaxed rifle stance: left boot leads, right boot trails and turns out. x, z, yaw.
-const STANCE := [Vector3(-.135,-.150,.06), Vector3(.165,.125,-.52)]
+const STANCE := [Vector3(-.130,-.165,.05), Vector3(.160,.140,-.40)]
 const KNEEL := [Vector3(-.150,-.205,.04), Vector3(.185,.285,-.30)]
 
 var hips := Node3D.new()
@@ -100,7 +100,6 @@ var slope := [Vector3.UP, Vector3.UP]
 func build(tint: Color, first_person: bool) -> void:
 	local_body = first_person
 	var paint := Armor.paint_for(tint)
-	var marking := Armor.TRIM
 	add_child(hips)
 	hips.add_child(impact_pivot)
 	impact_pivot.name = "UpperArmor"
@@ -129,43 +128,27 @@ func build(tint: Color, first_person: bool) -> void:
 		leg_nodes[2].set_meta("with",[toe])
 		arm_nodes[0].set_meta("with",[cap])
 	spine.set_meta("with",[waist])
-	_dress(paint,marking,first_person)
+	_dress(paint,first_person)
 	reset_pose()
 
-# Sculpting is slow enough to drop frames when someone joins, so each colour is only done once.
-static var wardrobe := {}
-
-func _dress(paint: Color, marking: Color, first_person: bool) -> void:
-	var joints: Array = [hips,waist,spine,head]
-	for side in 2: joints.append_array(legs[side]+arms[side]+[toes[side],kneecaps[side],pauldrons[side]])
-	var key := [paint,first_person]
-	if wardrobe.has(key):
-		for piece: Array in wardrobe[key]:
-			var mesh := MeshInstance3D.new()
-			mesh.mesh = piece[1]
-			mesh.material_override = piece[2]
-			mesh.cast_shadow = piece[3]
-			var parent: Node3D = joints[piece[0]]
-			if piece[4]:
-				parent = Node3D.new()
-				joints[piece[0]].add_child(parent)
-			parent.add_child(mesh)
-		return
-	Armor.pelvis(hips,paint)
-	Armor.abdomen(waist,paint,first_person)
-	Armor.torso(spine,paint,marking,first_person)
-	Armor.helmet(head,paint,first_person)
-	for side in 2:
-		Armor.leg(legs[side],toes[side],kneecaps[side],side*2-1,paint)
-		Armor.arm(arms[side],pauldrons[side],side*2-1,paint,marking,first_person)
-	var pieces := []
-	for i in joints.size():
-		for child in joints[i].get_children():
-			# The waist lining sits on a node of its own, which keeps it out of the ragdoll.
-			var apart: bool = child not in joints and not child is MeshInstance3D and child.get_child_count() == 1 and child.get_child(0) is MeshInstance3D
-			var mesh: Node = child.get_child(0) if apart else child
-			if mesh is MeshInstance3D: pieces.append([i,mesh.mesh,mesh.material_override,mesh.cast_shadow,apart])
-	wardrobe[key] = pieces
+func _dress(paint: Color, first_person: bool) -> void:
+	# Your own upper body only casts a shadow: the first-person arms stand in for it.
+	Armor.wear(hips,"pelvis",paint)
+	Armor.wear(waist,"waist",paint,first_person)
+	Armor.wear(spine,"chest",paint,first_person)
+	Armor.wear(head,"helmet",paint,first_person)
+	if first_person: Armor.lining(spine)
+	for i in 2:
+		var side := i*2-1
+		Armor.wear(legs[i][0],"thigh",paint,false,side)
+		Armor.wear(kneecaps[i],"knee",paint,false,side)
+		Armor.wear(legs[i][1],"shin",paint,false,side)
+		Armor.wear(legs[i][2],"boot",paint,false,side)
+		Armor.wear(toes[i],"toe",paint,false,side)
+		Armor.wear(pauldrons[i],"shoulder",paint,first_person,side)
+		Armor.wear(arms[i][0],"upper_arm",paint,first_person,side)
+		Armor.wear(arms[i][1],"forearm",paint,first_person,side)
+		Armor.glove(arms[i][2],side,first_person)
 
 func _joints(parent: Node3D) -> Array[Node3D]:
 	var joints: Array[Node3D] = []
@@ -575,7 +558,7 @@ func _place_hips(delta: float, here: Transform3D, yaw: float, weight: float, loa
 	var walk_drop := .030+.024*(1.0-support)
 	# Compression peaks just before mid-stance. Keep rising after toe-off.
 	var run_drop := .091+.043*cos(2.0*(phase-contact*PI*.84))
-	var ride := lerpf(.868,.897,weight)-lerpf(.492,.548,weight)*crouch-weight*lerpf(walk_drop,run_drop,run)*(1.0-.77*crouch)
+	var ride := lerpf(.904,.902,weight)-lerpf(.528,.553,weight)*crouch-weight*lerpf(walk_drop,run_drop,run)*(1.0-.77*crouch)
 	ride += (bounce[0] as float)*(1.0-.6*crouch)*(.55 if local_body else 1.0)+sin(breath)*.0025*(1.0-weight)
 	var swing := loading*lerpf(.13,.19,kick)*weight*(1.0-.40*crouch)
 	at.x += -cos(phase-contact*PI)*lerpf(.032,.026,run)*weight*moving
@@ -601,7 +584,7 @@ func _pose_leg(index: int, foot: Vector4, pitch: float, planted: bool) -> void:
 	var ankle := Vector3(foot.x,foot.y+ground[index],foot.z)
 	var inverse := hips.transform.affine_inverse()
 	# Knees track between the hips and the toes.
-	var pole := (inverse.basis*Vector3(0,.12,-1).rotated(Vector3.UP,lerp_angle(pelvis_yaw,foot.w,.62)))+Vector3(side*.16,0,0)
+	var pole := (inverse.basis*Vector3(0,.12,-1).rotated(Vector3.UP,lerp_angle(pelvis_yaw,foot.w,.62)))+Vector3(side*.07,0,0)
 	if crouch > .01 and index == 1: pole += Vector3(.34,.0,0)*crouch*(1.0-stride)
 	_place_limb(legs[index],Vector3(side*.122,0,0),inverse*ankle,pole,THIGH,SHIN,-1.0)
 	legs[index][2].basis = inverse.basis*boot
@@ -638,7 +621,7 @@ func _place_torso(look: float, weight: float, loading: float, backpedal: float) 
 	var bend := neck.get_angle()
 	if bend > .95: neck = Quaternion.IDENTITY.slerp(neck,.95/bend)
 	var settle := run*weight*.015*cos(2.0*phase-1.55)
-	head.transform = Transform3D(Basis(neck),Vector3(0,.493-.045*crouch+settle-.020*low_ready,.004-.012*aim_weight-.024*low_ready))
+	head.transform = Transform3D(Basis(neck),Vector3(0,.456-.045*crouch+settle-.020*low_ready,.004-.012*aim_weight-.024*low_ready))
 
 ## How the trunk drives the current strike or throw: pitch, yaw, roll.
 func _twist() -> Vector3:
