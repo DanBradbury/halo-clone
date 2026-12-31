@@ -3,7 +3,7 @@ extends Node
 signal servers_changed(entries: Array)
 
 const PORT := 27661
-const QUERY := "VECTORFALL/1 "
+const QUERY := "ARCBREAK/1 "
 var responder: PacketPeerUDP
 var scanner: PacketPeerUDP
 var info := {}

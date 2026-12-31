@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
 <defs><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16303d"/><stop offset="1" stop-color="#071016"/></linearGradient></defs>
 <rect width="256" height="256" rx="44" fill="url(#b)"/>
-<path d="M40 56h42l46 104 46-104h42L148 212h-40z" fill="#bfeeff"/>
-<path d="M104 40h48l-24 56z" fill="#ffb45e"/>
+<path d="M40 200h42l46-104 46 104h42L148 44h-40z" fill="#bfeeff"/>
+<path d="M104 216h48l-24-56z" fill="#ffb45e"/>
 </svg>

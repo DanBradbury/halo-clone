@@ -25,7 +25,7 @@ def await_log(process, path, marker, timeout=120):
 def lobby_counts(level, mode):
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
         probe.settimeout(2)
-        probe.sendto(b"VECTORFALL/1 test", ("127.0.0.1", 27661))
+        probe.sendto(b"ARCBREAK/1 test", ("127.0.0.1", 27661))
         data = json.loads(probe.recv(1024))
         assert data["nonce"] == "test" and data["map"] == level
         assert data["port"] == 27660 and data["mode"] == mode

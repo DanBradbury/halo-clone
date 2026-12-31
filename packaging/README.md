@@ -1,4 +1,4 @@
-# Vector Fall playtest distribution
+# Arcbreak playtest distribution
 
 ## Build the desktop clients
 
@@ -10,7 +10,7 @@ python packaging/build.py export --godot /path/to/godot
 
 To rebuild one platform, append `--platform windows`, `--platform linux`, or `--platform macos`. The export script stages fresh, separate OS depots under `build/content`. Use a POSIX host for staging the final Linux and macOS depots so executable permissions are retained. Stock macOS exports use ad hoc signing. Set the publisher's bundle ID, signing identity, and notarization options in the macOS preset for a signed public build. [Godot macOS export guide](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_macos.html)
 
-The **Build Vector Fall playtest** manual GitHub Actions workflow downloads the matching official editor and templates, exports all three platforms, and boots each client headlessly on its native OS. Download the `vector-fall-depots` artifact after all launch jobs pass. Extract its tarball into the checkout's `build` directory to restore the depot layout and permissions.
+The **Build Arcbreak playtest** manual GitHub Actions workflow downloads the matching official editor and templates, exports all three platforms, and boots each client headlessly on its native OS. Download the `arcbreak-depots` artifact after all launch jobs pass. Extract its tarball into the checkout's `build` directory to restore the depot layout and permissions.
 
 Raise `config/version` in `project.godot` for every build you give to players. Only matching versions can play together. Each depot carries the Steam libraries and `Third-party-licenses.txt`; the export fails if a Steam library is missing.
 
@@ -22,9 +22,9 @@ In the base game's **Associated Packages & DLC**, create the child Playtest appl
 
 | Depot | OS filter | Executable |
 | --- | --- | --- |
-| Windows x86-64 | Windows | `VectorFall.exe` |
-| Linux x86-64 | Linux + SteamOS | `VectorFall.x86_64` |
-| macOS universal | macOS | `VectorFall.app` |
+| Windows x86-64 | Windows | `Arcbreak.exe` |
+| Linux x86-64 | Linux + SteamOS | `Arcbreak.x86_64` |
+| macOS universal | macOS | `Arcbreak.app` |
 
 Generate the SteamPipe scripts using the actual numeric IDs from the child Playtest application. The argument names in angle brackets below represent the four values to substitute.
 

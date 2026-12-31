@@ -1,4 +1,4 @@
-# Vector Fall
+# Arcbreak
 
 A Godot 4.8 multiplayer arena FPS with four maps, nine weapons, bots and eight modes, for 2 to 16 players.
 
@@ -294,7 +294,7 @@ godot --path .
 
 ## Play a packaged build
 
-For the Windows playtest, extract the entire zip and run **VectorFall.exe** beside **VectorFall.pck**. If you have only the portable pack, run `godot --main-pack VectorFall.pck` with Godot 4.8. See the [packaging guide](packaging/README.md) to build desktop clients.
+For the Windows playtest, extract the entire zip and run **Arcbreak.exe** beside **Arcbreak.pck**. If you have only the portable pack, run `godot --main-pack Arcbreak.pck` with Godot 4.8. See the [packaging guide](packaging/README.md) to build desktop clients.
 
 ## Start or join a match
 

@@ -83,7 +83,7 @@ var theme_ui := Theme.new()
 func _ready() -> void:
 	layer = 50
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	config.load(save_file)
+	if config.load(save_file) == ERR_FILE_NOT_FOUND and save_file.begins_with("user://"): _bring_settings()
 	# Honor secondary bindings saved before grenades, and later a second type, were introduced.
 	for added: Array in [["grenade",range(KEY_G, KEY_Z + 1)],["switch_grenade",[KEY_C,KEY_V,KEY_X]+range(KEY_G, KEY_Z + 1)]]:
 		var occupied := []
@@ -121,6 +121,11 @@ func _ready() -> void:
 	ProjectSettings.set_setting("arena/show_fps",bool(config.get_value("video","show_fps",false)))
 	_dress()
 	show_home()
+
+## The game was called Vector Fall, and Godot keeps settings in a folder named after the game.
+## The next change saves them in the new one.
+func _bring_settings() -> void:
+	config.load(OS.get_user_data_dir().get_base_dir().path_join("Vector Fall").path_join(save_file.get_file()))
 
 ## Everything the menus are made of, in the look of the HUD.
 func _dress() -> void:
@@ -339,7 +344,7 @@ func _page(id: String, section: String) -> void:
 	margin.add_child(column)
 	var header := row(column)
 	header.add_child(Widgets.Mark.new())
-	label(header,"VECTOR FALL",17,TEXT).add_theme_font_override("font",Style.title_font())
+	label(header,"ARCBREAK",17,TEXT).add_theme_font_override("font",Style.title_font())
 	spacer(header)
 	caption(header,"%s   |   Playtest %s" % [section,ProjectSettings.get_setting("application/config/version","")],MUTED)
 	var gap := Control.new()
@@ -487,7 +492,7 @@ func show_home() -> void:
 	spacer(nav)
 	caption(nav,"Competitive arena shooter")
 	var name_size := clampi(roundi(get_viewport().get_visible_rect().size.y / 7.2),64,140)
-	var wordmark := title(nav,"Vector\nFall",name_size)
+	var wordmark := title(nav,"Arc\nBreak",name_size)
 	wordmark.add_theme_constant_override("line_spacing",-roundi(name_size*.66))
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 8

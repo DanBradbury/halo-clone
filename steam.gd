@@ -12,7 +12,7 @@ signal overlay_opened
 
 ## Valve's public sample app, for trying lobbies before the game has an ID of its own.
 const SAMPLE_APP := 480
-const GAME_KEY := "vectorfall"
+const GAME_KEY := "arcbreak"
 const ACCESS := {"Public": 2, "Friends only": 1}
 const WORLDWIDE := 3
 const EQUAL := 0
