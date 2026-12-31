@@ -11,6 +11,8 @@ const Armor = preload("res://player/soldier_mesh.gd")
 const Moves = preload("res://player/moves.gd")
 const THIGH := .445
 const SHIN := .405
+# Hip to ankle with the knee still slightly bent.
+const REACH := .8415
 const TOE_PIVOT := Vector3(0,-.070,-.112)
 const SOLE := .092
 const BICEP := .295
@@ -18,8 +20,9 @@ const FOREARM := .253
 const WAIST := .165
 enum {STAND, MOVE, AIR}
 # Relaxed rifle stance: left boot leads, right boot trails and turns out. x, z, yaw.
-const STANCE := [Vector3(-.135,-.150,.06), Vector3(.165,.125,-.52)]
-const KNEEL := [Vector3(-.150,-.205,.04), Vector3(.185,.285,-.30)]
+const STANCE := [Vector3(-.185,-.205,.10), Vector3(.200,.175,-.46)]
+# Down on the right knee, left shin upright.
+const KNEEL := [Vector3(-.165,-.330,.08), Vector3(.170,.150,-.22)]
 
 var hips := Node3D.new()
 var impact_pivot := Node3D.new()
@@ -38,6 +41,8 @@ var breath := 0.0
 var stride := 0.0
 var run := 0.0
 var kick := 0.0
+## How far the gun is lowered across the chest.
+var stow := 0.0
 var travel := Vector3.FORWARD
 var crouch := 0.0
 var airborne := 0.0
@@ -53,6 +58,10 @@ var was_grounded := true
 var local_body := false
 ## Menu pose, from shouldered to low ready.
 var low_ready := 0.0
+## Lets the gun sink to low ready by itself after a quiet spell. Off for posed figures.
+var relaxes := false
+var quiet := 0.0
+var calm := 0.0
 ## Set by an owner standing in a physics world: boots then follow ramps and steps.
 var probe := false
 
@@ -176,7 +185,7 @@ func _joints(parent: Node3D) -> Array[Node3D]:
 	return joints
 
 func reset_pose() -> void:
-	for id: String in ["phase","breath","stride","run","kick","crouch","airborne","aim_weight","action_time",
+	for id: String in ["phase","breath","stride","run","kick","stow","quiet","calm","crouch","airborne","aim_weight","action_time",
 			"spin","last_look","fall_speed","alert","draw","reload_clock","still"]: set(id,0.0)
 	pelvis_yaw = STANCE_YAW
 	since_shot = 9.0
@@ -233,6 +242,7 @@ func connect_blow() -> void:
 ## A hit from `direction` (pointing the way the blow travels, relative to the actor) rocks the body.
 func flinch(direction: Vector3, strength: float) -> void:
 	# Capped, so a burst cannot rock the head out of the capsule that shots are tested against.
+	alert = maxf(alert,1.2)
 	shove[1] = ((shove[1] as Vector3)+direction.limit_length(1.0)*strength*19.0).limit_length(21.0)
 
 func _spring(channel: Array, target: Variant, stiffness: float, damping: float, delta: float) -> void:
@@ -246,7 +256,7 @@ func _spring(channel: Array, target: Variant, stiffness: float, damping: float, 
 func _here() -> Transform3D:
 	return Transform3D(Basis(Vector3.UP,global_rotation.y),global_position) if is_inside_tree() else Transform3D.IDENTITY
 
-const STANCE_YAW := -.36
+const STANCE_YAW := -.30
 ## Metres per second downward. Ramps and low kerbs stay under it.
 const HARD_LANDING := 2.5
 
@@ -300,19 +310,23 @@ func pose(delta: float, motion: Vector3, grounded: bool, low: float, aim: bool, 
 	kick = run*(1.0-backpedal)
 	# Cadence climbs to a brisk walk, then a runner mostly lengthens the stride.
 	var cadence := lerpf(1.12,1.86,smoothstep(0,.55,stride))+stride*(.62*backpedal+.12*absf(travel.x))
+	# Short quick steps while crouched, or the trailing knee would scrape the floor.
+	cadence *= 1.0+.40*crouch
 	var walk_contact := lerpf(.62,.53,smoothstep(.2,.55,stride))
 	var distance := minf(speed,5.6)/cadence
 	# Never plant a boot further apart than the leg can cover, or it would skate.
 	var span := lerpf(.79,.865-.11*absf(travel.x),kick)
-	var longest := lerpf(span,.64,sqrt(backpedal))/maxf(distance,.01)
+	var longest := lerpf(span,.70,sqrt(backpedal))/maxf(distance,.01)
 	var contact := minf(minf(lerpf(walk_contact,.30,kick)+.04*run*backpedal+crouch*.12,.8),longest)
 	if mode == MOVE: phase = fposmod(phase+delta*cadence*TAU,TAU)
 	var weight := stride*(1.0-airborne)
+	_carry_gun(delta,weapon)
 
 	# Boots first, relative to the actor: x, y, z and yaw, with pitch kept apart.
 	if mode == STAND: _shuffle(delta,here,yaw)
 	var goals := [Vector4.ZERO,Vector4.ZERO]
-	var loaded := [false,false]
+	# How much of the body each boot holds up: 1 on the floor, 0 in mid-swing.
+	var loaded := [0.0,0.0]
 	var ease := exp(-delta*13.0)
 	for i in 2:
 		var foot: Array
@@ -329,7 +343,6 @@ func pose(delta: float, motion: Vector3, grounded: bool, low: float, aim: bool, 
 		var pitch: float = foot[1]+carry_pitch[i]
 		loaded[i] = foot[2]
 		_feel_ground(i,here,goals[i],delta)
-		shown[i] = goals[i]
 		shown_pitch[i] = pitch
 
 	var loading := sin(phase-contact*PI-.24*run)
@@ -339,11 +352,26 @@ func pose(delta: float, motion: Vector3, grounded: bool, low: float, aim: bool, 
 		var t := fposmod(phase/TAU+index*.5,1.0)
 		if t < contact: support = maxf(support,sin(PI*t/contact))
 	_place_hips(delta,here,yaw,weight,loading,support,contact,backpedal,goals,loaded)
-	for i in 2: _pose_leg(i,goals[i],shown_pitch[i],loaded[i])
+	for i in 2:
+		if loaded[i] < 1.0: goals[i] = _within_reach(i,goals[i])
+		shown[i] = goals[i]
+		_pose_leg(i,goals[i],shown_pitch[i],loaded[i] >= 1.0)
 	_place_torso(look,weight,loading,backpedal)
 	_pose_arms(look,weapon,weight)
 	if impact > HARD_LANDING: landed.emit()
 	was_grounded = grounded
+
+## Running ahead with nothing to shoot at, the gun rides lower and across the chest. Sidesteps keep it level.
+## It drops at leisure but comes up at once, and a jump leaves it where it was.
+func _carry_gun(delta: float, weapon: String) -> void:
+	var goal := kick*smoothstep(.35,.85,-travel.z)*stride if mode == MOVE else (stow if mode == AIR else 0.0)
+	var busy := alert > 0 or aim_weight > 0 or reload_clock > 0 or draw > 0
+	# Standing or walking about, the arms tire of aiming at nothing.
+	quiet = 0.0 if not relaxes or busy or absf(last_look) > .35 or crouch > .1 or mode == AIR else quiet+delta
+	var rested := .85*(1.0-run) if quiet > 1.6 and weapon not in ["rocket","sword","flag"] else 0.0
+	calm = move_toward(calm,rested,delta*(1.7 if rested > calm else (10.0 if busy else 4.0)))
+	if busy: goal = 0.0
+	stow = move_toward(stow,goal,delta*(2.4 if goal > stow else (14.0 if busy else 5.0)))
 
 ## Turns raw motion into the forces the springs react to.
 func _sense(delta: float, here: Transform3D, yaw: float, motion: Vector3, look: float, grounded: bool) -> void:
@@ -460,7 +488,7 @@ func _stand(i: int, here: Transform3D, yaw: float) -> Array:
 	var lift := sin(PI*u)*(.05+.10*minf(1.0,(step_from[i] as Vector3).distance_to(plant[i]))) if u < 1.0 else 0.0
 	# Kneeling rests the trailing leg on the ball of the foot.
 	var pitch := -.85*crouch*float(i) + (sin(TAU*u)*-.22 if u < 1.0 else 0.0)
-	return [Vector4(local.x,_sole(pitch)+lift,local.z,angle_difference(yaw,facing)),pitch,u >= 1.0]
+	return [Vector4(local.x,_sole(pitch)+lift,local.z,angle_difference(yaw,facing)),pitch,1.0 if u >= 1.0 else 0.0]
 
 ## Ankle height that keeps the lowest edge of the boot on the floor. The toe joint bends, so the boot rolls over its ball.
 func _sole(pitch: float) -> float:
@@ -487,6 +515,7 @@ func _gait(index: int, contact: float, distance: float) -> Array:
 	var offset: float
 	var lift := 0.0
 	var pitch: float
+	var bearing := 1.0
 	var forward_roll := -travel.z
 	if t < contact:
 		# The boot travels back exactly as fast as the actor advances during contact.
@@ -499,19 +528,21 @@ func _gait(index: int, contact: float, distance: float) -> Array:
 		pitch -= .30*smoothstep(.6,1.0,stance)*(1.0-absf(forward_roll))
 	else:
 		var swing := (t-contact)/(1.0-contact)
+		# The hips start down to meet the floor before the boot does, and let go of it gradually.
+		bearing = maxf(smoothstep(.62,1.0,swing),1.0-smoothstep(0.0,.25,swing))
 		# Walking: a low arc. Running: the heel folds up behind, the knee drives
 		# through high, the shin reaches forward and paws back into the next strike.
 		offset = ahead-span+_swing_offset(swing,span,distance-span)
-		var walk_lift := sin(PI*swing)*(.12-.05*crouch-.05*maxf(0,travel.z))
+		var walk_lift := sin(PI*swing)*(.10-.03*crouch-.03*maxf(0,travel.z))
 		var peak := lerpf(.48,.32,kick)
 		var arc := sin(PI*.5*minf(swing/peak,1.0))*(1.0-smoothstep(peak,1.0,swing))
-		var run_lift := arc*lerpf(.17,.32,kick)
+		var run_lift := arc*lerpf(.12,.36,kick)
 		lift = lerpf(walk_lift,run_lift,run)
 		pitch = -lerpf(.62,.80,kick)-.36*kick*smoothstep(0,.27,swing)
 		pitch = lerpf(pitch,lerpf(.24,.08,run),smoothstep(.27,.88,swing))*forward_roll
 		pitch -= .30*(1.0-smoothstep(.1,.8,swing))*(1.0-absf(forward_roll))
 	pitch *= stride
-	var track := lerpf(.140,.076,run)
+	var track := lerpf(.128,.088,run)
 	var ankle := Vector3(side*(track+.045*crouch+.03*absf(travel.x)),0,side*.035*(1.0-run)).rotated(Vector3.UP,pelvis_yaw)
 	ankle += travel*offset
 	var yaw := pelvis_yaw-side*.07
@@ -519,7 +550,7 @@ func _gait(index: int, contact: float, distance: float) -> Array:
 	var pivot := Vector3(0,-SOLE,.098) if pitch > 0 else TOE_PIVOT
 	var roll := pivot.z*(1.0-cos(pitch))-pivot.y*sin(pitch)
 	ankle += Vector3.BACK.rotated(Vector3.UP,yaw)*roll*(1.0-smoothstep(.0,.31,lift))
-	return [Vector4(ankle.x,_sole(pitch)+lift*stride,ankle.z,yaw),pitch,t < contact]
+	return [Vector4(ankle.x,_sole(pitch)+lift*stride,ankle.z,yaw),pitch,bearing]
 
 ## Airborne legs: one knee drives up on the way out, both gather at the top and reach for the ground coming down.
 func _hang(index: int, climb: float) -> Array:
@@ -527,14 +558,14 @@ func _hang(index: int, climb: float) -> Array:
 	var down := smoothstep(.5,-5.5,climb)
 	var peak := 1.0-maxf(up,down)
 	var lead := index == 0
-	var rise := Vector3(-.115,.34,-.20) if lead else Vector3(.125,.13,.24)
-	var gather := Vector3(-.130,.30,-.08) if lead else Vector3(.140,.24,.14)
-	var reach := Vector3(-.150,.115,-.16) if lead else Vector3(.160,.100,.06)
+	var rise := Vector3(-.120,.36,-.22) if lead else Vector3(.130,.09,.30)
+	var gather := Vector3(-.140,.27,-.17) if lead else Vector3(.150,.22,.33)
+	var reach := Vector3(-.165,.070,-.20) if lead else Vector3(.180,.060,.12)
 	var at := (rise*up+gather*peak+reach*down)/(up+peak+down)
 	at.y = lerpf(at.y,.16,crouch*.7)
 	at += travel*-.05*stride
-	var pitch := (-.25 if lead else -.95)*up+(-.35 if lead else -.75)*peak+.10*down
-	return [Vector4(at.x,at.y,at.z,pelvis_yaw-(-.06 if lead else .12)),pitch,false]
+	var pitch := (-.20 if lead else -1.05)*up+(-.30 if lead else -1.00)*peak+(.05 if lead else -.35)*down
+	return [Vector4(at.x,at.y,at.z,pelvis_yaw-(-.06 if lead else .12)),pitch,0.0]
 
 func _feel_ground(i: int, here: Transform3D, foot: Vector4, delta: float) -> void:
 	var height := 0.0
@@ -567,32 +598,48 @@ func _place_hips(delta: float, here: Transform3D, yaw: float, weight: float, loa
 			if step[i] < 1.0: at += Vector3(goals[1-i].x,0,goals[1-i].z)*.22*sin(PI*step[i])
 	elif mode == MOVE:
 		# Turn the hips into a sidestep while the shoulders keep the weapon on target.
-		turn = -travel.x*(1.06-.25*backpedal)-.10*(1.0-run)*(1.0-absf(travel.x))
+		turn = -travel.x*(.92-.25*backpedal)-.10*(1.0-run)*(1.0-absf(travel.x))
 	else:
 		turn = -.18
 	pelvis_yaw = lerp_angle(pelvis_yaw,turn,1.0-exp(-delta*(12.0 if mode == MOVE else 15.0)))
 	# A walker vaults over the planted leg; a runner sinks into it and floats between steps.
-	var walk_drop := .030+.024*(1.0-support)
+	var walk_drop := .012+.055*(1.0-support)
 	# Compression peaks just before mid-stance. Keep rising after toe-off.
-	var run_drop := .091+.043*cos(2.0*(phase-contact*PI*.84))
-	var ride := lerpf(.868,.897,weight)-lerpf(.492,.548,weight)*crouch-weight*lerpf(walk_drop,run_drop,run)*(1.0-.77*crouch)
+	var run_drop := lerpf(.070,.080,kick)+lerpf(.020,.030,kick)*cos(2.0*(phase-contact*PI*.84))
+	var ride := lerpf(.912,.918,weight)-lerpf(.525,.335,weight)*crouch-weight*lerpf(walk_drop,run_drop,run)*(1.0-.77*crouch)
 	ride += (bounce[0] as float)*(1.0-.6*crouch)*(.55 if local_body else 1.0)+sin(breath)*.0025*(1.0-weight)
 	var swing := loading*lerpf(.13,.19,kick)*weight*(1.0-.40*crouch)
 	at.x += -cos(phase-contact*PI)*lerpf(.032,.026,run)*weight*moving
 	at += Vector3(lean[0].x,0,lean[0].z)*-.05+Vector3(shove[0].x,0,shove[0].z)*.05
-	at.z += .06*crouch
+	# A lean from the hips is balanced by sitting back a little over the heels.
+	at.z += lerpf(.030*(1.0-weight),.055,crouch)
 	# Stand on the ground the boots found, no higher than both planted legs can reach.
 	var tall: float = ride+(ground[0]+ground[1])*.5+absf(ground[0]-ground[1])*.10
 	at.y = tall
-	var frame := Basis.from_euler(Vector3(-.07*kick*weight-.10*crouch,pelvis_yaw+swing,-loading*lerpf(.040,.062,run)*weight-lean[0].x*.05))
+	var frame := Basis.from_euler(Vector3(-.08*(1.0-weight)*(1.0-crouch)-(.05+.09*kick)*weight-.10*crouch,pelvis_yaw+swing,-loading*lerpf(.040,.062,run)*weight-lean[0].x*.05))
 	for i in 2:
-		if not loaded[i]: continue
+		if loaded[i] <= 0: continue
 		var socket := frame*Vector3((i*2-1)*.122,0,0)
 		var gap := Vector2(goals[i].x-at.x-socket.x,goals[i].z-at.z-socket.z).length()
-		at.y = minf(at.y,goals[i].y+ground[i]+sqrt(maxf(.01,.8415*.8415-gap*gap))-socket.y)
+		var limit: float = goals[i].y+ground[i]+sqrt(maxf(.01,REACH*REACH-gap*gap))-socket.y
+		at.y = _soft_min(at.y,lerpf(tall+.06,limit,loaded[i]),lerpf(.015,.06,weight))
 	# Past a point let the heel lift instead: sinking further would carry the head out of the capsule.
-	at.y = maxf(at.y,tall-.06)
+	at.y = maxf(at.y,tall-.075)
 	hips.transform = Transform3D(frame,at)
+
+## The lower of the two, rounding off the corner where they cross.
+func _soft_min(a: float, b: float, width: float) -> float:
+	var near := maxf(width-absf(a-b),0)/width
+	return minf(a,b)-near*near*width*.25
+
+## A boot in the air follows the hips rather than stretching the leg straight.
+func _within_reach(index: int, foot: Vector4) -> Vector4:
+	var socket := hips.transform*Vector3((index*2-1)*.122,0,0)
+	var offset := Vector3(foot.x,foot.y+ground[index],foot.z)-socket
+	var excess := offset.length()-REACH
+	if excess <= 0: return foot
+	var pull := offset.normalized()*excess
+	return Vector4(foot.x-pull.x,foot.y-pull.y,foot.z-pull.z,foot.w)
 
 func _pose_leg(index: int, foot: Vector4, pitch: float, planted: bool) -> void:
 	var side := index*2-1
@@ -601,8 +648,9 @@ func _pose_leg(index: int, foot: Vector4, pitch: float, planted: bool) -> void:
 	var ankle := Vector3(foot.x,foot.y+ground[index],foot.z)
 	var inverse := hips.transform.affine_inverse()
 	# Knees track between the hips and the toes.
-	var pole := (inverse.basis*Vector3(0,.12,-1).rotated(Vector3.UP,lerp_angle(pelvis_yaw,foot.w,.62)))+Vector3(side*.16,0,0)
-	if crouch > .01 and index == 1: pole += Vector3(.34,.0,0)*crouch*(1.0-stride)
+	var pole := (inverse.basis*Vector3(0,.12,-1).rotated(Vector3.UP,lerp_angle(pelvis_yaw,foot.w,.72)))+Vector3(side*lerpf(.20,.10,stride),0,0)
+	# The kneeling leg folds down toward the floor instead of up in front.
+	if crouch > .01 and index == 1: pole += Vector3(.10,-1.5,0)*crouch*(1.0-stride)
 	_place_limb(legs[index],Vector3(side*.122,0,0),inverse*ankle,pole,THIGH,SHIN,-1.0)
 	legs[index][2].basis = inverse.basis*boot
 	# A knee guard rides the patella as the shin folds back under the thigh.
@@ -614,15 +662,16 @@ func _pose_leg(index: int, foot: Vector4, pitch: float, planted: bool) -> void:
 	toes[index].rotation.x = clampf(-pitch*lerpf(1.0,.35,release),-.15,.85)
 
 func _place_torso(look: float, weight: float, loading: float, backpedal: float) -> void:
-	var calm := .35 if local_body else 1.0
+	var share := .35 if local_body else 1.0
+	var rest := maxf(low_ready,smoothstep(0,1,calm))
 	var swing := lerpf(loading,-cos(phase-.12),run)*lerpf(.13,.24,kick)*weight*(1.0-.40*crouch)
-	var charge := (.10+.15*kick)*maxf(0.0,-travel.z)-.08*backpedal
-	var tilt: float = -.055-.075*low_ready-.74*crouch-charge*weight-.032*sin(2.0*phase-.75)*kick*weight+(bounce[0] as float)*1.5+lean[0].z*.30+sin(breath)*.010
+	var charge := (.08+.20*kick)*maxf(0.0,-travel.z)-.05*backpedal
+	var tilt: float = -.150*(1.0-rest)-.090*rest-lerpf(.50,.94,weight)*crouch-charge*weight-.032*sin(2.0*phase-.75)*kick*weight+(bounce[0] as float)*1.5+lean[0].z*.30+sin(breath)*.010
 	tilt += .36*look*(1.0-.4*crouch)+.050*(recoil[0] as float)-airborne*.08
 	var blade := lerpf(-.30,-.10,run*(1.0-aim_weight))
 	var roll: float = -travel.x*weight*.09+loading*.045*weight-lean[0].x*.20+sin(breath*.5)*.006
 	var twist := _twist()
-	var facing := Vector3(tilt*(calm if tilt < 0 else 1.0)+shove[0].z*.32+twist.x,blade-swing*.65-spin*.012-(recoil[0] as float)*.10-shove[0].x*.18+twist.y,roll-shove[0].x*.26+twist.z)
+	var facing := Vector3(tilt*(share if tilt < 0 else 1.0)+shove[0].z*.32+twist.x,blade-swing*.65-spin*.012-(recoil[0] as float)*.10-shove[0].x*.18+twist.y,roll-shove[0].x*.26+twist.z)
 	var chest := Basis.from_euler(facing)
 	var base := hips.basis
 	# Split the difference between hips and chest over two joints so the trunk bends instead of hinging.
@@ -638,7 +687,7 @@ func _place_torso(look: float, weight: float, loading: float, backpedal: float) 
 	var bend := neck.get_angle()
 	if bend > .95: neck = Quaternion.IDENTITY.slerp(neck,.95/bend)
 	var settle := run*weight*.015*cos(2.0*phase-1.55)
-	head.transform = Transform3D(Basis(neck),Vector3(0,.493-.045*crouch+settle-.020*low_ready,.004-.012*aim_weight-.024*low_ready))
+	head.transform = Transform3D(Basis(neck),Vector3(0,.493-.045*crouch+settle-.020*rest,.004-.012*aim_weight-.024*rest))
 
 ## How the trunk drives the current strike or throw: pitch, yaw, roll.
 func _twist() -> Vector3:
@@ -654,8 +703,6 @@ func _pose_arms(look: float, weapon: String, weight: float) -> void:
 	var chest := hips.basis*spine.basis
 	var inverse := chest.inverse()
 	var elevation := clampf(look,-1.25,1.25)
-	# Running with nothing to shoot at, the gun rides lower and across the chest.
-	var stow := kick*weight*(1.0-aim_weight)*float(reload_clock <= 0)*(1.0-clampf(alert*3.0,0,1))
 	var carried := weight*(1.0-aim_weight)
 	var turn := Vector3(elevation,0,0)+(sway[0] as Vector3)*(1.0-.5*aim_weight)
 	# Let the weapon lag the opposite shoulder and absorb the vertical impulse at the elbows.
@@ -667,8 +714,9 @@ func _pose_arms(look: float, weapon: String, weight: float) -> void:
 	turn.z -= kicked*.05
 	# The stock sits in the shoulder; it rides up to the cheek when aiming.
 	var at := Vector3(.142,.322,-.150)+Vector3(-.030,.082,.015)*aim_weight+Vector3(-.030,-.030,-.010)*stow
-	turn += Vector3(-.48,.74,.09)*low_ready
-	at += Vector3(-.015,-.035,-.046)*low_ready
+	var rest := maxf(low_ready,smoothstep(0,1,calm))
+	turn += Vector3(-.48,.74,.09)*rest
+	at += Vector3(-.015,-.035,-.046)*rest
 	at += Vector3(.020*sin(phase),lerpf(.012*cos(2.0*phase),.024*sin(2.0*phase-.56),run),.026*pump*run)*carried
 	at.y += sin(breath)*.004+(bounce[0] as float)*-.22
 	var slide := Vector3(0,0,kicked*.085)

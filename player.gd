@@ -236,6 +236,7 @@ func _ready() -> void:
 	avatar.landed.connect(_landed)
 	add_child(avatar)
 	avatar.probe = DisplayServer.get_name() != "headless"
+	avatar.relaxes = true
 	world_mount = avatar.weapon_mount
 	avatar.visible = true
 	add_child(camera)

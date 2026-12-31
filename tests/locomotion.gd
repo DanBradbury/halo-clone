@@ -23,6 +23,10 @@ func run() -> void:
 			"Cached boots must flex at the same point on the sole")
 	for i in 24:
 		check_run(runner,Vector3.FORWARD.rotated(Vector3.UP,TAU*i/24.0))
+	check_stand(runner)
+	for i in 8:
+		check_crouch(runner,Vector3.FORWARD.rotated(Vector3.UP,TAU*i/8.0))
+	check_gun(runner)
 	for message in failures: push_error(message)
 	print("Locomotion: %d failures" % failures.size())
 	quit(int(not failures.is_empty()))
@@ -59,3 +63,44 @@ func check_run(body: Soldier, direction: Vector3) -> void:
 		var wrist := body.weapon_mount.to_local(body.arms[0][2].global_position)
 		expect(wrist.distance_to(Soldier.Moves.SUPPORT.br) < .001,"Hand left the rifle running %s" % direction)
 	expect(planted.min() > 10 and flight > 10,"Missing stance or flight running %s" % direction)
+
+func bend(body: Soldier, i: int) -> float:
+	var knee: Vector3 = body.legs[i][1].position
+	return rad_to_deg(PI-(body.legs[i][0].position-knee).angle_to(body.legs[i][2].position-knee))
+
+func check_stand(body: Soldier) -> void:
+	body.reset_pose()
+	for tick in 60: body.pose(STEP,Vector3.ZERO,true,0.0,false,0,"br",0)
+	for i in 2: expect(bend(body,i) > 8 and bend(body,i) < 32,"Standing with a knee bent %d degrees" % bend(body,i))
+	expect(absf(body.legs[0][2].global_position.x-body.legs[1][2].global_position.x) > .3,"Standing with the boots together")
+
+func check_crouch(body: Soldier, direction: Vector3) -> void:
+	for moving in [false,true]:
+		body.reset_pose()
+		var velocity := direction*Pilot.CROUCH_SPEED*float(moving)
+		for tick in 150:
+			body.position += velocity*STEP
+			body.pose(STEP,velocity,true,1.0,false,0,"br",0)
+			if tick < 60: continue
+			for i in 2: expect(body.legs[i][1].global_position.y > .02,"Knee sank into the floor crouching %s" % velocity)
+
+## The gun is carried low on a run and level on a sidestep, and a shot brings it straight back up.
+func check_gun(body: Soldier) -> void:
+	var dip := func(velocity: Vector3, ticks: int) -> float:
+		for tick in ticks:
+			body.position += velocity*STEP
+			body.pose(STEP,velocity,true,0.0,false,0,"br",0)
+		return -(-body.weapon_mount.global_basis.z).y
+	body.reset_pose()
+	expect(dip.call(Vector3.RIGHT*Pilot.RUN,60) < .1,"Gun dropped on a sidestep")
+	expect(dip.call(Vector3.FORWARD*Pilot.RUN,60) > .2,"Gun stayed level on a run")
+	body.play_action("br")
+	expect(dip.call(Vector3.FORWARD*Pilot.RUN,8) < .1,"Gun was slow to come up")
+	# Only players in a match tire of aiming at nothing.
+	expect(dip.call(Vector3.ZERO,240) < .1,"A posed figure lowered its gun")
+	body.relaxes = true
+	expect(dip.call(Vector3.ZERO,60) < .1,"Gun sank at once")
+	expect(dip.call(Vector3.ZERO,180) > .3,"Gun stayed up with nothing to shoot at")
+	body.play_action("br")
+	expect(dip.call(Vector3.ZERO,10) < .15,"Gun was slow to come up from rest")
+	body.relaxes = false
