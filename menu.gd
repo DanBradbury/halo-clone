@@ -21,7 +21,7 @@ const PREVIEWS := {
 	Matches.ORIGINAL: "res://menu/the_arena.jpg", Matches.TEMPLE: "res://menu/four_shrines.jpg",
 	Matches.JUNGLE: "res://menu/overgrowth.jpg", Matches.SLIPSTREAM: "res://menu/slipstream.jpg"}
 const BLURB := {
-	Matches.ORIGINAL: "Coastal platform with three exposed perches. 2 to 10 players.",
+	Matches.ORIGINAL: "Dueling ground on the sea. Two mirrored bases, one reactor. 2 to 10 players.",
 	Matches.TEMPLE: "Storm-lit temple with gates and lifts. Best with 6 to 8 players, up to 16.",
 	Matches.JUNGLE: "Four jungle districts on three floors. Best with 6 to 8 players, up to 16.",
 	Matches.SLIPSTREAM: "Wind station with enclosed halls and exposed sky bridges. Best with 8 to 16 players."}

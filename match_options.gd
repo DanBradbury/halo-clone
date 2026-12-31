@@ -42,7 +42,7 @@ static func modes(map_name: String) -> Array:
 		TEMPLE: return ["Slayer",HILL,"Oddball","Capture the Flag",SHOTTY_SNIPER,SHOTTIES_SWORDS,ROCKETS_GRENADES]
 		JUNGLE: return ["Death Match","Team Death Match",HILL,"Oddball","Capture the Flag",SHOTTY_SNIPER,SHOTTIES_SWORDS,ROCKETS_GRENADES]
 		SLIPSTREAM: return ["Death Match","Team Death Match",HILL,"Oddball",SHOTTY_SNIPER,SHOTTIES_SWORDS,ROCKETS_GRENADES]
-	return ["Death Match","Team Death Match",HILL,SHOTTY_SNIPER,SHOTTIES_SWORDS,ROCKETS_GRENADES]
+	return ["Death Match","Team Death Match",HILL,"Oddball","Capture the Flag",SHOTTY_SNIPER,SHOTTIES_SWORDS,ROCKETS_GRENADES]
 
 ## The recorded call that opens a round. Custom modes have none of their own and use Slayer's.
 static func announcement(mode: String) -> String:

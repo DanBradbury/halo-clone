@@ -76,7 +76,7 @@ func sticking() -> void:
 	me.prefers_sticky = false
 	expect(me.sticky_next(),"did not fall back to stickies")
 	# On a player: it rides along, then kills through a full shield.
-	var spot := Vector3(17,.1,-8)
+	var spot := Vector3(21.4,.1,4)
 	await fresh(spot,spot+Vector3(0,0,-6))
 	me.throw_frag()
 	expect(me.stickies == 1 and me.grenades == 2,"threw the wrong grenade")
@@ -87,7 +87,7 @@ func sticking() -> void:
 	expect(bomb.host == foe,"did not stick to a player")
 	expect(foe.shield == 80,"sticking alone did damage")
 	var gap: float = bomb.global_position.distance_to(foe.global_position)
-	foe.position += Vector3(2,0,1)
+	foe.position += Vector3(-2,0,1)
 	foe.rotation.y = 2.0
 	await tick(2)
 	expect(absf(bomb.global_position.distance_to(foe.global_position)-gap) < .02,"did not follow whoever it is on")
@@ -97,7 +97,7 @@ func sticking() -> void:
 	expect(not foe.alive and foe.death_cause == "sticky_grenade","someone stuck survived: %s" % foe.death_cause)
 	expect(me.active_grenades.is_empty() and me.alive,"grenade left behind")
 	# A level throw carries far enough to hit someone ten metres off.
-	await fresh(Vector3(18.5,.1,4),Vector3(18.5,.1,-6))
+	await fresh(Vector3(21.4,.1,8),Vector3(21.4,.1,-2))
 	me.throw_frag()
 	bomb = thrown()
 	for i in 60:
@@ -140,9 +140,9 @@ func sticking() -> void:
 	box.shape = BoxShape3D.new()
 	box.shape.size = Vector3(8,6,.5)
 	wall.add_child(box)
-	wall.position = Vector3(17,3,-13)
+	wall.position = Vector3(21.4,3,-1)
 	game.arena.add_child(wall)
-	await fresh(spot,Vector3(19.5,.1,-11))
+	await fresh(spot,Vector3(18.9,.1,1))
 	me.throw_frag()
 	bomb = thrown()
 	for i in 60:
@@ -245,14 +245,14 @@ func bots() -> void:
 	var threw := 0
 	var causes := {}
 	for life in 8:
-		me.respawn_at(Vector3(17,.1,-8),0)
-		foe.respawn_at(Vector3(17,.1,3),0)
+		me.respawn_at(Vector3(21.4,.1,7),0)
+		foe.respawn_at(Vector3(21.4,.1,-4),0)
 		foe.set_physics_process(true)
 		brain.set_physics_process(true)
 		var before: int = foe.grenade_serial
 		for i in 1200:
 			if not me.alive: break
-			if not foe.alive: foe.respawn_at(Vector3(17,.1,3),0)
+			if not foe.alive: foe.respawn_at(Vector3(21.4,.1,-4),0)
 			me.shield = maxf(me.shield,20)
 			await physics_frame
 		threw += foe.grenade_serial-before

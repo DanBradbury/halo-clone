@@ -62,7 +62,8 @@ func run() -> void:
 		await check_pick("Map from %d" % at,"",at,func(): return menu.host_map != "")
 		# At the very top the modes are still below the fold.
 		if at > 0: await check_pick("Mode from %d" % at,"Death Match",at,func(): return menu.host_mode == "Death Match")
-		await check_pick("Size from %d" % at,"6",at,func(): return menu.host_size == 6)
+		# Scrolled to the very end, the sizes are above the top of the page.
+		if at < 9999: await check_pick("Size from %d" % at,"6",at,func(): return menu.host_size == 6)
 	menu.show_browser()
 	menu.new_match()
 	menu.choose_size(4)

@@ -65,7 +65,7 @@ func check_clean() -> void:
 	var spots: Array = Armory.LEVELS[Matches.ORIGINAL].armory()
 	var plain := Matches.preset("Death Match",spots)
 	expect(Matches.clean({},"Death Match",spots) == plain,"An empty setup changed something")
-	expect(Matches.clean({"guns": ["br","br"],"grenades": "x","stickies": 90,"pads": {"rocket": ["nuke",5],"sword": ["br",-1],"sniper": 3,"odd": ["br",5]}},"Death Match",spots)
+	expect(Matches.clean({"guns": ["br","br"],"grenades": "x","stickies": 90,"pads": {"rocket_0": ["nuke",5],"sword_0": ["br",-1],"sniper_0": 3,"odd": ["br",5]}},"Death Match",spots)
 		== {"guns": ["br","pistol"],"grenades": 2,"stickies": 2,"pads": plain.pads},"Nonsense got through")
 	for i in 200:
 		var hand := Matches.draw([Matches.RANDOM,"sword"])

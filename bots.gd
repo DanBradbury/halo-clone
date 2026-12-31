@@ -3,11 +3,6 @@ extends Node
 # Runs only on the host. The parent Player handles collision, weapon timing, damage,
 # presentation and replication exactly as it does for a connected client.
 const Player = preload("res://player.gd")
-const PATROL_POINTS := [
-	Vector3(0, 0, 0), Vector3(-19, 0, -6), Vector3(19, 0, 6),
-	Vector3(-26, 0, 5), Vector3(26, 0, -5), Vector3(-8, 4.8, -14),
-	Vector3(8, 4.8, 14), Vector3(6, 0, -6), Vector3(-6, 0, 6),
-]
 const DIFFICULTIES: Array = preload("res://match_options.gd").BOT_DIFFICULTIES
 # Insane is the original tuning. Lower levels react later, track a strafing target
 # with a lag (so movement beats their aim), wobble more, turn slower and pause between bursts.
@@ -46,7 +41,6 @@ var link_goal := Vector3.INF
 var link_entry := Vector3.INF
 var link_kind := ""
 var link_time := 0.0
-var temple := false
 var difficulty := "Insane"
 var profile: Dictionary = PROFILES.Insane
 var aim_point := Vector3.INF
@@ -58,7 +52,6 @@ var grenade_in := 0.0
 
 func _ready() -> void:
 	actor = get_parent()
-	temple = arena.has_method("transit_tick")
 	set_difficulty(difficulty)
 	process_physics_priority = -5
 	rng.seed = absi(actor.peer_id) * 1439 + 7171
@@ -72,12 +65,11 @@ func _bake_routes() -> void:
 	mesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	mesh.geometry_collision_mask = 1
 	mesh.agent_height = 2.0
-	if temple:
-		mesh.cell_height = .125
-		mesh.cell_size = arena.nav_cell
-		mesh.agent_max_climb = .375
-		mesh.edge_max_error = .6
-	mesh.agent_radius = .375 if temple else .5
+	mesh.cell_height = .125
+	mesh.cell_size = arena.nav_cell
+	mesh.agent_max_climb = .375
+	mesh.edge_max_error = .6
+	mesh.agent_radius = .375
 	mesh.filter_walkable_low_height_spans = true
 	var source := NavigationMeshSourceGeometryData3D.new()
 	NavigationServer3D.parse_source_geometry_data(mesh, source, arena)
@@ -188,9 +180,8 @@ func _plan() -> void:
 		objective_goal = objective.bot_goal(actor)
 		if is_instance_valid(target) and objective_goal.is_finite() and position.distance_to(target.position) < 16.0 and not objective.bot_hurries(actor,objective_goal):
 			objective_goal = Vector3.INF
-	if temple:
-		var game = arena.get_parent()
-		if game.has_method("_take"): game._take(actor.peer_id)
+	var game = arena.get_parent()
+	if game.has_method("_take"): game._take(actor.peer_id)
 	if objective_goal.is_finite():
 		goal = objective_goal
 	elif is_instance_valid(target):
@@ -217,12 +208,11 @@ func _plan() -> void:
 		goal = last_seen
 	else:
 		if patrol_left <= 0.0 or position.distance_squared_to(patrol_goal) < 3.0:
-			var patrol: Array = arena.patrol_points if temple else PATROL_POINTS
+			var patrol: Array = arena.patrol_points
 			patrol_goal = patrol[rng.randi_range(0, patrol.size() - 1)]
-			# Crossing one of the large maps takes longer.
-			patrol_left = rng.randf_range(8.0, 14.0) * (1.9 if temple else 1.0)
+			patrol_left = rng.randf_range(15.0, 27.0)
 		goal = patrol_goal
-	route = NavigationServer3D.map_get_path(navigation_map, position, goal, true,3 if temple else 1)
+	route = NavigationServer3D.map_get_path(navigation_map, position, goal, true, 3)
 	waypoint = 1
 
 func _follow_route() -> Vector3:
@@ -233,7 +223,7 @@ func _follow_route() -> Vector3:
 		var miss := left-actor.velocity*_landing_time(actor.velocity.y,left.y)
 		miss.y = 0
 		return miss.limit_length(1.0) if miss.length() > .5 else Vector3.ZERO
-	if temple and link_time > 0:
+	if link_time > 0:
 		var to_exit := link_goal-actor.position
 		var flat := Vector3(to_exit.x,0,to_exit.z)
 		if link_kind == "jump" and not actor.is_on_floor():
@@ -250,23 +240,22 @@ func _follow_route() -> Vector3:
 		replan_in = 0
 		return Vector3.ZERO
 	while waypoint < route.size():
-		if temple:
-			for link in arena.travel_links:
-				if actor.position.distance_to(link.from) > .83: continue
-				if link.kind == "jump" and not actor.is_on_floor(): continue
-				var next := mini(waypoint+1,route.size()-1)
-				if route[waypoint].distance_to(link.to) > .85 and route[next].distance_to(link.to) > .85: continue
-				link_goal = link.to
-				link_kind = link.kind
-				link_entry = link.from
-				link_time = 1.75 if link.kind == "lift" else 1.35
-				if link.kind == "cannon": link_time = link.seconds+1.0
-				if link.kind == "jump":
-					link_time = _landing_time(Player.JUMP_SPEED,link_goal.y-actor.position.y) + .30
-					actor.perform_action("jump")
-				var toward: Vector3 = link.to-actor.position
-				if link.kind in ["gate","lift","cannon"]: toward = link.from-actor.position
-				return Vector3(toward.x,0,toward.z).normalized()
+		for link in arena.travel_links:
+			if actor.position.distance_to(link.from) > .83: continue
+			if link.kind == "jump" and not actor.is_on_floor(): continue
+			var next := mini(waypoint+1,route.size()-1)
+			if route[waypoint].distance_to(link.to) > .85 and route[next].distance_to(link.to) > .85: continue
+			link_goal = link.to
+			link_kind = link.kind
+			link_entry = link.from
+			link_time = 1.75 if link.kind == "lift" else 1.35
+			if link.kind == "cannon": link_time = link.seconds+1.0
+			if link.kind == "jump":
+				link_time = _landing_time(Player.JUMP_SPEED,link_goal.y-actor.position.y) + .30
+				actor.perform_action("jump")
+			var toward: Vector3 = link.to-actor.position
+			if link.kind in ["gate","lift","cannon"]: toward = link.from-actor.position
+			return Vector3(toward.x,0,toward.z).normalized()
 		var to_waypoint: Vector3 = route[waypoint] - actor.global_position
 		to_waypoint.y = 0
 		if to_waypoint.length_squared() > 0.16:

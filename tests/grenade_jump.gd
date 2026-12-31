@@ -7,7 +7,7 @@ const Matches = preload("res://match_options.gd")
 const Pilot = preload("res://player.gd")
 const STEP := 1.0/60.0
 # Open sky, away from the middle of The Arena.
-const SPOT := Vector3(17,.1,-8)
+const SPOT := Vector3(21.4,.1,4)
 var failures: Array[String] = []
 var game
 var me
