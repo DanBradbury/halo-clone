@@ -1,6 +1,7 @@
 extends "res://arena.gd"
 ## Shared by the large maps: building blocks, lifts, gates, bot links, spawn choice and objective homes.
-## Everything is placed in local coordinates; `_quarter` turns them, so a map can build one side and repeat it.
+## Everything is placed in local coordinates. `_quarter` turns them and `_side` mirrors them, so a map can build
+## one part and repeat it.
 
 const Lift = preload("res://look/lift.gd")
 const ManCannon = preload("res://look/man_cannon.gd")
@@ -36,6 +37,8 @@ var old_nav_cell := Vector2.ZERO
 # These maps are large; a slightly coarser grid keeps hosting them quick.
 var nav_cell := .1875
 var _quarter := 0
+## -1 swaps east and west.
+var _side := 1
 var _unboxed := {}
 
 func _ready() -> void:
@@ -57,14 +60,18 @@ func _tune_navigation() -> void:
 static func turn(p: Vector3, q: int) -> Vector3:
 	return p.rotated(Vector3.UP,q*PI/2)
 
+func _at(p: Vector3) -> Vector3:
+	return turn(Vector3(p.x*_side,p.y,p.z),_quarter)
+
 func _turned(rotation_rads: Vector3) -> Vector3:
+	if _side < 0: rotation_rads *= Vector3(1,-1,-1)
 	return (Basis(Vector3.UP,_quarter*PI/2)*Basis.from_euler(rotation_rads)).get_euler() if _quarter else rotation_rads
 
 func _box(center: Vector3, size: Vector3, surface: String, solid := false, rotation_rads := Vector3.ZERO) -> void:
-	super(turn(center,_quarter),size,surface,solid,_turned(rotation_rads))
+	super(_at(center),size,surface,solid,_turned(rotation_rads))
 
 func _label(caption: String, pos: Vector3, yaw: float, scale_per_pixel: float, tint: Color) -> void:
-	super(caption,turn(pos,_quarter),yaw+_quarter*PI/2,scale_per_pixel,tint)
+	super(caption,_at(pos),yaw*_side+_quarter*PI/2,scale_per_pixel,tint)
 
 ## Batched boxes get the face-aware surface shader; free-standing meshes need the unboxed variant.
 func _solid_material(surface: String) -> Material:
@@ -77,7 +84,7 @@ func _solid_material(surface: String) -> Material:
 
 ## Round forms become chamfered prisms; flat sides sit on the original radius so footing is unchanged.
 func _cylinder(pos: Vector3, radius: float, h: float, surface: String, solid: bool) -> void:
-	pos = turn(pos,_quarter)
+	pos = _at(pos)
 	var sides := 12 if radius >= 4.0 else 8
 	var key := [snappedf(radius,.001),snappedf(h,.001),surface]
 	if not _rounds.has(key): _rounds[key] = []
@@ -111,7 +118,7 @@ func _flush_geometry() -> void:
 
 func _light(at: Vector3, tint: Color, reach: float, energy: float) -> void:
 	var lamp := OmniLight3D.new()
-	lamp.position = turn(at,_quarter)
+	lamp.position = _at(at)
 	lamp.light_color = tint
 	lamp.light_energy = energy
 	lamp.omni_attenuation = 1.3
@@ -215,8 +222,6 @@ func _dress(axis: String, at: float, a: float, b: float, y0: float, y1: float, f
 		_place(axis,plane+face*.13,along,(y0+y1)*.5+.2,Vector3(.14,(y1-y0)*.55,.04),"bronze")
 
 ## Creeper hanging from an edge. Kept above head height so it never hides a player.
-
-## Creeper hanging from an edge. Kept above head height so it never hides a player.
 var _creepers := [[],[]]
 
 func _creep(axis: String, at: float, a: float, b: float, y: float, face: int, drop := .9, density := .7) -> void:
@@ -229,7 +234,7 @@ func _creep(axis: String, at: float, a: float, b: float, y: float, face: int, dr
 			var width := rng.randf_range(1.0,2.0)
 			var yaw := (0.0 if face > 0 else PI) if axis == "x" else (PI/2 if face > 0 else -PI/2)
 			var pos := Vector3(along,y,at+face*.04) if axis == "x" else Vector3(at+face*.04,y,along)
-			_creepers[rng.randi()%2].append(Transform3D(Basis(Vector3.UP,yaw+_quarter*PI/2)*Basis.from_scale(Vector3(width,length,1)),turn(pos,_quarter)))
+			_creepers[rng.randi()%2].append(Transform3D(Basis(Vector3.UP,yaw+_quarter*PI/2)*Basis.from_scale(Vector3(width,length,1)),_at(pos)))
 		along += rng.randf_range(.7,1.3)
 
 ## A free-standing pillar with a walkable top at the height of the upper floor.
@@ -239,7 +244,7 @@ func _stone(x: float, z: float, width: float, surface: String) -> void:
 
 var _fences: StaticBody3D
 
-func _fence(center: Vector3, size: Vector3) -> void:
+func _fence(center: Vector3, size: Vector3, rotation_rads := Vector3.ZERO) -> void:
 	if not _fences:
 		_fences = StaticBody3D.new()
 		_fences.name = "Bounds"
@@ -250,14 +255,14 @@ func _fence(center: Vector3, size: Vector3) -> void:
 	shape.size = size
 	var collider := CollisionShape3D.new()
 	collider.shape = shape
-	collider.position = turn(center,_quarter)
-	collider.rotation.y = _quarter*PI/2
+	collider.position = _at(center)
+	collider.rotation = _turned(rotation_rads)
 	_fences.add_child(collider)
 
 ## A lift: it throws whoever steps on it one floor up and toward `heading`.
 func _jet(at: Vector3, heading: Vector3, glow: Color) -> void:
-	var pad := turn(at,_quarter)
-	var direction := turn(heading,_quarter)
+	var pad := _at(at)
+	var direction := _at(heading)
 	var turbine: Lift
 	if DisplayServer.get_name() != "headless":
 		turbine = Lift.new(pad,direction,glow)
@@ -268,8 +273,8 @@ func _jet(at: Vector3, heading: Vector3, glow: Color) -> void:
 ## A man cannon: it throws whoever steps on it along a fixed arc that comes down on `landing` after `seconds`.
 ## The housing is up to the map. The path between the two has to be clear.
 func _cannon(at: Vector3, landing: Vector3, seconds: float, tint: Color) -> void:
-	var pad := turn(at,_quarter)
-	var goal := turn(landing,_quarter)
+	var pad := _at(at)
+	var goal := _at(landing)
 	var launch := lob(goal-pad,seconds,Pilot.GRAVITY)
 	var light: ManCannon
 	if DisplayServer.get_name() != "headless":
@@ -313,9 +318,6 @@ func _set_out(anchor: Node3D, kind: String) -> void:
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.visibility_range_end = 55.0
 
-func _gun_scale() -> float:
-	return 1.45
-
 func _glow_items() -> void:
 	for key: String in pickup_nodes:
 		var anchor: Node3D = pickup_nodes[key]
@@ -327,8 +329,8 @@ func _glow_items() -> void:
 
 func _link(kind: String, a: Vector3, b: Vector3, both: bool) -> void:
 	var link := NavigationLink3D.new()
-	link.start_position = turn(a,_quarter)
-	link.end_position = turn(b,_quarter)
+	link.start_position = _at(a)
+	link.end_position = _at(b)
 	link.bidirectional = both
 	link.navigation_layers = 2 if kind == "gate" else 1
 	link.travel_cost = .08 if kind == "gate" else 1
@@ -448,7 +450,7 @@ func _exit_tree() -> void:
 func _start(at: Vector3, toward: Vector3) -> void:
 	var facing := toward-at
 	facing.y = 0
-	spawns.append(Transform3D(Basis.looking_at(turn(facing,_quarter),Vector3.UP),turn(at,_quarter)+Vector3.UP*.06))
+	spawns.append(Transform3D(Basis.looking_at(_at(facing),Vector3.UP),_at(at)+Vector3.UP*.06))
 
 ## At the opening whistle teams form up on opposite sides.
 func _opening_side(team: int, at: Vector3) -> bool:

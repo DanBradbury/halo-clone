@@ -7,17 +7,17 @@ extends SceneTree
 const Models = preload("res://player/models.gd")
 const Pilot = preload("res://player.gd")
 const Hud = preload("res://player/hud.gd")
-const MAPS := {"the_arena": "res://arena.gd", "four_shrines": "res://four_shrines.gd",
+const MAPS := {"the_arena": "res://the_arena.gd", "four_shrines": "res://four_shrines.gd",
 	"overgrowth": "res://overgrowth/overgrowth.gd", "slipstream": "res://slipstream.gd"}
 # Where the camera stands, what it looks at and its field of view. Slipstream already has menu/slipstream.jpg.
 # That one is taken from (-68,58,96) toward (-1,-6,6) at 43 degrees.
 const VIEWS := {
-	"the_arena": [Vector3(-17,47,43),Vector3(0,0,3),50.0],
+	"the_arena": [Vector3(-26,66,52),Vector3(0,0,2.5),45.0],
 	"four_shrines": [Vector3(-66,64,66),Vector3(0,2,4),45.0],
 	"overgrowth": [Vector3(-22,78,80),Vector3(0,0,3),43.0]}
 # Half the size of each plan in metres, and the height each floor is cut at. Everything above a cut is left out.
 const PLANS := {
-	"the_arena": [Vector2(33.6,23.6),[3.8,40.0]],
+	"the_arena": [Vector2(41.4,31.4),[4.4,9.0]],
 	"four_shrines": [Vector2(49.4,49.4),[4.6,11.5]],
 	"overgrowth": [Vector2(43.4,38.4),[4.6,11.4,16.5]],
 	"slipstream": [Vector2(73,67.5),[4.3,10.4,16.0]]}
@@ -63,6 +63,7 @@ func view(id: String, folder: String) -> void:
 	# Loose rubble lands after the first physics frame.
 	for i in 4: await physics_frame
 	if id == "overgrowth": clear_forest(arena,setup[0])
+	if id == "the_arena": lift_roofs(arena)
 	await snap(root,"%s/%s.png" % [folder,id])
 	camera.free()
 	arena.free()
@@ -74,6 +75,16 @@ func clear_forest(arena: Node3D, eye: Vector3) -> void:
 		for i in plants.multimesh.instance_count:
 			var at := plants.multimesh.get_instance_transform(i)
 			if at.origin.z > 38 or (at.origin.x*signf(eye.x) > 43 and at.origin.z > -20): plants.multimesh.set_instance_transform(i,Transform3D(Basis.from_scale(Vector3.ONE*.0001),at.origin))
+
+## The Arena's roofs cover the Forge, the stairs and the back of both bases, so its picture is taken without them.
+func lift_roofs(arena: Node3D) -> void:
+	for boxes: MultiMeshInstance3D in arena.find_children("*","MultiMeshInstance3D",true,false):
+		for i in boxes.multimesh.instance_count:
+			var at := boxes.multimesh.get_instance_transform(i)
+			var size := at.basis.get_scale()
+			# Roof slabs, and the beams, lights and edges fixed to them.
+			if at.origin.y > 9.0 and at.origin.y < 12.4 and size.y < 1.0 and at.origin.length() > 14 and absf(at.origin.x) < 40 and absf(at.origin.z) < 30:
+				boxes.multimesh.set_instance_transform(i,Transform3D(Basis.from_scale(Vector3.ONE*.0001),at.origin))
 
 ## Side views of what players carry, on a transparent background.
 func guns(folder: String) -> void:
@@ -136,7 +147,7 @@ func plan(id: String, folder: String) -> void:
 			for column in size.x:
 				var at := Vector3((column+.5)/DETAIL-half.x,cuts[n],(row+.5)/DETAIL-half.y)
 				query.from = at
-				query.to = Vector3(at.x,-3,at.z)
+				query.to = Vector3(at.x,-3.5,at.z)
 				var hit := space.intersect_ray(query)
 				var height := VOID
 				if not hit.is_empty(): height = SOLID if hit.normal == Vector3.ZERO else float(hit.position.y)

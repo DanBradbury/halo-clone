@@ -8,8 +8,7 @@ const HillStyle = preload("res://hill/hill_style.gd")
 const Markers = preload("res://shrines/objective_markers.gd")
 const OddballHUD = preload("res://shrines/oddball_hud.gd")
 const Shrines = preload("res://four_shrines.gd")
-const Kit = preload("res://temple_kit.gd")
-const Arena = preload("res://arena.gd")
+const Arena = preload("res://the_arena.gd")
 const Jungle = preload("res://overgrowth/overgrowth.gd")
 const Slipstream = preload("res://slipstream.gd")
 const Menu = preload("res://menu.gd")
@@ -394,7 +393,7 @@ func _peer_left(id: int) -> void:
 @rpc("authority","call_local","reliable")
 func _remove(id: int) -> void:
 	if connected and multiplayer.is_server() and objectives: objectives.release(id)
-	if arena is Kit: arena.transit_locks.erase(id)
+	if arena: arena.transit_locks.erase(id)
 	var p = actors.get_node_or_null(str(id))
 	if p:
 		actors.remove_child(p)
@@ -616,14 +615,14 @@ func _physics_process(_delta: float) -> void:
 		if id < 0:
 			actors.get_node(str(id)).controls_enabled = round_end == 0
 	if not round_end:
-		if arena is Kit: arena.transit_tick(get_tree().get_nodes_in_group("arena_players"),now)
+		arena.transit_tick(get_tree().get_nodes_in_group("arena_players"),now)
 		if objectives: objectives.tick(_delta)
 		_gather_supplies()
 	if round_end and now >= round_end:
 		if objectives:
 			objectives.reset_state()
 			objectives.broadcast()
-		if arena is Kit: arena.transit_locks.clear()
+		arena.transit_locks.clear()
 		team_scores = [0,0]
 		for key in cooldowns:
 			_pickup_visible.rpc(key,true)

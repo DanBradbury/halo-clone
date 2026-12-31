@@ -4,8 +4,8 @@ A Godot 4.8 multiplayer arena FPS with four maps, nine weapons, bots and eight m
 
 | [The Arena](#the-arena) | [Four Shrines](#four-shrines) |
 | :---: | :---: |
-| [<img src="docs/the_arena.jpg" alt="The Arena from above: a walled deck between a red base and a blue one" width="410">](#the-arena) | [<img src="docs/four_shrines.jpg" alt="Four Shrines from above: a square temple with a colored shrine in each corner" width="410">](#four-shrines) |
-| Up to 10 players. Compact and symmetrical. | Up to 16 players. Four equal sides, four gates. |
+| [<img src="docs/the_arena.jpg" alt="The Arena from above: an open court around a reactor, between a red base and a blue one" width="410">](#the-arena) | [<img src="docs/four_shrines.jpg" alt="Four Shrines from above: a square temple with a colored shrine in each corner" width="410">](#four-shrines) |
+| Up to 10 players. Two mirrored bases, one reactor. | Up to 16 players. Four equal sides, four gates. |
 | **[Overgrowth](#overgrowth)** | **[Slipstream](#slipstream)** |
 | [<img src="docs/overgrowth.jpg" alt="Overgrowth from above: jungle ruins around a raised stone disc" width="410">](#overgrowth) | [<img src="menu/slipstream.jpg" alt="Slipstream’s orange and teal towers above the clouds" width="410">](#slipstream) |
 | Up to 16 players. Jungle ruins on three floors. | Up to 16 players. Sky station with lethal drops. |
@@ -82,37 +82,44 @@ Run over grenades to fill up to two of that type. There is no need to press anyt
 
 | | The Arena | Four Shrines | Overgrowth | Slipstream |
 | --- | --- | --- | --- | --- |
-| **Players** | 2 to 10 | 2 to 16, built for 6 to 8 | 2 to 16, built for 6 to 8 | 2 to 16, built for 8 to 16 |
-| **Size** | 66 × 46 m | 96 × 96 m | 84 × 74 m | 144 × 120 m |
-| **Levels** | Deck and galleries | 2 | 3 | 3 |
-| **Ways up** | Ramps and jumps | Ramps, 4 lifts, 4 gates | Ramps, 2 lifts | Ramps, 5 lifts, 4 man cannons |
+| **Players** | 2 to 10, built for 2 to 4 | 2 to 16, built for 6 to 8 | 2 to 16, built for 6 to 8 | 2 to 16, built for 8 to 16 |
+| **Size** | 80 × 60 m | 96 × 96 m | 84 × 74 m | 144 × 120 m |
+| **Levels** | 4 | 2 | 3 | 3 |
+| **Ways up** | Ramps, 6 lifts, jumps | Ramps, 4 lifts, 4 gates | Ramps, 2 lifts | Ramps, 5 lifts, 4 man cannons |
 
 Weapons on each map, and the seconds each takes to come back:
 
 | | The Arena | Four Shrines | Overgrowth | Slipstream |
 | --- | --- | --- | --- | --- |
-| **Rocket launcher** | 1 (18 s) | 1 (120 s) | 1 (120 s) | 1 (45 s) |
-| **Sniper** | 1 (18 s) | 1 (75 s) | 1 (70 s) | 1 (35 s) |
-| **Sword** | 1 (18 s) | | 1 (100 s) | 1 (90 s) |
+| **Rocket launcher** | 1 (60 s) | 1 (120 s) | 1 (120 s) | 1 (45 s) |
+| **Sniper** | 1 (60 s) | 1 (75 s) | 1 (70 s) | 1 (35 s) |
+| **Sword** | 1 (75 s) | | 1 (100 s) | 1 (90 s) |
 | **Camouflage** | | 1 (120 s) | 1 (120 s) | |
-| **Shotgun** | 1 (18 s) | 4 (60 s) | 2 (60 s) | 2 (25 s, 45 s) |
-| **Energy repeater** | | 4 (35 s) | 1 (35 s) | 1 (35 s) |
-| **Crystal seeker** | | 4 (40 s) | 2 (40 s) | 2 (40 s) |
-| **SMG** | | 4 (25 s) | 2 (25 s) | 2 (25 s) |
-| **Battle rifle** | | 8 (25 s) | 5 (25 s) | 2 (25 s) |
+| **Shotgun** | 1 (45 s) | 4 (60 s) | 2 (60 s) | 2 (25 s, 45 s) |
+| **Energy repeater** | 2 (35 s) | 4 (35 s) | 1 (35 s) | 1 (35 s) |
+| **Crystal seeker** | 2 (40 s) | 4 (40 s) | 2 (40 s) | 2 (40 s) |
+| **SMG** | 2 (25 s) | 4 (25 s) | 2 (25 s) | 2 (25 s) |
+| **Battle rifle** | 2 (25 s) | 8 (25 s) | 5 (25 s) | 2 (25 s) |
 | **Pistol** | | 4 (20 s) | 1 (20 s) | |
-| **Frags** | | 8 (35 s) | 5 (35 s) | 2 (18 s), 2 (25 s) |
-| **Stickies** | 2 (18 s) | 4 (40 s) | 4 (40 s) | 4 (30 s) |
+| **Frags** | 4 (30 s) | 8 (35 s) | 5 (35 s) | 2 (18 s), 2 (25 s) |
+| **Stickies** | 2 (40 s) | 4 (40 s) | 4 (40 s) | 4 (30 s) |
 
 In the plans below, paler blue is higher ground, the palest shapes are walls, and darker areas are the floors below. Select a plan to enlarge it.
 
 ### The Arena
 
-![The Arena from above: a walled deck with a raised gallery on each side](docs/the_arena.jpg)
+![The Arena from above with its roofs off: an open court around a reactor, a red base in the west and a blue one in the east](docs/the_arena.jpg)
 
-![Plan of The Arena. Ground: shotgun in the middle, stickies by each base. Above: rockets in the middle, sniper north, sword south.](docs/the_arena_plan.png)
+![Plan of The Arena. Lower floors: rockets on the Core, shotgun in the north hall, sword in the Forge pit, and a crystal seeker, SMG and repeater on each side. Upper floor: sniper on the Overlook and a battle rifle in each base.](docs/the_arena_plan.png)
 
-A walled deck over the sea, with a red base in the west and a blue one in the east. The shotgun sits beneath the central platform. Take a perimeter ramp for the sniper on the north gallery or the sword on the south one, then jump the exposed gap to the rocket launcher. To climb the striped cover blocks directly, jump toward an edge and tuck your legs with Ctrl near the apex.
+A dueling ground over the sea. The west half is red, the east half is blue, and each is an exact mirror of the other, so both sides have the same run to every weapon.
+
+- **The Core** is the round deck under the reactor, with the rockets. It has a ramp on each side, a bridge from the terrace and a jump down from the Overlook. Everyone can see you take them.
+- **The Overlook** is the long gallery on the north side, with the sniper. The hall beneath it has the shotgun and is the quiet way across. Two lifts join them.
+- **The Forge** is the indoor foundry on the south side. The sword lies in the pit beside the crucible, the lowest spot on the map. A ramp and a lift on each side get you out.
+- **The bases** have two floors each, with the flag below and a battle rifle above. Stairs in the north corner and a lift in the south one lead up.
+
+The blocks in the north of the court are a shortcut to the upper floor, in three jumps. There are no lethal drops.
 
 ### Four Shrines
 
@@ -174,8 +181,8 @@ The exposed ramps and bridge ends have lethal drops.
 | **Death Match** (Slayer on Four Shrines) | 25 kills | ✓ | ✓ | ✓ | ✓ |
 | **Team Death Match** | 50 team kills | ✓ | | ✓ | ✓ |
 | **King of the Hill** | 150 team points | ✓ | ✓ | ✓ | ✓ |
-| **Oddball** | Hold the skull for 60 s | | ✓ | ✓ | ✓ |
-| **Capture the Flag** | 3 captures | | ✓ | ✓ | |
+| **Oddball** | Hold the skull for 60 s | ✓ | ✓ | ✓ | ✓ |
+| **Capture the Flag** | 3 captures | ✓ | ✓ | ✓ | |
 | **Shotty/Sniper** | 25 kills | ✓ | ✓ | ✓ | ✓ |
 | **Shotties & Swords** | 25 kills | ✓ | ✓ | ✓ | ✓ |
 | **Rockets & Grenades** | 25 kills | ✓ | ✓ | ✓ | ✓ |
@@ -188,7 +195,7 @@ Markers on screen show where the flags, the skull or the hill are and how far aw
 
 In **Oddball**, pick up the skull at the center of the map and hold it for 60 total seconds. A dropped skull tumbles through the arena and returns to the center after 18 seconds if nobody takes it.
 
-In **Capture the Flag**, press E beside the enemy flag to take it. It fills your hands in place of your gun: fire swings it, and E throws it a short way ahead and brings the gun back. Your speed goes with the throw, so a toss from the top of a running jump flies furthest. Teammates can press E to catch it in the air. Bring the enemy flag to your own stand while your flag is home. The first team to three captures wins. Walking over a friendly dropped flag returns it. Teams always respawn on their own side. On Four Shrines the flags stand in Ember and Tide. On Overgrowth red defends the ground floor of the Sunspire and blue the pool in the Cistern.
+In **Capture the Flag**, press E beside the enemy flag to take it. It fills your hands in place of your gun: fire swings it, and E throws it a short way ahead and brings the gun back. Your speed goes with the throw, so a toss from the top of a running jump flies furthest. Teammates can press E to catch it in the air. Bring the enemy flag to your own stand while your flag is home. The first team to three captures wins. Walking over a friendly dropped flag returns it. Teams always respawn on their own side. In The Arena each flag stands on the ground floor of its base. On Four Shrines they stand in Ember and Tide. On Overgrowth red defends the ground floor of the Sunspire and blue the pool in the Cistern.
 
 **King of the Hill** is red against blue. A team scores a point for every second it has someone standing in the ring and the other side does not. While both are in it, nobody scores. The first team to 150 wins.
 
@@ -196,11 +203,11 @@ In **Capture the Flag**, press E beside the enemy flag to take it. It fills your
 - Each hill lasts 60 seconds. For the last ten, the next one is marked with a countdown, and it opens the moment the old one closes. The old one still scores until then.
 - The first hill is always the one in the middle. After that all the others come up once, in random order, before any comes back.
 - The ring shows who holds it: pale for nobody, red or blue for a side, and both colors chasing each other while it is contested. The dial along its edge is the time left. A readout under the health bar shows the same from anywhere.
-- After dying you come back away from the hill, except in The Arena, where each team returns to its own base.
+- After dying you come back away from the hill.
 
 | Map | First hill | The others |
 | --- | --- | --- |
-| The Arena | Under the center platform | Under the Overlook, under the Forge, west and east deck |
+| The Arena | The Core | The Overlook, the Forge, west and east court |
 | Four Shrines | The round deck | The four shrines |
 | Overgrowth | The Heart | Sunspire, Archive (upper floor), Cistern, Rootworks |
 | Slipstream | Switchyard | Intake, Relay, Service, Dynamo |
@@ -344,6 +351,7 @@ godot --headless --fixed-fps 60 --path . --script res://tests/reloads.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/kill_times.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/weapon_switch.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/gamepad.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/the_arena.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/four_shrines.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/overgrowth.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/slipstream.gd

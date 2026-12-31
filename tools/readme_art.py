@@ -34,8 +34,8 @@ BACK = "#0f1720"
 
 # The name of each floor, then place names as [text, east, south] in metres from the middle.
 PLANS = {
-    "the_arena": [["Ground", [["WEST", -27.6, -5.4], ["EAST", 27.6, -5.4]]],
-        ["Galleries and platforms", [["WEST BASE", -28, 0], ["EAST BASE", 28, 0], ["OVERLOOK", 0, -20.4], ["FORGE", 0, 20.6]]]],
+    "the_arena": [["Lower floors", [["WEST BASE", -34, -4.6], ["EAST BASE", 34, -4.6], ["CORE", 0, 1.6], ["TERRACE", 0, 16.6], ["FORGE", 0, 22.6]]],
+        ["Upper floor", [["WEST BASE", -30, 0], ["EAST BASE", 30, 0], ["OVERLOOK", 0, -20.6]]]],
     "four_shrines": [["Lower floor", [["ROOT", -26.5, -22.4], ["EMBER", 26.5, -22.4], ["TIDE", -26.5, 21.5], ["DAWN", 26.5, 21.5]]],
         ["Upper floor", [["ROOT", -26.5, -26.5], ["EMBER", 26.5, -26.5], ["TIDE", -26.5, 26.5], ["DAWN", 26.5, 26.5]]]],
     "overgrowth": [["Ground", [["SUNSPIRE", -31, -18.6], ["ARCHIVE", 31, -18.6], ["CISTERN", 31, 18.6], ["ROOTWORKS", -31, 30]]],
@@ -120,7 +120,7 @@ def read_floors(name, folder):
     floors = []
     for n in range(len(PLANS[name])):
         heights = np.fromfile(folder / f"{name}_{n}.heights", "<f4").reshape(facts["height"], facts["width"]).copy()
-        base = {0: 0, 1: 4.8 if name == "the_arena" else 6, 2: 12}[n]
+        base = {0: 0, 1: 6, 2: 12}[n]
         for west, east, top_edge, bottom in ROOFS.get((name, n), []):
             part = heights[metres(top_edge, facts["height"]):metres(bottom, facts["height"]), metres(west, facts["width"]):metres(east, facts["width"])]
             part[part > VOID] = np.minimum(part[part > VOID], base - 6)
