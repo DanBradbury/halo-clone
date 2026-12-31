@@ -15,9 +15,9 @@ BUILD = ROOT / "build"
 CONTENT = BUILD / "content"
 PRESETS = {"windows": "Windows", "linux": "Linux", "macos": "macOS"}
 LAUNCH = {
-    "windows": "VectorFall.exe",
-    "linux": "VectorFall.x86_64",
-    "macos": "VectorFall.app",
+    "windows": "Arcbreak.exe",
+    "linux": "Arcbreak.x86_64",
+    "macos": "Arcbreak.app",
 }
 
 
@@ -93,7 +93,7 @@ def export(args):
         with staging_directory() as staging:
             depot = staging / platform
             depot.mkdir()
-            target = staging / "VectorFall.zip" if platform == "macos" else depot / LAUNCH[platform]
+            target = staging / "Arcbreak.zip" if platform == "macos" else depot / LAUNCH[platform]
             run_engine(engine, "--export-release", PRESETS[platform], target)
             if platform == "macos":
                 with zipfile.ZipFile(target) as archive:
@@ -151,7 +151,7 @@ def manifests(args):
             '    "Recursive" "1"\n  }\n}\n', encoding="utf-8")
         lines.append(f'    "{depot_id}" "{filename}"')
     prefix = (f'"AppBuild"\n{{\n  "AppID" "{args.app}"\n'
-              '  "Desc" "Vector Fall playtest"\n  "ContentRoot" "../content"\n'
+              '  "Desc" "Arcbreak playtest"\n  "ContentRoot" "../content"\n'
               '  "BuildOutput" "../steam-cache"\n')
     for preview in (False, True):
         path = directory / ("preview.vdf" if preview else "app.vdf")

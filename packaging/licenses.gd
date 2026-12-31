@@ -2,7 +2,7 @@ extends SceneTree
 ## Writes the notices every build must carry: godot --headless --path . --script res://packaging/licenses.gd -- FILE
 
 func _initialize() -> void:
-	var text := "Vector Fall is built with Godot Engine and GodotSteam.\n\nGODOT ENGINE\n\n%s\n\nGODOTSTEAM\n\n%s\n" % [
+	var text := "Arcbreak is built with Godot Engine and GodotSteam.\n\nGODOT ENGINE\n\n%s\n\nGODOTSTEAM\n\n%s\n" % [
 		Engine.get_license_text(), FileAccess.get_file_as_string("res://addons/godotsteam/license.md")]
 	text += "\nSteamworks SDK libraries are copyright Valve Corporation and distributed under the Steamworks SDK Access Agreement.\n"
 	text += "\nMULTIKILL ANNOUNCER\n\n"

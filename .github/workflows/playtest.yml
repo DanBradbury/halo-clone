@@ -1,4 +1,4 @@
-name: Build Vector Fall playtest
+name: Build Arcbreak playtest
 on: workflow_dispatch
 
 permissions:
@@ -24,11 +24,11 @@ jobs:
       - name: Export desktop depots
         run: python3 packaging/build.py export --godot "$RUNNER_TEMP/Godot_v4.8-stable_linux.x86_64"
       - name: Archive depots with executable permissions
-        run: tar -czf "$RUNNER_TEMP/vector-fall-depots.tar.gz" -C build content
+        run: tar -czf "$RUNNER_TEMP/arcbreak-depots.tar.gz" -C build content
       - uses: actions/upload-artifact@v4
         with:
-          name: vector-fall-depots
-          path: ${{ runner.temp }}/vector-fall-depots.tar.gz
+          name: arcbreak-depots
+          path: ${{ runner.temp }}/arcbreak-depots.tar.gz
           if-no-files-found: error
 
   launch:
@@ -48,7 +48,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: vector-fall-depots
-      - run: tar -xzf vector-fall-depots.tar.gz
+          name: arcbreak-depots
+      - run: tar -xzf arcbreak-depots.tar.gz
       - name: Boot packaged game
         run: python packaging/smoke.py ${{ matrix.platform }}

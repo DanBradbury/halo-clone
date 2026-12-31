@@ -150,8 +150,9 @@ func pin(at: Vector3, axis: Vector3, r := 5.0) -> void:
 
 # Stencilled model marks. Each stroke lies just above its panel.
 func stamp(at: Vector3, right: Vector3, up: Vector3, model: String) -> void:
-	var strokes := [[0,8,2.5,0],[2.5,0,5,8],[7,0,7,8],[7,8,12,8],[7,4,11,4],[14,4,17,4]]
-	# Seven-segment type cut into the same stencil as the VF prefix.
+	var strokes := [[0,0,2.5,8],[2.5,8,5,0],[1,3,4,3],
+		[7,0,7,8],[7,8,10.5,8],[10.5,8,11.5,6],[11.5,6,10.5,4],[7,4,10.5,4],[10.5,4,12,2],[12,2,11,0],[11,0,7,0],[14,4,17,4]]
+	# Seven-segment type cut into the same stencil as the AB prefix.
 	const SEGMENTS := [[0,8,5,8],[5,8,5,4],[5,4,5,0],[5,0,0,0],[0,0,0,4],[0,4,0,8],[0,4,5,4]]
 	const DIGITS := [63,6,91,79,102,109,125,7,127,111]
 	for i in model.length():

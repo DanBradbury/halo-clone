@@ -90,7 +90,7 @@ func run() -> void:
 	guest.steam.lobbies_changed.emit([])
 	theirs.lobby_match_list.emit([51])
 	expect(guest.online_servers.size() == 1 and guest.online_servers[0].lobby == 51 and guest.online_servers[0].map == "The Arena","Server browser entry")
-	FakeSteam.data[60] = {"game": "vectorfall", "version": "9.9.9"}
+	FakeSteam.data[60] = {"game": "arcbreak", "version": "9.9.9"}
 	guest._join_lobby(60)
 	theirs.lobby_joined.emit(60,0,false,1)
 	expect(theirs.left == [60] and guest.joining == 0 and "9.9.9" in guest.menu.notice.text,"Other version turned away at the lobby")
