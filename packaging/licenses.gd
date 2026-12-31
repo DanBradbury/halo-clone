@@ -11,6 +11,14 @@ func _initialize() -> void:
 	text += "Creative Commons Attribution 4.0 International (CC BY 4.0)\n"
 	text += "https://creativecommons.org/licenses/by/4.0/\n"
 	text += "Nine excerpts trimmed, faded, level-adjusted, sped up 12% and converted to mono.\n"
+	text += "\nSOLDIER MODEL\n\n"
+	text += "Human battlesuit from Unvanquished (https://unvanquished.net): concept by PhilZero, modelled by lhdc,\n"
+	text += "textured by Stannum, animated by gavlig, implemented by Ishq.\n"
+	text += "https://github.com/UnvanquishedAssets/res-players_src.dpkdir\n"
+	text += "Creative Commons Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0)\n"
+	text += "https://creativecommons.org/licenses/by-sa/3.0/\n"
+	text += "Fitted to this game's skeleton, hands reposed, recoloured by team, original animations left out.\n"
+	text += "The changed model and textures are shared under the same license.\n"
 	text += "\nSAIRA TYPEFACE\n\n%s\n" % FileAccess.get_file_as_string("res://look/fonts/OFL.txt")
 	text += "\nCOMPONENTS INCLUDED IN GODOT ENGINE\n"
 	for component in Engine.get_copyright_info():

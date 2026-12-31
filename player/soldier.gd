@@ -8,6 +8,7 @@ extends Node3D
 signal landed
 
 const Armor = preload("res://player/soldier_mesh.gd")
+const Body = preload("res://player/soldier_body.gd")
 const Moves = preload("res://player/moves.gd")
 const THIGH := .445
 const SHIN := .405
@@ -30,11 +31,11 @@ var waist := Node3D.new()
 var spine := Node3D.new()
 var head := Node3D.new()
 var weapon_mount := Node3D.new()
+var body: Body
+var suit := Color.WHITE
 var legs: Array[Array] = []
 var arms: Array[Array] = []
 var toes: Array[Node3D] = []
-var kneecaps: Array[Node3D] = []
-var pauldrons: Array[Node3D] = []
 var phase := 0.0
 var pelvis_yaw := 0.0
 var breath := 0.0
@@ -108,8 +109,7 @@ var slope := [Vector3.UP, Vector3.UP]
 
 func build(tint: Color, first_person: bool) -> void:
 	local_body = first_person
-	var paint := Armor.paint_for(tint)
-	var marking := Armor.TRIM
+	suit = tint
 	add_child(hips)
 	hips.add_child(impact_pivot)
 	impact_pivot.name = "UpperArmor"
@@ -121,60 +121,29 @@ func build(tint: Color, first_person: bool) -> void:
 	for side: int in [-1,1]:
 		var leg_nodes := _joints(hips)
 		var arm_nodes := _joints(spine)
-		var knee := Node3D.new()
-		hips.add_child(knee)
-		kneecaps.append(knee)
-		leg_nodes[1].set_meta("with",[knee])
 		var toe := Node3D.new()
 		toe.position = TOE_PIVOT
-		var cap := Node3D.new()
 		leg_nodes[2].add_child(toe)
-		spine.add_child(cap)
 		legs.append(leg_nodes)
 		arms.append(arm_nodes)
 		toes.append(toe)
-		pauldrons.append(cap)
-		# Plates on a joint of their own fall with the limb they belong to.
-		leg_nodes[2].set_meta("with",[toe])
-		arm_nodes[0].set_meta("with",[cap])
-	spine.set_meta("with",[waist])
-	_dress(paint,marking,first_person)
 	reset_pose()
+	body = Body.new()
+	add_child(body)
+	body.build(Armor.paint_for(tint),first_person)
+	var rigged := rig()
+	for bone: String in rigged: body.drive(bone,rigged[bone])
 
-# Sculpting is slow enough to drop frames when someone joins, so each colour is only done once.
-static var wardrobe := {}
-
-func _dress(paint: Color, marking: Color, first_person: bool) -> void:
-	var joints: Array = [hips,waist,spine,head]
-	for side in 2: joints.append_array(legs[side]+arms[side]+[toes[side],kneecaps[side],pauldrons[side]])
-	var key := [paint,first_person]
-	if wardrobe.has(key):
-		for piece: Array in wardrobe[key]:
-			var mesh := MeshInstance3D.new()
-			mesh.mesh = piece[1]
-			mesh.material_override = piece[2]
-			mesh.cast_shadow = piece[3]
-			var parent: Node3D = joints[piece[0]]
-			if piece[4]:
-				parent = Node3D.new()
-				joints[piece[0]].add_child(parent)
-			parent.add_child(mesh)
-		return
-	Armor.pelvis(hips,paint)
-	Armor.abdomen(waist,paint,first_person)
-	Armor.torso(spine,paint,marking,first_person)
-	Armor.helmet(head,paint,first_person)
-	for side in 2:
-		Armor.leg(legs[side],toes[side],kneecaps[side],side*2-1,paint)
-		Armor.arm(arms[side],pauldrons[side],side*2-1,paint,marking,first_person)
-	var pieces := []
-	for i in joints.size():
-		for child in joints[i].get_children():
-			# The waist lining sits on a node of its own, which keeps it out of the ragdoll.
-			var apart: bool = child not in joints and not child is MeshInstance3D and child.get_child_count() == 1 and child.get_child(0) is MeshInstance3D
-			var mesh: Node = child.get_child(0) if apart else child
-			if mesh is MeshInstance3D: pieces.append([i,mesh.mesh,mesh.material_override,mesh.cast_shadow,apart])
-	wardrobe[key] = pieces
+## Which joint moves each bone of the body.
+func rig() -> Dictionary:
+	var out := {"hips": hips, "waist": waist, "spine": spine, "head": head}
+	for i in 2:
+		var side := "_L" if i == 0 else "_R"
+		for part in 3:
+			out[["thigh","shin","foot"][part]+side] = legs[i][part]
+			out[["upper_arm","forearm","hand"][part]+side] = arms[i][part]
+		out["toe"+side] = toes[i]
+	return out
 
 func _joints(parent: Node3D) -> Array[Node3D]:
 	var joints: Array[Node3D] = []
@@ -653,10 +622,6 @@ func _pose_leg(index: int, foot: Vector4, pitch: float, planted: bool) -> void:
 	if crouch > .01 and index == 1: pole += Vector3(.10,-1.5,0)*crouch*(1.0-stride)
 	_place_limb(legs[index],Vector3(side*.122,0,0),inverse*ankle,pole,THIGH,SHIN,-1.0)
 	legs[index][2].basis = inverse.basis*boot
-	# A knee guard rides the patella as the shin folds back under the thigh.
-	var thigh: Node3D = legs[index][0]
-	var shin: Node3D = legs[index][1]
-	kneecaps[index].transform = Transform3D(thigh.basis.slerp(shin.basis,.55),shin.position)
 	# Hold the toes flat through push-off, then release them as the boot clears the floor.
 	var release := smoothstep(0,.16,foot.y-_sole(pitch))
 	toes[index].rotation.x = clampf(-pitch*lerpf(1.0,.35,release),-.15,.85)
@@ -787,9 +752,6 @@ func _pose_arms(look: float, weapon: String, weight: float) -> void:
 		if index == 0 and throw_weight > .4: pole = Vector3(-1,-.2,.5)
 		_place_limb(arms[index],start,hand,pole,BICEP,FOREARM,1.0)
 		arms[index][2].basis = off_basis if index == 0 else grip_basis
-		# Shoulder armour rides the arm only part of the way.
-		var hang := Basis.from_euler(Vector3(0,0,side*.10)).get_rotation_quaternion()
-		pauldrons[index].transform = Transform3D(Basis(hang.slerp((arms[index][0] as Node3D).basis.get_rotation_quaternion(),.42)),start)
 
 ## Slide, bolt and pump on the gun other players see.
 func _work_action(weapon: String) -> void:

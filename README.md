@@ -385,6 +385,10 @@ To test a local connection, run `godot --headless -- --host` in one terminal and
 
 `player/hud.gd` draws the player's readouts and `look/hud_style.gd` holds the look they share with the scoreboard (`look/scoreboard.gd`) and the menus. The menus' buttons and panels are in `look/plate.gd`, and their sliders, switches and map cards in `menu/widgets.gd`. The weapon and grenade drawings are traced from the game's own models; `tools/hud_icons.py` explains how to make them again after a model changes. The lettering is [Saira](https://github.com/Omnibus-Type/Saira) by Omnibus-Type, under the SIL Open Font License in `look/fonts/OFL.txt`.
 
+## Model credits
+
+The soldiers wear the human battlesuit from [Unvanquished](https://unvanquished.net) by PhilZero, lhdc, Stannum, gavlig and Ishq, licensed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). `tools/soldier_body.py` fits it to the game's own joints and `look/suit.gdshader` paints it in team colors. Details are in [player/body/CREDITS.md](player/body/CREDITS.md).
+
 ## Audio credits
 
 The nine multikill calls come from [Old-school arena FPS announcer voice lines by jkerman](https://freesound.org/people/jkerman/sounds/718360/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The excerpts were trimmed, faded, level-adjusted, sped up 12% and converted to mono.
