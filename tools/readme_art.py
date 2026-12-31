@@ -1,4 +1,4 @@
-"""Makes the pictures in docs/ that the README shows, and the floors in menu/floors/. Needs NumPy, Pillow and Godot 4.5.
+"""Makes the pictures in docs/ that the README shows, and the floors in menu/floors/. Needs NumPy, Pillow and Godot 4.8.
 
     python tools/readme_art.py --godot /path/to/godot
 

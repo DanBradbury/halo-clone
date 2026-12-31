@@ -2,7 +2,7 @@
 
 ## Build the desktop clients
 
-Install the Godot 4.5 standard editor and its **4.5.stable** export templates via **Editor → Manage Export Templates**. Run the following from the checkout with Python 3.9 or newer. Set `--godot` to the editor executable on your system.
+Install the Godot 4.8 standard editor and its **4.8.stable** export templates via **Editor → Manage Export Templates**. Run the following from the checkout with Python 3.9 or newer. Set `--godot` to the editor executable on your system.
 
 ```sh
 python packaging/build.py export --godot /path/to/godot
