@@ -85,7 +85,7 @@ Run over grenades to fill up to two of that type. There is no need to press anyt
 
 | | The Arena | Four Shrines | Overgrowth | Slipstream | Copperhead |
 | --- | --- | --- | --- | --- | --- |
-| **Vehicles** | | | | | 2 |
+| **Vehicles** | | | | | 6 |
 | **Players** | 2 to 10, built for 2 to 4 | 2 to 16, built for 6 to 8 | 2 to 16, built for 6 to 8 | 2 to 16, built for 8 to 16 | 2 to 16, built for 8 to 16 |
 | **Size** | 80 × 60 m | 96 × 96 m | 84 × 74 m | 144 × 120 m | 240 × 110 m |
 | **Levels** | 4 | 2 | 3 | 3 | 2 |
@@ -213,6 +213,23 @@ A light armored truck for three. Each base has one.
 | **Strength** | 600 |
 | **The guns** | 10 rounds a second, 8 damage each |
 | **To wreck it** | 2 rockets, 3 stuck sticky grenades or 9 sniper rounds |
+
+### Wisp
+
+![A Wisp at full speed, out in front of its base](docs/wisp.jpg)
+
+A light hover craft for one. Each base has two.
+
+It faces where you look. **W**, **A**, **S** and **D** move it any way you like, and **left click** fires a pair of plasma guns. Their bolts take time to arrive, so aim ahead of anyone moving. **Space** boosts: it is much faster and carries the Wisp over gaps, but the guns stay off.
+
+| | Wisp |
+| --- | --- |
+| **Top speed** | 21 m/s, or 29 m/s boosting |
+| **Strength** | 260 |
+| **The guns** | 6 bolts a second, 14 damage each |
+| **To wreck it** | 1 rocket, 1 stuck sticky grenade or 4 sniper rounds |
+
+### Damage
 
 Anyone can be shot out of their seat, though a driver and a passenger only show from the chest up. Running someone over hurts from 5.5 m/s and kills from about 11. Teammates are only pushed aside. Your own side cannot damage a vehicle you are in. A damaged one smokes, then burns; when it blows up it takes everyone in it along.
 

@@ -75,6 +75,37 @@ def turret():
         save(f"turret_{take + 1}", x)
 
 
+def wisp():
+    """Two humming coils a little out of tune, with air rushing through. Two seconds, seamless."""
+    rng = np.random.default_rng(9)
+    n = 2 * RATE
+    t = np.arange(n) / RATE
+    x = np.zeros(n)
+    # Whole numbers of turns in two seconds, so that it loops.
+    for hz, gain in [(84, .8), (85.5, .7), (168, .45), (252.5, .30), (421, .16), (633, .10), (947.5, .05)]:
+        wobble = .9 * np.sin(2 * np.pi * 2.5 * t + hz)
+        x += gain * np.sin(2 * np.pi * hz * t + wobble)
+    x *= 1 + .16 * np.sin(2 * np.pi * 11 * t)
+    x += .35 * noise(rng, n, 350, 2400, True) * (1 + .3 * np.sin(2 * np.pi * 1.5 * t))
+    save("wisp", x, .75)
+
+
+def plasma():
+    """A bolt leaving: a falling chirp over a soft thump, and a fizz."""
+    for take in range(3):
+        rng = np.random.default_rng(120 + take)
+        n = int(.38 * RATE)
+        t = np.arange(n) / RATE
+        tune = 1 + rng.uniform(-.05, .05)
+        fall = 2 * np.pi * tune * (260 * t + 1250 * .045 * (1 - np.exp(-t / .045)))
+        x = .8 * np.sin(fall + 1.6 * np.sin(fall * 1.5) * np.exp(-t / .05)) * np.exp(-t / .075)
+        x += .7 * np.sin(2 * np.pi * (70 * t + 2.0 * (1 - np.exp(-t / .012)))) * np.exp(-t / .045)
+        x += .28 * noise(rng, n, 1800, 8000) * np.exp(-t / .030)
+        x += .07 * noise(rng, n, 600, 3000) * np.exp(-t / .12)
+        x *= np.minimum(1, t / .0012) * np.minimum(1, (t[-1] - t) / .05)
+        save(f"plasma_{take + 1}", x)
+
+
 def crash():
     """Plates and springs taking a knock."""
     for take in range(3):
@@ -95,4 +126,6 @@ def crash():
 if __name__ == "__main__":
     mastiff()
     turret()
+    wisp()
+    plasma()
     crash()

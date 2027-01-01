@@ -45,7 +45,7 @@ const FEED_FADE_MS := 800
 const FEED_ICON_ATLAS := preload("res://player/kill_feed_icons.svg")
 const FEED_ICON_SIZE := Vector2(48,21)
 # Each cause indexes one cell of the horizontal silhouette strip.
-const FEED_ICON_CAUSES := ["br","pistol","shotgun","sniper","rocket","sword","frag_grenade","melee","fall","damage","smg","repeater","crystal","turret","gate","sticky_grenade","splatter","wreck"]
+const FEED_ICON_CAUSES := ["br","pistol","shotgun","sniper","rocket","sword","frag_grenade","melee","fall","damage","smg","repeater","crystal","turret","gate","sticky_grenade","splatter","wreck","plasma"]
 ## Line art of the real models, made by tools/hud_icons.py. Each entry is one cell, four to a row.
 const HUD_ICON_ATLAS := preload("res://player/hud_icons.png")
 const HUD_ICONS := ["br","pistol","shotgun","rocket","sniper","sword","smg","repeater","crystal","frag_grenade","sticky_grenade"]
@@ -62,7 +62,7 @@ const FEED_TOP := 92.0
 const MINT := UI.ICE
 const WHITE := Color("#effaff")
 const DIM := Color("#a9c8d4")
-const NAMES := {"br":"BATTLE RIFLE","pistol":"SIDEARM","shotgun":"SHOTGUN","sniper":"SNIPER RIFLE","rocket":"ROCKET LAUNCHER","sword":"SUPER SWORD","smg":"AUTO SIDEARM","repeater":"ENERGY REPEATER","crystal":"CRYSTAL SEEKER","gate":"PHASE GATE","camo":"CAMOUFLAGE","frags":"FRAG GRENADES","stickies":"STICKY GRENADES","flag":"ENEMY FLAG","turret":"MASTIFF GUNS","splatter":"RUN OVER","wreck":"VEHICLE EXPLOSION"}
+const NAMES := {"br":"BATTLE RIFLE","pistol":"SIDEARM","shotgun":"SHOTGUN","sniper":"SNIPER RIFLE","rocket":"ROCKET LAUNCHER","sword":"SUPER SWORD","smg":"AUTO SIDEARM","repeater":"ENERGY REPEATER","crystal":"CRYSTAL SEEKER","gate":"PHASE GATE","camo":"CAMOUFLAGE","frags":"FRAG GRENADES","stickies":"STICKY GRENADES","flag":"ENEMY FLAG","turret":"MASTIFF GUNS","plasma":"WISP GUNS","splatter":"RUN OVER","wreck":"VEHICLE EXPLOSION"}
 
 func add_kill(killer: String, victim: String, cause: String, killer_team: int, victim_team: int) -> void:
 	kill_feed.push_front({

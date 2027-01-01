@@ -1722,7 +1722,10 @@ func _blast_vehicles(point: Vector3, cause: String, host: Node3D = null) -> bool
 func get_in(vehicle: Node3D, number: int, revision: int) -> void:
 	travel_revision = maxi(travel_revision,revision)
 	var moved := ride == vehicle
+	if ride: ride.remove_collision_exception_with(self)
 	ride = vehicle
+	# At speed the hull is swept ahead for anything in its way, and its own rider must not count.
+	ride.add_collision_exception_with(self)
 	seat = number
 	tether.stop()
 	dash_left = 0
@@ -1770,6 +1773,7 @@ func get_out(at: Vector3, yaw: float, speed: Vector3, revision: int) -> void:
 
 func _leave_seat() -> void:
 	if not ride: return
+	ride.remove_collision_exception_with(self)
 	ride = null
 	seat = -1
 	jump_queued = false

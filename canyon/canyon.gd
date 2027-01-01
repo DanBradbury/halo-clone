@@ -13,7 +13,7 @@ const Ground = preload("res://canyon/terrain.gd")
 const Jungle = preload("res://overgrowth/jungle.gd")
 const BASE := Ground.BASE
 ## What is parked in front of a base: the kind, and where as [east, south].
-const PADS := [["mastiff",[-76.5,3.5]]]
+const PADS := [["mastiff",[-76.5,3.5]],["wisp",[-76.5,-12.5]],["wisp",[-76.5,-16.5]]]
 ## The roof deck of a base.
 const DECK := 5.0
 const RED := Color("#ff6a45")

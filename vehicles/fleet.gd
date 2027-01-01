@@ -7,7 +7,7 @@ extends Node3D
 const Vehicle = preload("res://vehicles/vehicle.gd")
 const GunFx = preload("res://player/gun_fx.gd")
 const Sound = preload("res://player/sound.gd")
-const KINDS := {"mastiff": preload("res://vehicles/mastiff.gd")}
+const KINDS := {"mastiff": preload("res://vehicles/mastiff.gd"),"wisp": preload("res://vehicles/wisp.gd")}
 const STRIDE := 18
 const WRECK_TIME := 6.0
 const RESPAWN := 30.0
@@ -15,7 +15,7 @@ const RESPAWN := 30.0
 const ABANDONED := 40.0
 const BLAST := 6.0
 ## What one round does to a hull. People are another matter: see Player.fire_round().
-const DENT := {"br": 7.0,"pistol": 9.0,"smg": 4.0,"shotgun": 6.0,"sniper": 70.0,"repeater": 9.0,"crystal": 9.0,"turret": 9.0,
+const DENT := {"br": 7.0,"pistol": 9.0,"smg": 4.0,"shotgun": 6.0,"sniper": 70.0,"repeater": 9.0,"crystal": 9.0,"turret": 9.0,"plasma": 14.0,
 	"rocket": 420.0,"frag_grenade": 150.0,"sticky_grenade": 260.0}
 
 var list: Array[Vehicle] = []

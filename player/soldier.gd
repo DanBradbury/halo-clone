@@ -397,17 +397,19 @@ func occupy(delta: float, style: String, turn: float, look: float, weapon: Strin
 	throw_weight = action_time/.54 if action == "frag" else 0.0
 	_carry_gun(delta,weapon)
 	var standing := style == "gun"
+	var astride := style == "astride"
 	# Looking behind them, they swing their knees round as well.
 	var swivel := turn if standing else signf(turn)*maxf(0.0,absf(turn)-1.25)
 	var facing := Basis(Vector3.UP,turn-swivel if not standing else turn)
 	pelvis_yaw = facing.get_euler().y
-	hips.transform = Transform3D(facing*Basis(Vector3.RIGHT,-.06 if standing else .20),facing*(Vector3(0,.885,.04) if standing else Vector3(0,.34,.16)))
+	hips.transform = Transform3D(facing*Basis(Vector3.RIGHT,-.06 if standing else (-.42 if astride else .20)),facing*(Vector3(0,.885,.04) if standing else (Vector3(0,.50,.10) if astride else Vector3(0,.34,.16))))
 	var inverse := hips.transform.affine_inverse()
 	for i in 2:
 		var side := i*2-1
 		var at := Vector3(side*.20,SOLE,.10-side*.09) if standing else Vector3(side*.15,SOLE+.03,-.50+(side*.05 if style == "drive" else 0.0))
+		if astride: at = Vector3(side*.30,SOLE+.05,.14)
 		var boot := facing*Basis(Vector3.UP,-side*(.22 if standing else .08))*Basis(Vector3.RIGHT,0.0 if standing else .22)
-		_place_limb(legs[i],Vector3(side*.122,0,0),inverse*(facing*at),inverse.basis*(facing*Vector3(side*.16,.6 if not standing else .05,-1)),THIGH,SHIN,-1.0)
+		_place_limb(legs[i],Vector3(side*.122,0,0),inverse*(facing*at),inverse.basis*(facing*Vector3(side*(.5 if astride else .16),.6 if not standing else .05,-1)),THIGH,SHIN,-1.0)
 		legs[i][2].basis = inverse.basis*boot
 		kneecaps[i].transform = Transform3D((legs[i][0] as Node3D).basis.slerp((legs[i][1] as Node3D).basis,.55),(legs[i][1] as Node3D).position)
 		toes[i].rotation.x = 0.0
