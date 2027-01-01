@@ -8,6 +8,8 @@ var pickup_nodes: Dictionary = {}
 var layout := {}
 ## Where King of the Hill can put its ring: [floor position, radius, name]. The first one opens every round.
 var hills := []
+## Vehicles and where they are parked: a kind, a spot on the ground and a heading.
+var vehicle_spots := []
 var _materials: Dictionary = {}
 var _batches: Dictionary = {}
 var _static_body := StaticBody3D.new()

@@ -2,6 +2,9 @@ extends RefCounted
 
 const BUS := &"Weapons"
 const TAKES := {
+	"turret": [preload("res://vehicles/audio/turret_1.wav"), preload("res://vehicles/audio/turret_2.wav"), preload("res://vehicles/audio/turret_3.wav"), preload("res://vehicles/audio/turret_4.wav")],
+	"crash": [preload("res://vehicles/audio/crash_1.wav"), preload("res://vehicles/audio/crash_2.wav"), preload("res://vehicles/audio/crash_3.wav")],
+	"mastiff": [preload("res://vehicles/audio/mastiff.wav")],
 	"lift": [preload("res://player/audio/lift_1.wav"), preload("res://player/audio/lift_2.wav"), preload("res://player/audio/lift_3.wav")],
 	"man_cannon": [preload("res://player/audio/man_cannon_1.wav"), preload("res://player/audio/man_cannon_2.wav")],
 	"reload_open": [preload("res://player/audio/reload_open.wav")],
@@ -71,6 +74,7 @@ const TAKES := {
 	"smack": [preload("res://player/audio/smack_1.wav"), preload("res://player/audio/smack_2.wav"), preload("res://player/audio/smack_3.wav")],
 }
 const LEVEL_DB := {
+	"turret": -5.0, "crash": -4.0, "mastiff": -12.0,
 	"lift": -15.0, "man_cannon": -7.0,
 	"reload_open": -8.0, "reload_close": -8.0,
 	"reload_br": -6.0, "reload_sniper": -6.0, "reload_pistol": -6.0, "reload_smg": -6.0,
@@ -88,6 +92,7 @@ const LEVEL_DB := {
 }
 # How far a sound carries, as the distance in metres where it starts to fall off. Big guns are heard across the map.
 const CARRY := {
+	"turret": 20.0, "crash": 12.0,
 	"lift": 4.5, "man_cannon": 9.0,
 	"sniper": 24.0, "rocket_blast": 26.0, "blast": 18.0, "shotgun": 15.0, "rocket": 14.0,
 	"br": 11.0, "pistol": 11.0, "crystal_stick": 5.0, "sticky_stick": 9.0, "crystal_break": 6.0, "rocket_fly": 7.0,
@@ -115,6 +120,12 @@ static func setup_bus() -> void:
 	var limiter := AudioEffectHardLimiter.new()
 	limiter.ceiling_db = -1.8
 	AudioServer.add_bus_effect(index, limiter)
+
+static func looped(id: String) -> AudioStreamWAV:
+	var stream: AudioStreamWAV = TAKES[id][0]
+	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	stream.loop_end = int(stream.get_length() * stream.mix_rate)
+	return stream
 
 ## Starts a looping sound that follows `parent` and ends with it.
 static func loop(parent: Node3D, id: String) -> void:

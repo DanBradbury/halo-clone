@@ -85,6 +85,7 @@ Run over grenades to fill up to two of that type. There is no need to press anyt
 
 | | The Arena | Four Shrines | Overgrowth | Slipstream | Copperhead |
 | --- | --- | --- | --- | --- | --- |
+| **Vehicles** | | | | | 2 |
 | **Players** | 2 to 10, built for 2 to 4 | 2 to 16, built for 6 to 8 | 2 to 16, built for 6 to 8 | 2 to 16, built for 8 to 16 | 2 to 16, built for 8 to 16 |
 | **Size** | 80 × 60 m | 96 × 96 m | 84 × 74 m | 144 × 120 m | 240 × 110 m |
 | **Levels** | 4 | 2 | 3 | 3 | 2 |
@@ -191,6 +192,33 @@ A box canyon, 240 meters from end to end and about 100 across, with a blockhouse
 - **The slot**, on your right, runs behind a ridge of rock. Fallen slabs roof parts of it, which makes it the covered way across. The shotgun is inside.
 
 There are no lethal drops, and the walls cannot be climbed. The ground is a formula in `canyon/terrain.gd`, so moving a hill means changing a number there; `canyon/canyon.gd` builds the rest on top of it.
+
+## Vehicles
+
+Copperhead has room to drive. Press **E** beside a seat to take it and **E** again to get out. **Ctrl** moves you on to the next free seat. You can only share with your own side, and whoever carries a flag or the skull can ride but not drive or man the guns.
+
+### Mastiff
+
+![A Mastiff with a driver, a passenger and a gunner firing from the back](docs/mastiff.jpg)
+
+A light armored truck for three. Each base has one.
+
+- **The driver** steers by looking: hold **W** and the truck turns to where you look. **S** brakes and backs up, **A** and **D** swing the view around, and **Space** is the handbrake, which also throws the back out in a corner.
+- **The passenger** keeps their own guns and grenades, and looks around freely.
+- **The gunner** stands in the back behind a pair of heavy machine guns that turn all the way around and never run dry.
+
+| | Mastiff |
+| --- | --- |
+| **Top speed** | 20 m/s, or 72 km/h |
+| **Strength** | 600 |
+| **The guns** | 10 rounds a second, 8 damage each |
+| **To wreck it** | 2 rockets, 3 stuck sticky grenades or 9 sniper rounds |
+
+Anyone can be shot out of their seat, though a driver and a passenger only show from the chest up. Running someone over hurts from 5.5 m/s and kills from about 11. Teammates are only pushed aside. Your own side cannot damage a vehicle you are in. A damaged one smokes, then burns; when it blows up it takes everyone in it along.
+
+One that lands on its back throws everyone out after a moment. Press **E** beside it to roll it over. A wreck is replaced at its base after 30 seconds, and one that nobody has been near for 40 seconds goes back there by itself.
+
+Each vehicle has a file of its own in `vehicles/`. `vehicles/fleet.gd` looks after seats, damage and the network for all of them, and a map lists its parking spots in `vehicle_spots`. The sounds are made by `tools/vehicle_audio.py`.
 
 ## Modes
 
@@ -335,6 +363,7 @@ Running from the editor uses Valve's sample app (480) until `steam/app_id` is se
 | Melee / reload | F / R |
 | Throw grenade / switch grenade type | G / C |
 | Switch weapon / take nearby weapon | Q / E |
+| Get in or out of a vehicle / change seat | E / Ctrl |
 | Scoreboard / settings | Tab / Esc |
 
 ### Controller
@@ -349,6 +378,7 @@ Plug one in and use it; menus and prompts follow whichever you touched last.
 | Melee | B or right bumper |
 | Reload / pick up, take or throw a flag | X / hold X |
 | Switch weapon | Y |
+| Get in or out of a vehicle / change seat | Hold X / click left stick |
 | Throw grenade / switch grenade type | Left bumper / D-pad left |
 | Scoreboard / match menu | Back / Start |
 
@@ -375,6 +405,7 @@ godot --headless --fixed-fps 60 --path . --script res://tests/four_shrines.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/overgrowth.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/slipstream.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/copperhead.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/vehicles.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/sword_lunge.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/melee.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/sniper.gd

@@ -122,7 +122,7 @@ func _physics_process(delta: float) -> void:
 	var move_direction := _follow_route()
 	var look_direction := move_direction
 	if is_instance_valid(target):
-		var aim_position: Vector3 = target.global_position + Vector3.UP * target.body_shape.position.y
+		var aim_position: Vector3 = target.chest()
 		var lag: float = profile.lag
 		if lag <= 0.0 or not aim_point.is_finite():
 			aim_point = aim_position
@@ -154,13 +154,13 @@ func _scan() -> void:
 	for other in get_tree().get_nodes_in_group("arena_players"):
 		if not actor.enemy(other) or other.cloak_left > 0:
 			continue
-		var center: Vector3 = other.global_position + Vector3.UP * other.body_shape.position.y
+		var center: Vector3 = other.chest()
 		var distance: float = actor.eye().distance_to(center)
 		if other == target:
 			distance *= 0.80
 		if distance >= best_distance:
 			continue
-		if actor.ray(actor.eye(), center, [actor.get_rid()]).get("collider") == other:
+		if actor.ray(actor.eye(), center, actor.own_bodies()).get("collider") == other:
 			best_distance = distance
 			selected = other
 	if selected != target:
@@ -324,7 +324,7 @@ func _attack() -> void:
 		if pause.y > 0.0 and (not automatic or rng.randf() < 0.15):
 			hold_fire = rng.randf_range(pause.x, pause.y)
 	last_ammo = rounds
-	var center: Vector3 = target.global_position + Vector3.UP * target.body_shape.position.y
+	var center: Vector3 = target.chest()
 	var toward: Vector3 = center - actor.eye()
 	var forward := -Basis.from_euler(Vector3(actor.pitch, actor.rotation.y, 0)).z
 	if toward.normalized().dot(forward) < 0.996:

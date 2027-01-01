@@ -98,6 +98,8 @@ const S_WALK := 1
 const S_CROUCH := 2
 const S_AIM := 4
 const S_SHOOT := 8
+## The jump key held down. Drivers brake or boost with it.
+const S_BOOST := 16
 
 const Shard = preload("res://shrines/crystal.gd")
 const CloakShader = preload("res://shrines/cloak.gdshader")
@@ -111,6 +113,9 @@ var cannon_flight := false
 var cannon_heading := Vector2.ZERO
 ## The part of the flight's speed that came from steering.
 var cannon_drift := Vector2.ZERO
+## The vehicle this player is in, and which seat.
+var ride: Node3D
+var seat := -1
 var peer_id := 1
 var team := -1
 var controls_enabled := true
@@ -221,7 +226,8 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	collision_layer = 2
 	# Layer 3 holds invisible walls: they stop players, while shots and grenades pass.
-	collision_mask = 7
+	# And layer 4 holds vehicles.
+	collision_mask = 15
 	floor_snap_length = .12
 	capsule.radius = .34
 	capsule.height = HEIGHT
@@ -390,6 +396,7 @@ func take_dropped(id: String, rounds: int) -> int:
 func respawn_at(pos: Vector3, yaw: float) -> void:
 	if not multiplayer.is_server():
 		return
+	if ride: ride.fleet.leave(self)
 	_spawn.rpc(pos,yaw,travel_revision+1,Matches.draw(loadout.guns))
 
 @rpc("authority","call_local","reliable")
@@ -398,6 +405,7 @@ func _spawn(pos: Vector3, yaw: float, revision := -1, guns := []) -> void:
 		if revision < travel_revision: return
 		travel_revision = revision
 	set_cloak(0)
+	_leave_seat()
 	world_mount.visible = true
 	jet_time = 0
 	cannon_flight = false
@@ -457,11 +465,22 @@ func _process(delta: float) -> void:
 		var moving := Input.get_vector("move_left","move_right","move_forward","move_backward") != Vector2.ZERO
 		gamepad.look(self,Gamepad.look_stick(),moving,delta)
 	else: gamepad.release()
+	if ride: _ride_view(delta)
 	camera.rotation.x = pitch
+
+const ACTIONS := ["jump","reload","swap_weapon","melee","fire","grenade","switch_grenade"]
+## In a vehicle the crouch key moves on to another seat. Only someone with their hands free can do anything else.
+const RIDE_ACTIONS := ["crouch","reload","swap_weapon","fire","grenade","switch_grenade"]
+
+## Stands in for the keys and the mouse in tests, which have neither.
+var autopilot := Callable()
 
 func collect_input() -> void:
 	wish = Vector2.ZERO
 	flags = 0
+	if autopilot.is_valid():
+		autopilot.call()
+		return
 	# The button that closed a menu, or was held as a life began, is not also a jump or a blow.
 	var fresh := accepting_controls() and not had_controls
 	had_controls = accepting_controls()
@@ -471,13 +490,14 @@ func collect_input() -> void:
 		if Input.is_action_pressed("crouch"): flags |= S_CROUCH
 		if Input.is_action_pressed("zoom"): flags |= S_AIM
 		if Input.is_action_pressed("fire"): flags |= S_SHOOT
-		for action in ["jump","reload","swap_weapon","melee","fire","grenade","switch_grenade"]:
+		if Input.is_action_pressed("jump"): flags |= S_BOOST
+		for action in RIDE_ACTIONS if ride else ACTIONS:
 			if not fresh and Input.is_action_just_pressed(action):
 				if multiplayer.is_server():
 					perform_action(action)
 				else:
 					action_request.rpc_id(1,action)
-					if action=="jump": jump_queued = true
+					if action=="jump" and not ride: jump_queued = true
 
 @rpc("any_peer","call_remote","unreliable_ordered",1)
 func input_state(movement: Vector2, buttons: int, yaw: float, tilt: float, revision := 0) -> void:
@@ -486,7 +506,7 @@ func input_state(movement: Vector2, buttons: int, yaw: float, tilt: float, revis
 		return
 	if movement.is_finite() and is_finite(yaw) and is_finite(tilt):
 		wish = movement.limit_length()
-		flags = buttons & 15
+		flags = buttons & 31
 		rotation.y = wrapf(yaw,-PI,PI)
 		pitch = clampf(tilt,-1.54,1.54)
 		input_age = 0
@@ -497,6 +517,9 @@ func action_request(action: String) -> void:
 		perform_action(action)
 
 func perform_action(action: String) -> void:
+	if ride:
+		if action == "crouch": ride.fleet.shift(self)
+		if action not in RIDE_ACTIONS or not hands_free(): return
 	match action:
 		"jump": jump_queued = true
 		"grenade": throw_frag()
@@ -741,7 +764,7 @@ func _lunge(delta: float) -> void:
 		velocity = Vector3(planar.x,minf(velocity.y,0.0),planar.y)
 
 func _open_line(other: Node3D) -> bool:
-	var hit := ray(eye(),other.global_position+Vector3.UP*other.body_shape.position.y,[get_rid()])
+	var hit := ray(eye(),other.chest(),[get_rid()])
 	return hit.is_empty() or hit.collider == other
 
 ## Someone else's soldier on a client, which only follows the server's snapshots.
@@ -763,6 +786,7 @@ func step_trim() -> float:
 
 # Every machine hears steps from the soldiers it animates, so none of this is sent over the network.
 func _step_tick(delta: float, grounded: bool) -> void:
+	if ride: return
 	var speed := Vector2(motion().x,motion().z).length()
 	if speed < .5:
 		# The first step comes soon after setting off.
@@ -801,7 +825,7 @@ func _physics_process(delta: float) -> void:
 			detonate_frag(point,"sticky_grenade" if frag.sticky else "frag_grenade",victim)
 	if local_player():
 		collect_input()
-	aiming = (flags & S_AIM)!=0 and weapon not in ["sword","flag"] and alive
+	aiming = (flags & S_AIM)!=0 and weapon not in ["sword","flag"] and alive and hands_free()
 	camera.rotation.x = pitch
 	if server:
 		input_age += delta
@@ -809,10 +833,17 @@ func _physics_process(delta: float) -> void:
 			wish = Vector2.ZERO
 			flags = 0
 		if alive:
-			simulate(delta)
+			if ride: _ride_tick()
+			else: simulate(delta)
 			weapons_tick(delta)
 			if global_position.y < -15: hurt(500,peer_id,"fall")
 		rockets_tick(delta)
+	elif alive and ride:
+		snapshot_age += delta
+		if not local_player():
+			rotation.y = lerp_angle(rotation.y,net_yaw,minf(1,delta*24))
+			pitch = net_pitch
+		_ride_tick()
 	elif alive and local_player():
 		simulate(delta)
 		if has_snapshot:
@@ -848,9 +879,10 @@ func _physics_process(delta: float) -> void:
 			input_state.rpc_id(1,wish,flags,rotation.y,pitch,travel_revision)
 	if alive:
 		var replica := _replica()
+		if ride: _ride_pose(delta)
 		if weapon=="rocket" and reload_left>0: avatar.reload_tube = clampi(ammo.rocket-int(reload_left<=Moves.ROCKET_SEATED),0,1)
 		var grounded := net_grounded if replica else is_on_floor()
-		avatar.pose(delta,global_basis.inverse()*motion(),grounded,
+		if not ride: avatar.pose(delta,global_basis.inverse()*motion(),grounded,
 			lowered(),net_aiming if replica else aiming,pitch,weapon,reload_left)
 		_step_tick(delta,grounded)
 	elif server and ragdoll and not snapshot_peers.is_empty():
@@ -861,8 +893,9 @@ func _physics_process(delta: float) -> void:
 			for id in snapshot_peers:
 				_ragdoll_pose.rpc_id(id,travel_revision,pose)
 	if local_player() and alive:
-		var sight_hit := ray(eye(),eye()-camera.global_basis.z*camera.far,[get_rid()])
-		targeted = not sight_hit.is_empty() and enemy(sight_hit.collider) and sight_hit.collider.cloak_left <= 0
+		var from: Vector3 = eye() if hands_free() else ride.pivot(seat,ride.global_transform)
+		var sight_hit := ray(from,from-camera.global_basis.z*camera.far,own_bodies())
+		targeted = not sight_hit.is_empty() and (sight_hit.collider.hostile(self) if sight_hit.collider.is_in_group("vehicles") else enemy(sight_hit.collider) and sight_hit.collider.cloak_left <= 0)
 		view_tick(delta)
 
 @rpc("authority","call_remote","unreliable_ordered",2)
@@ -911,7 +944,7 @@ func snapshot(p: Vector3, v: Vector3, yaw: float, tilt: float, low: float, live:
 		if detonated.has(serial):
 			continue
 		var state: Array = projectiles[serial]
-		var wearer := get_parent().get_node_or_null(str(state[5])) as Node3D if state[5] != 0 else null
+		var wearer := _body_named(state[5])
 		var unseen := not active_grenades.has(serial)
 		var frag := get_or_create_frag(serial,state[4])
 		frag.synchronize(state[0],state[1],state[2],state[3],wearer,state[6],state[7])
@@ -925,7 +958,7 @@ func view_tick(delta: float) -> void:
 	var fov := rad_to_deg(2.0*atan(tan(deg_to_rad(base)*.5)/(magnification() if aiming else 1.0)))
 	last_fov = camera.fov
 	camera.fov = lerpf(camera.fov,fov,minf(1,delta*16))
-	view_mount.visible = not (aiming and weapon in ["br","sniper"])
+	view_mount.visible = hands_free() and not (aiming and weapon in ["br","sniper"])
 	Look.shade_view(eye(),get_world_3d().direct_space_state,delta)
 	if ammo_counter:
 		ammo_counter.text = "%02d" % ammo[weapon]
@@ -1017,7 +1050,7 @@ func sight() -> Transform3D:
 	return Transform3D(camera.global_basis,camera.get_global_transform_interpolated().origin)
 
 func ray(start: Vector3, end: Vector3, ignored: Array[RID]) -> Dictionary:
-	var query := PhysicsRayQueryParameters3D.create(start,end,3,ignored)
+	var query := PhysicsRayQueryParameters3D.create(start,end,11,ignored)
 	return get_world_3d().direct_space_state.intersect_ray(query)
 
 ## The nearest enemy head on a shot's path, unless `impact` shows something else was in the way first.
@@ -1046,13 +1079,13 @@ func aimed_enemy(distance: float, min_dot: float):
 	var best_dot := min_dot
 	for actor in get_tree().get_nodes_in_group("arena_players"):
 		if not enemy(actor) or actor.cloak_left > 0: continue
-		var center: Vector3 = actor.global_position+Vector3.UP*actor.body_shape.position.y
+		var center: Vector3 = actor.chest()
 		var direction := center-eye()
 		var length := direction.length()
 		if length>distance or length<.01: continue
 		var dot := (-camera.global_basis.z).dot(direction/length)
 		if dot<=best_dot: continue
-		var hit := ray(eye(),center,[get_rid()])
+		var hit := ray(eye(),center,own_bodies())
 		if hit.get("collider") == actor:
 			best = actor
 			best_dot = dot
@@ -1121,12 +1154,13 @@ func weapons_tick(delta: float) -> void:
 			fire_round()
 			if burst_left == 0: cooldown = BR_RECOVERY
 	_try_swap()
+	var firing := (flags & S_SHOOT)!=0 and hands_free()
 	if weapon=="repeater":
-		if (flags & S_SHOOT)!=0 and controls_enabled and reload_left<=0:
+		if firing and controls_enabled and reload_left<=0:
 			trigger()
 		else:
 			tether.stop()
-	elif (((flags & S_SHOOT)!=0 and weapon not in SEMI_AUTO and not trigger_spent) or fire_queued) and cooldown<=0.000001 and reload_left<=0:
+	elif ((firing and weapon not in SEMI_AUTO and not trigger_spent) or fire_queued) and cooldown<=0.000001 and reload_left<=0:
 		trigger()
 	# Checked every tick, not just on the shot, so an empty gun also reloads after a switch, a blow or an ammo pickup.
 	if weapon in AUTO_RELOAD and ammo[weapon]<=0 and not _swinging(): start_reload()
@@ -1167,6 +1201,9 @@ func _repeater_tick() -> void:
 	set_cloak(0)
 	ammo[weapon] -= 1
 	cooldown = INTERVAL[weapon]
+	var touched := tether.contact() if target == null else {}
+	if touched.has("collider") and touched.collider.is_in_group("vehicles"):
+		if touched.collider.hurt(touched.collider.fleet.DENT.repeater,peer_id,"repeater",eye()): feedback()
 	if target:
 		target.hurt(17 if target.shield>0 else 11,peer_id,"repeater",eye())
 		feedback(not target.alive)
@@ -1199,12 +1236,15 @@ func fire_round() -> void:
 			var radius := sqrt(float(i)/9.0)*.085
 			direction = (forward+camera.global_basis.x*cos(angle)*radius+camera.global_basis.y*sin(angle)*radius).normalized()
 		var reach: float = {"shotgun": 28.0,"sniper": 280.0}.get(weapon,128.0)
-		var impact := ray(start,start+direction*reach,[get_rid()])
+		var impact := ray(start,start+direction*reach,own_bodies())
 		var skull := head_in_line(start,start+direction*reach,impact) if weapon=="sniper" else {}
 		if not skull.is_empty(): impact = skull
 		ends.append(impact.get("position",start+direction*reach))
 		normals.append(impact.get("normal",Vector3.ZERO))
 		kinds.append(surface_of(impact))
+		if not impact.is_empty() and impact.collider.is_in_group("vehicles"):
+			var dent: float = impact.collider.fleet.DENT.get(weapon,5.0)
+			if impact.collider.hurt(dent,peer_id,weapon,start): hit_any = true
 		if impact.is_empty() or not enemy(impact.collider):
 			perfect_hits = 0
 			continue
@@ -1243,6 +1283,8 @@ func perfect_kill(victim_id: int, cause: String) -> bool:
 ## What a ray struck, for choosing the impact effect. Call it before applying damage.
 func surface_of(hit: Dictionary) -> int:
 	if hit.is_empty(): return GunFx.MISS
+	# Sparks, but no hole that would hang in the air once it drives on.
+	if hit.collider.is_in_group("vehicles"): return GunFx.ARMOR
 	if not hit.collider.is_in_group("arena_players"): return GunFx.WORLD
 	return GunFx.SHIELD if hit.collider.shield > 0 else GunFx.ARMOR
 
@@ -1310,7 +1352,7 @@ func _finish_frag(serial: int, point: Vector3, sticky := false, normal := Vector
 func detonate_frag(point: Vector3, cause := "frag_grenade", wearer: Node3D = null) -> void:
 	if not multiplayer.is_server():
 		return
-	var hit_any := false
+	var hit_any := _blast_vehicles(point,cause,wearer)
 	var killed := false
 	for actor in get_tree().get_nodes_in_group("arena_players"):
 		if not actor.alive or (actor != self and not enemy(actor)):
@@ -1328,7 +1370,7 @@ func detonate_frag(point: Vector3, cause := "frag_grenade", wearer: Node3D = nul
 		if actor == self:
 			damage = FRAG_DAMAGE*FRAG_SELF*(1.0-distance/FRAG_RADIUS)
 			var lift := _blast_jump(point)
-			if lift > 0: apply_impulse(Vector3.UP*lift)
+			if lift > 0 and not ride: apply_impulse(Vector3.UP*lift)
 		if actor == wearer: damage = actor.shield+actor.health
 		actor.hurt(damage,peer_id,cause,point)
 		if actor != self:
@@ -1352,20 +1394,20 @@ func rockets_tick(delta: float) -> void:
 		var item := rocket_list[i]
 		var p: Vector3 = item.p
 		var next: Vector3 = p+item.v*delta
-		var hit := ray(p,next,[get_rid()])
+		var hit := ray(p,next,own_bodies())
 		item.life -= delta
 		if not hit.is_empty() or item.life<=0:
 			var point: Vector3 = hit.get("position",next)
 			var normal: Vector3 = hit.get("normal",Vector3.ZERO)
 			point += normal*.08
-			explode(point,Vector3.ZERO if hit.is_empty() or hit.collider.is_in_group("arena_players") else normal)
+			explode(point,Vector3.ZERO if hit.is_empty() or hit.collider.is_in_group("arena_players") or hit.collider.is_in_group("vehicles") else normal)
 			rocket_list.remove_at(i)
 		else:
 			item.p = next
 
 func explode(point: Vector3, normal := Vector3.ZERO) -> void:
 	actor_event(effect,["rocket_blast",point,normal])
-	var hit_any := false
+	var hit_any := _blast_vehicles(point,"rocket")
 	var killed := false
 	for actor in get_tree().get_nodes_in_group("arena_players"):
 		if not actor.alive: continue
@@ -1374,13 +1416,15 @@ func explode(point: Vector3, normal := Vector3.ZERO) -> void:
 		var dist := delta_pos.length()
 		if dist>6.0: continue
 		var check := ray(point,center,[])
-		if not check.is_empty() and check.collider!=actor: continue
+		if not check.is_empty() and check.collider!=actor and check.collider!=actor.ride: continue
 		var fraction := maxf(.12,1-dist/6)
 		var push := (delta_pos.normalized()+Vector3.UP*.52).normalized()*(16*fraction+2)
-		actor.apply_impulse(push)
+		if not actor.ride: actor.apply_impulse(push)
 		if actor!=self and not enemy(actor): continue
 		var amount := 168*fraction
 		if actor==self: amount *= .28
+		# The hull takes the worst of it.
+		if actor.ride: amount *= .5
 		actor.hurt(amount,peer_id,"rocket",point)
 		if actor!=self:
 			hit_any = true
@@ -1420,6 +1464,7 @@ func hurt(amount: float, attacker: int, cause: String = "damage", source := Vect
 			# A beatdown knocks the body off its feet.
 			speed = velocity.limit_length(3.0) + away*5.0 + Vector3.UP*2.0
 		_make_ragdoll(speed,away,[])
+		if ride: ride.fleet.leave(self)
 		var pose := ragdoll.pose()
 		for id in snapshot_peers:
 			_show_death.rpc_id(id,travel_revision,pose)
@@ -1588,7 +1633,7 @@ func _cloak_meshes(active: bool) -> void:
 @rpc("authority","call_remote","unreliable")
 func crystal_hit(point: Vector3, direction: Vector3, normal: Vector3, victim_id: int, shielded: bool) -> void:
 	if DisplayServer.get_name()=="headless": return
-	var victim := get_parent().get_node_or_null(str(victim_id)) as Node3D if victim_id != 0 else null
+	var victim := _body_named(victim_id)
 	GunFx.of(get_parent()).stick_crystal(point,direction,normal,victim,shielded)
 
 @rpc("authority","call_local","unreliable")
@@ -1645,3 +1690,123 @@ func launch_cannon(pos: Vector3,launch: Vector3,revision: int) -> void:
 	gate_warp(pos,rotation.y,revision)
 	velocity = launch
 	cannon_flight = true
+
+# ---- Vehicles --------------------------------------------------------------------------
+
+## Whether the player can use their own weapons. A driver and a gunner have other things to hold.
+func hands_free() -> bool:
+	return ride == null or ride.seats[seat].free
+
+## The middle of whatever part of the body can be seen. Someone sitting in a vehicle only shows from the chest up.
+func chest() -> Vector3:
+	return global_position+Vector3.UP*(.86 if ride and ride.seats[seat].low > .5 else body_shape.position.y)
+
+## What this player's own shots pass through: themselves, and the vehicle they are in with everyone in it.
+func own_bodies() -> Array[RID]:
+	if ride: return ride.crew()
+	return [get_rid()]
+
+## A player or a vehicle, by the number it goes by over the network.
+func _body_named(id: int) -> Node3D:
+	if id == 0: return null
+	for vehicle in get_tree().get_nodes_in_group("vehicles"):
+		if vehicle.peer_id == id and vehicle.fleet.actors == get_parent(): return vehicle
+	return get_parent().get_node_or_null(str(id)) as Node3D
+
+func _blast_vehicles(point: Vector3, cause: String, host: Node3D = null) -> bool:
+	for vehicle in get_tree().get_nodes_in_group("vehicles"):
+		if vehicle.fleet.actors == get_parent(): return vehicle.fleet.blast(point,peer_id,cause,host)
+	return false
+
+## Every machine runs these two when the host says so. See vehicles/fleet.gd.
+func get_in(vehicle: Node3D, number: int, revision: int) -> void:
+	travel_revision = maxi(travel_revision,revision)
+	var moved := ride == vehicle
+	ride = vehicle
+	seat = number
+	tether.stop()
+	dash_left = 0
+	jet_time = 0
+	cannon_flight = false
+	motion_push = Vector3.ZERO
+	jump_queued = false
+	fire_queued = false
+	burst_left = 0
+	swap_wanted = false
+	trigger_spent = true
+	flags = 0
+	wish = Vector2.ZERO
+	var place: Dictionary = ride.seats[seat]
+	if not place.free: reload_left = 0
+	set_stance(place.low)
+	net_stance = place.low
+	world_mount.visible = place.free
+	if local_player(): avatar.reveal(not place.free)
+	# Settle in facing the way the seat does, unless it is only a change of seat.
+	if not moved or not place.free: rotation.y = _heading(ride.seat_pose(seat).basis)
+	pitch = place.get("pitch",0.0)
+	net_yaw = rotation.y
+	net_pitch = pitch
+	hull_yaw = _heading(ride.global_basis)
+	avatar.reset_pose()
+	_ride_tick()
+	reset_physics_interpolation()
+
+func get_out(at: Vector3, yaw: float, speed: Vector3, revision: int) -> void:
+	var fresh := revision > travel_revision
+	travel_revision = maxi(travel_revision,revision)
+	_leave_seat()
+	if not alive: return
+	# A snapshot may have got here first, and then it knows better.
+	if fresh or not has_snapshot or multiplayer.is_server():
+		global_position = at
+		net_pos = at
+		has_snapshot = false
+	rotation.y = yaw
+	velocity = speed.limit_length(12.0)
+	motion_push = Vector3(velocity.x,0,velocity.z)
+	cooldown = maxf(cooldown,DRAW_TIME)
+	reset_physics_interpolation()
+
+func _leave_seat() -> void:
+	if not ride: return
+	ride = null
+	seat = -1
+	jump_queued = false
+	trigger_spent = true
+	set_stance(0)
+	net_stance = 0
+	camera.position = Vector3(0,HEIGHT-.21,-.20)
+	avatar.transform = Transform3D.IDENTITY
+	world_mount.visible = true
+	if local_player(): avatar.reveal(false)
+	if alive: avatar.reset_pose()
+	pitch = clampf(pitch,-1.2,1.2)
+
+static func _heading(of: Basis) -> float:
+	return atan2(of.z.x,of.z.z)
+
+var hull_yaw := 0.0
+
+## Sits still in the seat, wherever that goes.
+func _ride_tick() -> void:
+	var place: Transform3D = ride.seat_pose(seat)
+	global_position = place.origin
+	velocity = ride.speed_at(place.origin) if multiplayer.is_server() or not ride.freeze else ride.net_speed
+	camera.global_position = place.origin+place.basis.y*(.95 if ride.seats[seat].low > .5 else 1.69)
+
+## The view turns with the vehicle, except for a driver: there the vehicle turns with the view.
+func _ride_view(delta: float) -> void:
+	var yaw := _heading(ride.get_global_transform_interpolated().basis)
+	if seat != 0: rotation.y += angle_difference(hull_yaw,yaw)
+	elif accepting_controls(): rotation.y -= wish.x*delta*ride.VIEW_TURN
+	hull_yaw = yaw
+
+func _ride_pose(delta: float) -> void:
+	var place: Transform3D = ride.seat_pose(seat)
+	var style: String = ride.seats[seat].pose
+	var seated_yaw := _heading(place.basis)
+	var own_yaw := rotation.y if hands_free() else seated_yaw
+	var lean := Basis(Quaternion(Vector3.UP,place.basis.y)) if place.basis.y.y > -.99 else Basis(Vector3.RIGHT,PI)
+	avatar.global_transform = Transform3D(lean*Basis(Vector3.UP,own_yaw),place.origin)
+	avatar.occupy(delta,style,angle_difference(own_yaw,seated_yaw),pitch if hands_free() else 0.0,weapon,reload_left,aiming or net_aiming,ride.grips(seat))

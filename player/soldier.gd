@@ -373,6 +373,72 @@ func _carry_gun(delta: float, weapon: String) -> void:
 	if busy: goal = 0.0
 	stow = move_toward(stow,goal,delta*(2.4 if goal > stow else (14.0 if busy else 5.0)))
 
+## Someone in a vehicle. `style` is how they sit, `turn` how far the seat faces from where they look, and `grips` what
+## their hands are on, relative to the seat. With no grips they hold their own gun.
+func occupy(delta: float, style: String, turn: float, look: float, weapon: String, reload_left: float, aim: bool, grips: Array) -> void:
+	var here := _here()
+	last_origin = here.origin
+	_sense(delta,here,here.basis.get_euler().y,Vector3.ZERO,look,true)
+	breath = fmod(breath+delta*1.55,TAU*8.0)
+	stride = 0.0
+	run = 0.0
+	kick = 0.0
+	crouch = 0.0
+	airborne = 0.0
+	mode = STAND
+	was_grounded = true
+	aim_weight = move_toward(aim_weight,float(aim),delta*7)
+	alert = maxf(0,alert-delta)
+	draw = move_toward(draw,0,delta/.34)
+	since_shot += delta
+	action_time = maxf(0,action_time-delta)
+	_track_reload(delta,weapon,reload_left)
+	strike_weight = 0.0
+	throw_weight = action_time/.54 if action == "frag" else 0.0
+	_carry_gun(delta,weapon)
+	var standing := style == "gun"
+	# Looking behind them, they swing their knees round as well.
+	var swivel := turn if standing else signf(turn)*maxf(0.0,absf(turn)-1.25)
+	var facing := Basis(Vector3.UP,turn-swivel if not standing else turn)
+	pelvis_yaw = facing.get_euler().y
+	hips.transform = Transform3D(facing*Basis(Vector3.RIGHT,-.06 if standing else .20),facing*(Vector3(0,.885,.04) if standing else Vector3(0,.34,.16)))
+	var inverse := hips.transform.affine_inverse()
+	for i in 2:
+		var side := i*2-1
+		var at := Vector3(side*.20,SOLE,.10-side*.09) if standing else Vector3(side*.15,SOLE+.03,-.50+(side*.05 if style == "drive" else 0.0))
+		var boot := facing*Basis(Vector3.UP,-side*(.22 if standing else .08))*Basis(Vector3.RIGHT,0.0 if standing else .22)
+		_place_limb(legs[i],Vector3(side*.122,0,0),inverse*(facing*at),inverse.basis*(facing*Vector3(side*.16,.6 if not standing else .05,-1)),THIGH,SHIN,-1.0)
+		legs[i][2].basis = inverse.basis*boot
+		kneecaps[i].transform = Transform3D((legs[i][0] as Node3D).basis.slerp((legs[i][1] as Node3D).basis,.55),(legs[i][1] as Node3D).position)
+		toes[i].rotation.x = 0.0
+	_place_torso(look,0.0,0.0,0.0)
+	if grips.is_empty():
+		_pose_arms(look,weapon,0.0)
+		return
+	var chest := hips.transform*spine.transform
+	var back := chest.affine_inverse()
+	for i in 2:
+		var side := i*2-1
+		var hand: Vector3 = back*(grips[i] as Vector3)
+		var start := Vector3(side*.236,.404,.018)
+		start += (hand-start).normalized()*clampf(start.distance_to(hand)-(BICEP+FOREARM-.01),0.0,.10)
+		_place_limb(arms[i],start,hand,Vector3(side*.55,-1,.25),BICEP,FOREARM,1.0)
+		# Palms forward, closed round the grip.
+		arms[i][2].basis = back.basis*Basis(Vector3.RIGHT,-1.35)
+		pauldrons[i].transform = Transform3D(Basis((arms[i][0] as Node3D).basis.get_rotation_quaternion().slerp(Quaternion.IDENTITY,.58)),start)
+
+## Your own body is mostly hidden, since you look out of it. From outside a vehicle all of it shows.
+func reveal(whole: bool) -> void:
+	local_body = not whole
+	for mesh: MeshInstance3D in find_children("*","MeshInstance3D",true,false):
+		if weapon_mount.is_ancestor_of(mesh): continue
+		if whole and mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+			mesh.set_meta("unseen",true)
+			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		elif not whole and mesh.has_meta("unseen"):
+			mesh.remove_meta("unseen")
+			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+
 ## Turns raw motion into the forces the springs react to.
 func _sense(delta: float, here: Transform3D, yaw: float, motion: Vector3, look: float, grounded: bool) -> void:
 	var drift := here.basis*Vector3(motion.x,0,motion.z)
