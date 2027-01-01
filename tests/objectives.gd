@@ -4,6 +4,7 @@ extends SceneTree
 
 const Game = preload("res://main.gd")
 const Matches = preload("res://match_options.gd")
+const Armory = preload("res://menu/armory.gd")
 var failures: Array[String] = []
 
 func _initialize() -> void:
@@ -67,6 +68,8 @@ func flags(game, map: String) -> void:
 			var chest: Vector3 = s.origin+Vector3.UP
 			var space: PhysicsDirectSpaceState3D = o.get_world_3d().direct_space_state
 			if not space.intersect_ray(PhysicsRayQueryParameters3D.create(chest,chest+way*18,5)).is_empty(): continue
+			# Room overhead for a throw from the top of a jump.
+			if not space.intersect_ray(PhysicsRayQueryParameters3D.create(chest,chest+Vector3.UP*5,5)).is_empty(): continue
 			if not range(1,17).all(func(m): return space.intersect_ray(PhysicsRayQueryParameters3D.create(chest+way*m,chest+way*m+Vector3.DOWN*1.4,1)).get("position",Vector3.INF).distance_to(s.origin+way*m) < .6): continue
 			if ways.is_empty(): ways = [s.origin,way]
 	expect(not ways.is_empty(),map+": found no open ground to throw on")
@@ -94,6 +97,7 @@ func flags(game, map: String) -> void:
 		game._take(1)
 		expect(o.holders[theirs] == 1 and o.flights[theirs] == Vector3.ZERO,map+": could not catch the flag")
 	# However hard it is thrown, it never leaves the map.
+	var bounds: Vector2 = Armory.PLANS[map][0].max(Vector2(49.2,49.2))
 	for i in 32:
 		var s: Transform3D = game.arena.spawns[i%game.arena.spawns.size()]
 		me.position = s.origin+Vector3.UP*2.2
@@ -104,7 +108,7 @@ func flags(game, map: String) -> void:
 		game._take(1)
 		land.call()
 		var at: Vector3 = o.spots[theirs]
-		expect(at == o.homes[theirs] or (absf(at.x) < 49.2 and absf(at.z) < 49.2 and at.y > -1.5 and o.flights[theirs] == Vector3.ZERO),map+": flag ended up at %s" % at)
+		expect(at == o.homes[theirs] or (absf(at.x) < bounds.x and absf(at.z) < bounds.y and at.y > -1.5 and o.flights[theirs] == Vector3.ZERO),map+": flag ended up at %s" % at)
 	me.velocity = Vector3.ZERO
 	me.pitch = 0
 	me.equip("br")
