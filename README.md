@@ -235,6 +235,10 @@ Anyone can be shot out of their seat, though a driver and a passenger only show 
 
 One that lands on its back throws everyone out after a moment. Press **E** beside it to roll it over. A wreck is replaced at its base after 30 seconds, and one that nobody has been near for 40 seconds goes back there by itself.
 
+### Bots
+
+Bots use all of it. On their way somewhere far off they take a free vehicle, drive it around the boulders, circle the enemy when they have guns and run people over when they don't. They climb in with you: take the wheel near a teammate and someone mans the gun. They leave an empty vehicle to you if you are standing next to it, and get out near a flag, a skull or a hill. What they do is in `vehicles/bot_rider.gd`, and the map they steer by is made in `vehicles/roads.gd`.
+
 Each vehicle has a file of its own in `vehicles/`. `vehicles/fleet.gd` looks after seats, damage and the network for all of them, and a map lists its parking spots in `vehicle_spots`. The sounds are made by `tools/vehicle_audio.py`.
 
 ## Modes

@@ -380,6 +380,57 @@ func check_wisp() -> void:
 	expect(high.call() < 1.6,"The wreck still floats: %.2f m up" % high.call())
 	await fresh()
 
+## Bots take the wheel, get where they are going, and man the guns for a human driver.
+func check_bots() -> void:
+	var fleet = game.fleet
+	var hand = bot(2)
+	var foe = bot(1)
+	var brain = hand.get_children().filter(func(c): return c is BotBrain)[0]
+	var away := Ground.on(4,44)+Vector3.UP*.1
+	place(me,away)
+	place(foe,away+Vector3(3,0,0))
+	place(hand,Ground.on(-70,3.5)+Vector3.UP*.1)
+	expect(brain.rider != null and brain.rider.roads != null,"Bots have no map to drive by")
+	brain.waiting_for_spawn = true
+	brain.set_physics_process(true)
+	expect(await within(15,func(): return hand.ride != null and hand.seat == 0),"No bot takes the wheel")
+	var v = hand.ride
+	if v:
+		var gone := 0.0
+		var last: Vector3 = v.global_position
+		for i in 60*25:
+			await physics_frame
+			gone += v.global_position.distance_to(last)
+			last = v.global_position
+		expect(gone > 120.0,"A bot only drove %.0f m" % gone)
+	# The guns, behind someone else at the wheel.
+	brain.set_physics_process(false)
+	await fresh()
+	place(hand,truck.global_transform*Vector3(2.5,0,5.5)+Vector3.UP*.3)
+	# The wheel of an empty one is left to a person who is standing there.
+	place(me,truck.global_transform*Vector3(-2.2,0,0)+Vector3.UP*.3)
+	brain.waiting_for_spawn = true
+	brain.set_physics_process(true)
+	await ticks(150)
+	expect(hand.ride != truck,"A bot took the truck from under a teammate's nose")
+	await fresh()
+	place(hand,truck.global_transform*Vector3(2.5,0,5.5)+Vector3.UP*.3)
+	brain.waiting_for_spawn = true
+	fleet.sit(me,truck,0)
+	expect(await within(12,func(): return hand.ride == truck and hand.seat == 2),"No bot mans the gun for a human driver: %s" % [truck.riders])
+	place(foe,Ground.on(-52,2)+Vector3.UP*.1)
+	expect(await within(12,func(): return not foe.alive),"The bot at the guns hit nothing")
+	brain.set_physics_process(false)
+	hand.wish = Vector2.ZERO
+	hand.flags = 0
+	await fresh()
+
+func within(seconds: float, done: Callable) -> bool:
+	for i in int(seconds*60):
+		if done.call(): return true
+		await physics_frame
+	return false
+
 func check_flag() -> void:
 	game._leave()
 	game.free()
@@ -502,7 +553,13 @@ func run() -> void:
 		await check_network()
 		report()
 		return
-	# `-- wisp` only the hover craft.
+	# `-- bots` only the bots, and `-- wisp` only the hover craft.
+	if "bots" in OS.get_cmdline_user_args():
+		await open_match("Copperhead",TEAMS,3)
+		truck = game.fleet.list[0]
+		await check_bots()
+		report()
+		return
 	if "wisp" in OS.get_cmdline_user_args():
 		await open_match("Copperhead",TEAMS,3)
 		await check_pads()
@@ -519,6 +576,7 @@ func run() -> void:
 	await check_wreck()
 	await check_upset()
 	await check_wisp()
+	await check_bots()
 	await check_flag()
 	await check_network()
 	report()
