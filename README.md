@@ -1,6 +1,6 @@
 # Vector Fall
 
-A Godot 4.8 multiplayer arena FPS with four maps, nine weapons, bots and eight modes, for 2 to 16 players.
+A Godot 4.8 multiplayer arena FPS with five maps, nine weapons, bots and eight modes, for 2 to 16 players.
 
 | [The Arena](#the-arena) | [Four Shrines](#four-shrines) |
 | :---: | :---: |
@@ -9,6 +9,9 @@ A Godot 4.8 multiplayer arena FPS with four maps, nine weapons, bots and eight m
 | **[Overgrowth](#overgrowth)** | **[Slipstream](#slipstream)** |
 | [<img src="docs/overgrowth.jpg" alt="Overgrowth from above: jungle ruins around a raised stone disc" width="410">](#overgrowth) | [<img src="menu/slipstream.jpg" alt="Slipstream’s orange and teal towers above the clouds" width="410">](#slipstream) |
 | Up to 16 players. Jungle ruins on three floors. | Up to 16 players. Sky station with lethal drops. |
+| **[Copperhead](#copperhead)** | |
+| [<img src="docs/copperhead.jpg" alt="Copperhead from above: a winding red canyon with a stone arch in the middle" width="410">](#copperhead) | |
+| Up to 16 players. Box canyon, a base at each end. | |
 
 **Jump to:** [Weapons and kill times](#weapons) · [Maps](#maps) · [Modes](#modes) · [Movement and health](#movement-and-health) · [Run from source](#run-from-source) · [Controls](#controls)
 
@@ -80,29 +83,29 @@ Run over grenades to fill up to two of that type. There is no need to press anyt
 
 ## Maps
 
-| | The Arena | Four Shrines | Overgrowth | Slipstream |
-| --- | --- | --- | --- | --- |
-| **Players** | 2 to 10, built for 2 to 4 | 2 to 16, built for 6 to 8 | 2 to 16, built for 6 to 8 | 2 to 16, built for 8 to 16 |
-| **Size** | 80 × 60 m | 96 × 96 m | 84 × 74 m | 144 × 120 m |
-| **Levels** | 4 | 2 | 3 | 3 |
-| **Ways up** | Ramps, 6 lifts, jumps | Ramps, 4 lifts, 4 gates | Ramps, 2 lifts | Ramps, 5 lifts, 4 man cannons |
+| | The Arena | Four Shrines | Overgrowth | Slipstream | Copperhead |
+| --- | --- | --- | --- | --- | --- |
+| **Players** | 2 to 10, built for 2 to 4 | 2 to 16, built for 6 to 8 | 2 to 16, built for 6 to 8 | 2 to 16, built for 8 to 16 | 2 to 16, built for 8 to 16 |
+| **Size** | 80 × 60 m | 96 × 96 m | 84 × 74 m | 144 × 120 m | 240 × 110 m |
+| **Levels** | 4 | 2 | 3 | 3 | 2 |
+| **Ways up** | Ramps, 6 lifts, jumps | Ramps, 4 lifts, 4 gates | Ramps, 2 lifts | Ramps, 5 lifts, 4 man cannons | Ramps, slopes |
 
 Weapons on each map, and the seconds each takes to come back:
 
-| | The Arena | Four Shrines | Overgrowth | Slipstream |
-| --- | --- | --- | --- | --- |
-| **Rocket launcher** | 1 (60 s) | 1 (120 s) | 1 (120 s) | 1 (45 s) |
-| **Sniper** | 1 (60 s) | 1 (75 s) | 1 (70 s) | 1 (35 s) |
-| **Sword** | 1 (75 s) | | 1 (100 s) | 1 (90 s) |
-| **Camouflage** | | 1 (120 s) | 1 (120 s) | |
-| **Shotgun** | 1 (45 s) | 4 (60 s) | 2 (60 s) | 2 (25 s, 45 s) |
-| **Energy repeater** | 2 (35 s) | 4 (35 s) | 1 (35 s) | 1 (35 s) |
-| **Crystal seeker** | 2 (40 s) | 4 (40 s) | 2 (40 s) | 2 (40 s) |
-| **SMG** | 2 (25 s) | 4 (25 s) | 2 (25 s) | 2 (25 s) |
-| **Battle rifle** | 2 (25 s) | 8 (25 s) | 5 (25 s) | 2 (25 s) |
-| **Pistol** | | 4 (20 s) | 1 (20 s) | |
-| **Frags** | 4 (30 s) | 8 (35 s) | 5 (35 s) | 2 (18 s), 2 (25 s) |
-| **Stickies** | 2 (40 s) | 4 (40 s) | 4 (40 s) | 4 (30 s) |
+| | The Arena | Four Shrines | Overgrowth | Slipstream | Copperhead |
+| --- | --- | --- | --- | --- | --- |
+| **Rocket launcher** | 1 (60 s) | 1 (120 s) | 1 (120 s) | 1 (45 s) | 1 (120 s) |
+| **Sniper** | 1 (60 s) | 1 (75 s) | 1 (70 s) | 1 (35 s) | 2 (90 s) |
+| **Sword** | 1 (75 s) | | 1 (100 s) | 1 (90 s) | |
+| **Camouflage** | | 1 (120 s) | 1 (120 s) | | |
+| **Shotgun** | 1 (45 s) | 4 (60 s) | 2 (60 s) | 2 (25 s, 45 s) | 2 (60 s) |
+| **Energy repeater** | 2 (35 s) | 4 (35 s) | 1 (35 s) | 1 (35 s) | 2 (35 s) |
+| **Crystal seeker** | 2 (40 s) | 4 (40 s) | 2 (40 s) | 2 (40 s) | 2 (40 s) |
+| **SMG** | 2 (25 s) | 4 (25 s) | 2 (25 s) | 2 (25 s) | 2 (25 s) |
+| **Battle rifle** | 2 (25 s) | 8 (25 s) | 5 (25 s) | 2 (25 s) | 4 (25 s) |
+| **Pistol** | | 4 (20 s) | 1 (20 s) | | 2 (20 s) |
+| **Frags** | 4 (30 s) | 8 (35 s) | 5 (35 s) | 2 (18 s), 2 (25 s) | 6 (30 s) |
+| **Stickies** | 2 (40 s) | 4 (40 s) | 4 (40 s) | 4 (30 s) | 4 (40 s) |
 
 In the plans below, paler blue is higher ground, the palest shapes are walls, and darker areas are the floors below. Select a plan to enlarge it.
 
@@ -174,18 +177,33 @@ Left alone, the arc ends on a glowing mark. The movement keys bend it: a little 
 
 The exposed ramps and bridge ends have lethal drops.
 
+### Copperhead
+
+![Copperhead from above, with a blockhouse at each end and a stone arch over the hill in the middle](docs/copperhead.jpg)
+
+![Plan of Copperhead. Rockets under the arch in the middle, a sniper on each ledge, a shotgun in each slot and the rest in and around the two bases.](docs/copperhead_plan.png)
+
+A box canyon, 240 meters from end to end and about 100 across, with a blockhouse at each end. It looks the same after half a turn, so whatever one team has on its left, the other has on its left too. The canyon bends, and nobody can see from one base to the other.
+
+- **The bases** have the flag on the ground floor behind a screen, a wide door in front and a small one on each side at the back. A ramp on either side leads up to the roof and its battle rifle. A pillar of light in the team's color marks each one from anywhere.
+- **The Arch** spans the hill in the middle, with the rocket launcher under it. Every way through the canyon passes in sight of it.
+- **The ledge**, on your left as you leave your base, is a broad shelf eight meters up the wall with a sniper rifle. It slopes down to the floor at both ends.
+- **The slot**, on your right, runs behind a ridge of rock. Fallen slabs roof parts of it, which makes it the covered way across. The shotgun is inside.
+
+There are no lethal drops, and the walls cannot be climbed. The ground is a formula in `canyon/terrain.gd`, so moving a hill means changing a number there; `canyon/canyon.gd` builds the rest on top of it.
+
 ## Modes
 
-| Mode | To win | The Arena | Four Shrines | Overgrowth | Slipstream |
-| --- | --- | :---: | :---: | :---: | :---: |
-| **Death Match** (Slayer on Four Shrines) | 25 kills | ✓ | ✓ | ✓ | ✓ |
-| **Team Death Match** | 50 team kills | ✓ | | ✓ | ✓ |
-| **King of the Hill** | 150 team points | ✓ | ✓ | ✓ | ✓ |
-| **Oddball** | Hold the skull for 60 s | ✓ | ✓ | ✓ | ✓ |
-| **Capture the Flag** | 3 captures | ✓ | ✓ | ✓ | |
-| **Shotty/Sniper** | 25 kills | ✓ | ✓ | ✓ | ✓ |
-| **Shotties & Swords** | 25 kills | ✓ | ✓ | ✓ | ✓ |
-| **Rockets & Grenades** | 25 kills | ✓ | ✓ | ✓ | ✓ |
+| Mode | To win | The Arena | Four Shrines | Overgrowth | Slipstream | Copperhead |
+| --- | --- | :---: | :---: | :---: | :---: | :---: |
+| **Death Match** (Slayer on Four Shrines) | 25 kills | ✓ | ✓ | ✓ | ✓ | ✓ |
+| **Team Death Match** | 50 team kills | ✓ | | ✓ | ✓ | ✓ |
+| **King of the Hill** | 150 team points | ✓ | ✓ | ✓ | ✓ | ✓ |
+| **Oddball** | Hold the skull for 60 s | ✓ | ✓ | ✓ | ✓ | ✓ |
+| **Capture the Flag** | 3 captures | ✓ | ✓ | ✓ | | ✓ |
+| **Shotty/Sniper** | 25 kills | ✓ | ✓ | ✓ | ✓ | ✓ |
+| **Shotties & Swords** | 25 kills | ✓ | ✓ | ✓ | ✓ | ✓ |
+| **Rockets & Grenades** | 25 kills | ✓ | ✓ | ✓ | ✓ | ✓ |
 
 After six seconds the next round starts in the same lobby.
 
@@ -195,7 +213,7 @@ Markers on screen show where the flags, the skull or the hill are and how far aw
 
 In **Oddball**, pick up the skull at the center of the map and hold it for 60 total seconds. A dropped skull tumbles through the arena and returns to the center after 18 seconds if nobody takes it.
 
-In **Capture the Flag**, press E beside the enemy flag to take it. It fills your hands in place of your gun: fire swings it, and E throws it a short way ahead and brings the gun back. Your speed goes with the throw, so a toss from the top of a running jump flies furthest. Teammates can press E to catch it in the air. Bring the enemy flag to your own stand while your flag is home. The first team to three captures wins. Walking over a friendly dropped flag returns it. Teams always respawn on their own side. In The Arena each flag stands on the ground floor of its base. On Four Shrines they stand in Ember and Tide. On Overgrowth red defends the ground floor of the Sunspire and blue the pool in the Cistern.
+In **Capture the Flag**, press E beside the enemy flag to take it. It fills your hands in place of your gun: fire swings it, and E throws it a short way ahead and brings the gun back. Your speed goes with the throw, so a toss from the top of a running jump flies furthest. Teammates can press E to catch it in the air. Bring the enemy flag to your own stand while your flag is home. The first team to three captures wins. Walking over a friendly dropped flag returns it. Teams always respawn on their own side. In The Arena each flag stands on the ground floor of its base. On Four Shrines they stand in Ember and Tide. On Overgrowth red defends the ground floor of the Sunspire and blue the pool in the Cistern. On Copperhead red has the west base and blue the east one.
 
 **King of the Hill** is red against blue. A team scores a point for every second it has someone standing in the ring and the other side does not. While both are in it, nobody scores. The first team to 150 wins.
 
@@ -211,6 +229,7 @@ In **Capture the Flag**, press E beside the enemy flag to take it. It fills your
 | Four Shrines | The round deck | The four shrines |
 | Overgrowth | The Heart | Sunspire, Archive (upper floor), Cistern, Rootworks |
 | Slipstream | Switchyard | Intake, Relay, Service, Dynamo |
+| Copperhead | The Arch | Both ledges, both slots |
 
 The places are in `hills` in each map's script, the timing is at the top of `hill/hill.gd`, and the ring is `hill/ring.gd` with its shaders.
 
@@ -355,6 +374,7 @@ godot --headless --fixed-fps 60 --path . --script res://tests/the_arena.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/four_shrines.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/overgrowth.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/slipstream.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/copperhead.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/sword_lunge.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/melee.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/sniper.gd

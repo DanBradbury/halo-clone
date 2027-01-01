@@ -19,12 +19,14 @@ const Armory = preload("res://menu/armory.gd")
 const VEIL = preload("res://look/veil.gdshader")
 const PREVIEWS := {
 	Matches.ORIGINAL: "res://menu/the_arena.jpg", Matches.TEMPLE: "res://menu/four_shrines.jpg",
-	Matches.JUNGLE: "res://menu/overgrowth.jpg", Matches.SLIPSTREAM: "res://menu/slipstream.jpg"}
+	Matches.JUNGLE: "res://menu/overgrowth.jpg", Matches.SLIPSTREAM: "res://menu/slipstream.jpg",
+	Matches.CANYON: "res://menu/copperhead.jpg"}
 const BLURB := {
 	Matches.ORIGINAL: "Dueling ground on the sea. Two mirrored bases, one reactor. 2 to 10 players.",
 	Matches.TEMPLE: "Storm-lit temple with gates and lifts. Best with 6 to 8 players, up to 16.",
 	Matches.JUNGLE: "Four jungle districts on three floors. Best with 6 to 8 players, up to 16.",
-	Matches.SLIPSTREAM: "Wind station with enclosed halls and exposed sky bridges. Best with 8 to 16 players."}
+	Matches.SLIPSTREAM: "Wind station with enclosed halls and exposed sky bridges. Best with 8 to 16 players.",
+	Matches.CANYON: "Vast box canyon with a base at each end. Best with 8 to 16 players."}
 const UI = preload("res://look/ui.gd")
 const Style = preload("res://look/hud_style.gd")
 const Plate = preload("res://look/plate.gd")

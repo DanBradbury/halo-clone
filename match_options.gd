@@ -4,7 +4,8 @@ const ORIGINAL := "The Arena"
 const TEMPLE := "Four Shrines"
 const JUNGLE := "Overgrowth"
 const SLIPSTREAM := "Slipstream"
-const MAPS := [ORIGINAL, TEMPLE, JUNGLE, SLIPSTREAM]
+const CANYON := "Copperhead"
+const MAPS := [ORIGINAL, TEMPLE, JUNGLE, SLIPSTREAM, CANYON]
 const SHOTTY_SNIPER := "Shotty/Sniper"
 const SHOTTIES_SWORDS := "Shotties & Swords"
 const ROCKETS_GRENADES := "Rockets & Grenades"
@@ -33,7 +34,7 @@ const STANDARD := {"guns": ["br","pistol"], "grenades": 2, "stickies": 0}
 const FREE_FOR_ALL := ["Death Match","Slayer",SHOTTY_SNIPER,SHOTTIES_SWORDS,ROCKETS_GRENADES]
 const SIZES := [2, 4, 6, 8, 10, 12, 16]
 # The most players each map has room for.
-const ROOM := {ORIGINAL: 10, TEMPLE: 16, JUNGLE: 16, SLIPSTREAM: 16}
+const ROOM := {ORIGINAL: 10, TEMPLE: 16, JUNGLE: 16, SLIPSTREAM: 16, CANYON: 16}
 # Bot aim tuning, weakest first. Insane is the original bot behavior.
 const BOT_DIFFICULTIES := ["Easy", "Normal", "Heroic", "Insane"]
 

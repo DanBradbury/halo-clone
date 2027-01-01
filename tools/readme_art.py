@@ -43,7 +43,8 @@ PLANS = {
         ["Top floor", [["SUNSPIRE", -31, -18.8]]]],
     "slipstream": [["Bottom deck", [["MACHINERY BAY", 0, -9], ["SERVICE", -28, 57], ["DYNAMO", 38, 58]]],
         ["Middle deck", [["SWITCHYARD", 0, 19], ["INTAKE", 22, -50], ["RELAY", -49, -50]]],
-        ["Tower roofs", [["TOWER 01", -56, -12], ["TOWER 02", 57, 16]]]]}
+        ["Tower roofs", [["TOWER 01", -56, -12], ["TOWER 02", 57, 16]]]],
+    "copperhead": [["Canyon", [["WEST BASE", -94, 12], ["EAST BASE", 94, -12], ["ARCH", 0, 9], ["LEDGE", -46, -50], ["SLOT", -58, 34], ["LEDGE", 46, 50], ["SLOT", 58, -34]]]]}
 
 # Roofs nobody plays on, as [west, east, north, south] on one floor. They are drawn as dark as the ground below.
 ROOFS = {("overgrowth", 2): [[-20, 50, -50, 50], [-50, 50, -14.6, 50]], ("slipstream", 1): [[-73, 17, 47.8, 68], [4.9, 13.1, 15.1, 48]],
@@ -298,7 +299,7 @@ def main():
     if not (folder / "kill_times.txt").exists():
         (folder / "kill_times.txt").write_text(godot("--headless", "--fixed-fps", "60", "--script", "res://tests/kill_times.gd"))
     draw_kill_times((folder / "kill_times.txt").read_text())
-    for name in ("the_arena", "four_shrines", "overgrowth"): Image.open(folder / f"{name}.png").convert("RGB").save(DOCS / f"{name}.jpg", quality=88)
+    for name in ("the_arena", "four_shrines", "overgrowth", "copperhead"): Image.open(folder / f"{name}.png").convert("RGB").save(DOCS / f"{name}.jpg", quality=88)
     (ROOT / "menu" / "floors").mkdir(exist_ok=True)
     for name in PLANS:
         draw_plan(name, folder)

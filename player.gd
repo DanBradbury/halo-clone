@@ -1198,7 +1198,7 @@ func fire_round() -> void:
 			var angle := i*2.399963
 			var radius := sqrt(float(i)/9.0)*.085
 			direction = (forward+camera.global_basis.x*cos(angle)*radius+camera.global_basis.y*sin(angle)*radius).normalized()
-		var reach := 28.0 if weapon=="shotgun" else 128.0
+		var reach: float = {"shotgun": 28.0,"sniper": 280.0}.get(weapon,128.0)
 		var impact := ray(start,start+direction*reach,[get_rid()])
 		var skull := head_in_line(start,start+direction*reach,impact) if weapon=="sniper" else {}
 		if not skull.is_empty(): impact = skull

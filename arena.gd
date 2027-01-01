@@ -207,6 +207,10 @@ func _grenade_pair(display: Node3D, sticky: bool) -> void:
 		shell.position.x = .16 * s
 		shell.rotation.y = s * .42
 
+## The last word on how the bots' map is worked out, for a map that is not made of boxes.
+func tune_bake(_mesh: NavigationMesh) -> void:
+	pass
+
 func _process(delta: float) -> void:
 	_clock = fmod(_clock + delta, TAU * 100)
 	for id: String in pickup_nodes:

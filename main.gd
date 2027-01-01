@@ -11,6 +11,7 @@ const Shrines = preload("res://four_shrines.gd")
 const Arena = preload("res://the_arena.gd")
 const Jungle = preload("res://overgrowth/overgrowth.gd")
 const Slipstream = preload("res://slipstream.gd")
+const Canyon = preload("res://canyon/canyon.gd")
 const Menu = preload("res://menu.gd")
 const Gamepad = preload("res://player/gamepad.gd")
 const Discovery = preload("res://discovery.gd")
@@ -159,7 +160,7 @@ func _hide_backdrop() -> void:
 
 func _world() -> void:
 	_hide_backdrop()
-	var level: GDScript = {Matches.TEMPLE: Shrines, Matches.JUNGLE: Jungle, Matches.SLIPSTREAM: Slipstream}.get(map_name,Arena)
+	var level: GDScript = {Matches.TEMPLE: Shrines, Matches.JUNGLE: Jungle, Matches.SLIPSTREAM: Slipstream, Matches.CANYON: Canyon}.get(map_name,Arena)
 	setup = Matches.preset(mode,level.armory()) if custom.is_empty() else Matches.clean(custom,mode,level.armory())
 	arena = level.new()
 	arena.name = "Arena"
