@@ -560,7 +560,7 @@ func _sky() -> void:
 	var sun := Look.world(self,Vector3(-47,38,0),{"key": Color("#ffe2b0"),"key_energy": 2.5,"shafts": 2.2,
 		"ambient": Color("#93a68c"),"ambient_energy": .95,"fog": Color("#86a39a"),"fog_density": .0024,"fog_sun": .10,"air": .0055,"air_tint": Color("#dfeee0"),
 		"saturation": 1.03,
-		"sky": {"cover": .55,"ring": .0,"brightness": .95,"zenith": Color("#4f86a8"),"horizon": Color("#c3d4c0"),
+		"sky": {"cover": .55,"brightness": .95,"zenith": Color("#4f86a8"),"horizon": Color("#c3d4c0"),
 			"cloud_dark": Color("#8a9a94"),"cloud_light": Color("#fff4dc"),"sun_tint": Color("#ffe9c0")}})
 	# Tall trees stretch the shadow range, which needs a little more bias, and a harder sun keeps their distant edges clean.
 	sun.light_angular_distance = .12
