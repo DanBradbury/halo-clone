@@ -286,6 +286,100 @@ func check_upset() -> void:
 	await ticks(int(60*(game.fleet.ABANDONED+3)))
 	expect(truck.global_position.distance_to(truck.home.origin) < .2,"Nobody fetched it")
 
+## The hover craft: floats, turns to the pilot's eye, slides, boosts, glides and shoots.
+func check_wisp() -> void:
+	var wisp = game.fleet.list.filter(func(v): return v.title == "WISP")[0]
+	var foe = bot(1)
+	place(me,wisp.global_transform*Vector3(1.9,0,.3)+Vector3.UP*.1)
+	await ticks(8)
+	var offer: Array = game.fleet.offer(me)
+	expect(not offer.is_empty() and offer[0] == wisp and offer[2] == "FLY WISP","The Wisp is not offered beside it: %s" % [offer])
+	game.fleet.sit(me,wisp,0)
+	var yaw := [-PI*.5]
+	var push := [Vector2.ZERO]
+	var held := [0]
+	me.autopilot = func() -> void:
+		me.wish = push[0]
+		me.flags = held[0]
+		me.rotation.y = yaw[0]
+		me.pitch = 0.0
+	var high := func() -> float: return wisp.global_position.y-Ground.ground(wisp.global_position.x,wisp.global_position.z)
+	put(wisp,Ground.on(-64,-2)+Vector3.UP*1.6,-PI*.5)
+	await ticks(120)
+	expect(absf(high.call()-wisp.RIDE) < .15 and wisp.linear_velocity.length() < .3,"Does not hang still: %.2f m up at %.2f m/s" % [high.call(),wisp.linear_velocity.length()])
+	# Sideways without turning.
+	var from: Vector3 = wisp.global_position
+	push[0] = Vector2(1,0)
+	await ticks(45)
+	expect(wisp.global_position.z-from.z > 3.0 and absf(wisp.global_position.x-from.x) < 1.0 and absf(angle_difference(wisp.global_rotation.y,yaw[0])) < .15,"Does not slide: %s" % (wisp.global_position-from))
+	push[0] = Vector2(0,-1)
+	put(wisp,Ground.on(-71.5,2)+Vector3.UP*.8,-PI*.5)
+	await ticks(90)
+	var cruise: float = wisp.linear_velocity.length()
+	expect(cruise > 17.0 and cruise < 22.0,"Flies at %.1f m/s" % cruise)
+	put(wisp,Ground.on(-71.5,2)+Vector3.UP*.8,-PI*.5)
+	held[0] = Vehicle.BOOST|me.S_SHOOT
+	await ticks(75)
+	expect(wisp.linear_velocity.length() > cruise+3.0,"Boosting is no faster: %.1f m/s" % wisp.linear_velocity.length())
+	# At speed its own pilot once held it back.
+	var at: Vector3 = wisp.global_position
+	await ticks(10)
+	expect(wisp.global_position.distance_to(at) > wisp.linear_velocity.length()*.13,"Held back: %.1f m in ten ticks at %.1f m/s" % [wisp.global_position.distance_to(at),wisp.linear_velocity.length()])
+	expect(wisp.bolts.is_empty(),"The guns work while boosting")
+	# Round the middle, at a good pace, over the mounds. It never lands on its back or digs in.
+	held[0] = 0
+	var worst := 1.0
+	var lowest := INF
+	put(wisp,Ground.on(-30,-6)+Vector3.UP*.8,-PI*.5)
+	for mark: Vector3 in [Ground.on(-22,-4),Ground.on(-6,-8),Ground.on(4,8),Ground.on(-7,9),Ground.on(-4,-7),Ground.on(-22,-4),Ground.on(-32,-7)]:
+		var arrived := false
+		for i in 600:
+			var to: Vector3 = mark-wisp.global_position
+			if Vector2(to.x,to.z).length() < 6.0:
+				arrived = true
+				break
+			yaw[0] = atan2(-to.x,-to.z)
+			# It drifts wide of a turn taken too fast, like any pilot would learn.
+			push[0] = Vector2(0,-1 if wisp.linear_velocity.length() < 9.0 or wisp.linear_velocity.normalized().dot(Vector3(to.x,0,to.z).normalized()) > .9 else 0)
+			await physics_frame
+			worst = minf(worst,wisp.global_basis.y.y)
+			lowest = minf(lowest,high.call())
+		expect(arrived,"The Wisp never reached %s: stuck at %s" % [mark,wisp.global_position])
+		if not arrived: break
+	expect(worst > .5 and lowest > .2,"A rough ride: leaned to %.2f, %.2f m off the ground" % [worst,lowest])
+	# Bolts take time to arrive, and then they hurt.
+	push[0] = Vector2.ZERO
+	put(wisp,Ground.on(-76,3)+Vector3.UP*.8,-PI*.5)
+	place(foe,Ground.on(-50,3)+Vector3.UP*.1)
+	await ticks(20)
+	me.autopilot = func() -> void:
+		me.wish = Vector2.ZERO
+		var to: Vector3 = foe.chest()-wisp.pivot(0,wisp.global_transform)
+		me.rotation.y = atan2(-to.x,-to.z)
+		me.pitch = asin(to.normalized().y)
+		me.flags = me.S_SHOOT
+	await ticks(12)
+	expect(foe.shield == 80,"The bolts got there at once")
+	var took := 12
+	while foe.alive and took < 600:
+		await physics_frame
+		took += 1
+	expect(not foe.alive and foe.death_cause == "plasma" and took > 60 and took < 260,"Time to kill with the Wisp: %.1f s" % (took/60.0))
+	# Shot down, it falls.
+	me.autopilot = Callable()
+	put(wisp,Ground.on(-70,3)+Vector3.UP*.8,0)
+	var shots := 0
+	while wisp.fate == 0 and shots < 60:
+		wisp.hurt(game.fleet.DENT.turret,foe.peer_id,"turret")
+		shots += 1
+	expect(shots > 20 and shots < 40 and not me.alive,"Took %d rounds" % shots)
+	await ticks(200)
+	wisp.global_position.y += 3.0
+	wisp.linear_velocity = Vector3.ZERO
+	await ticks(60)
+	expect(high.call() < 1.6,"The wreck still floats: %.2f m up" % high.call())
+	await fresh()
+
 func check_flag() -> void:
 	game._leave()
 	game.free()
@@ -408,6 +502,13 @@ func run() -> void:
 		await check_network()
 		report()
 		return
+	# `-- wisp` only the hover craft.
+	if "wisp" in OS.get_cmdline_user_args():
+		await open_match("Copperhead",TEAMS,3)
+		await check_pads()
+		await check_wisp()
+		report()
+		return
 	await open_match("Copperhead",TEAMS,3)
 	truck = game.fleet.list[0]
 	await check_pads()
@@ -417,6 +518,7 @@ func run() -> void:
 	await check_run_over()
 	await check_wreck()
 	await check_upset()
+	await check_wisp()
 	await check_flag()
 	await check_network()
 	report()
