@@ -318,7 +318,7 @@ func until(done: Callable, seconds := 8.0) -> bool:
 	while Time.get_ticks_msec() < end:
 		if done.call(): return true
 		await physics_frame
-		OS.delay_msec(1)
+		OS.delay_msec(PACE)
 	return false
 
 func open(title: String) -> Game:
@@ -332,6 +332,14 @@ func open(title: String) -> Game:
 	set_multiplayer(SceneMultiplayer.new(),NodePath("/root/%sWorld/%s" % [title,title]))
 	world.add_child(made)
 	return made
+
+## ENet goes by the clock on the wall, and drops packets when a game runs many times faster than that.
+const PACE := 10
+
+func steps(count: int) -> void:
+	for i in count:
+		await physics_frame
+		OS.delay_msec(PACE)
 
 func check_network() -> void:
 	var host := open("Host")
@@ -355,7 +363,7 @@ func check_network() -> void:
 	here.team = there.team
 	there.gate_warp(v.global_transform*Vector3(-1.9,0,-.2),0,there.travel_revision+1)
 	for other in host.actors.get_node(str(id)).snapshot_peers: there.gate_warp.rpc_id(other,there.global_position,0,there.travel_revision)
-	await ticks(20)
+	await steps(20)
 	guest._request_pickup.rpc_id(1)
 	expect(await until(func(): return here.ride != null and there.ride != null,3),"The guest cannot get in")
 	if here.ride == null: return
@@ -372,7 +380,7 @@ func check_network() -> void:
 		if i == 90: aim[0] = -PI*.5+.5
 		if i == 220: aim[0] = -PI*.5-.6
 		await physics_frame
-		OS.delay_msec(1)
+		OS.delay_msec(PACE)
 		worst = maxf(worst,mine.global_position.distance_to(v.global_position)-mine.linear_velocity.length()*.10)
 		sudden = maxf(sudden,(mine.global_position-last).length()-mine.linear_velocity.length()/60.0)
 		last = mine.global_position
@@ -383,14 +391,14 @@ func check_network() -> void:
 	guest._request_pickup.rpc_id(1)
 	expect(await until(func(): return here.ride == null and there.ride == null,3),"The guest cannot get out")
 	here.autopilot = Callable()
-	await ticks(90)
+	await steps(90)
 	expect(here.global_position.distance_to(there.global_position) < .5,"The guest ends up somewhere else: %s and %s" % [here.global_position,there.global_position])
 	expect(mine.freeze and mine.global_position.distance_to(v.global_position) < .8,"The truck the guest left is out of step")
 	host.fleet.wreck(v,1)
-	await ticks(30)
+	await steps(30)
 	expect(mine.fate == 1 and mine.empty(),"The guest does not see the wreck")
 	guest._leave()
-	await ticks(10)
+	await steps(10)
 	expect(not host.teams.has(id),"The guest is still there")
 	host._leave()
 
