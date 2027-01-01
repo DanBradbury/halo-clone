@@ -420,6 +420,8 @@ func _news(news: PackedFloat32Array, moment: int) -> void:
 
 ## Compares where the host had this vehicle with where it was here at that same moment, and closes the gap gently.
 func _reconcile(v: Vehicle, moment: int) -> void:
+	# With hardly any lag the host can be a tick ahead. Waiting for a match would then never correct anything.
+	moment = mini(moment,tick)
 	if not history.has(moment): return
 	var then: Dictionary = history[moment]
 	for old in history.keys():

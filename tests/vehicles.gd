@@ -313,7 +313,9 @@ func check_flag() -> void:
 # ---- Two machines ------------------------------------------------------------------
 
 func until(done: Callable, seconds := 8.0) -> bool:
-	for i in int(seconds*60):
+	# By the clock on the wall, since that is what the network goes by.
+	var end := Time.get_ticks_msec()+int(seconds*1000)
+	while Time.get_ticks_msec() < end:
 		if done.call(): return true
 		await physics_frame
 		OS.delay_msec(1)
@@ -393,6 +395,11 @@ func check_network() -> void:
 	host._leave()
 
 func run() -> void:
+	# `-- network` runs only the part with two machines.
+	if "network" in OS.get_cmdline_user_args():
+		await check_network()
+		report()
+		return
 	await open_match("Copperhead",TEAMS,3)
 	truck = game.fleet.list[0]
 	await check_pads()
@@ -404,6 +411,9 @@ func run() -> void:
 	await check_upset()
 	await check_flag()
 	await check_network()
+	report()
+
+func report() -> void:
 	for message in failures: printerr("FAIL: ",message)
 	print("Vehicles: %d failures" % failures.size())
 	quit(1 if failures else 0)
