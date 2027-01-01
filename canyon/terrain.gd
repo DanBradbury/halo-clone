@@ -54,8 +54,23 @@ static func depth(x: float, z: float) -> float:
 static func _even(noise: FastNoiseLite, x: float, z: float) -> float:
 	return (noise.get_noise_2d(x,z)+noise.get_noise_2d(-x,-z))*.5
 
+## Where the hills of King of the Hill lie, which need a level floor: how far along, how far across, and the radius.
+const LEVEL := [[0.0,0.0,6.5],[-30.0,-45.0,4.2],[-46.0,41.5,3.6]]
+static var _levels := []
+
 ## The height the formula gives. The ground itself is flat between whole metres: see ground().
 static func height(x: float, z: float) -> float:
+	var h := _shape_of(x,z)
+	if _levels.is_empty():
+		for spot: Array in LEVEL:
+			var at := Vector2(spot[0],bend(spot[0])+spot[1])
+			_levels.append([at,spot[2],_shape_of(at.x,at.y)])
+	for spot: Array in _levels:
+		var away := minf(Vector2(x,z).distance_to(spot[0]),Vector2(-x,-z).distance_to(spot[0]))
+		if away < spot[1]+4.0: h = lerpf(spot[2],h,smoothstep(spot[1]+.8,spot[1]+4.0,away))
+	return h
+
+static func _shape_of(x: float, z: float) -> float:
 	if not _rough:
 		_rough = _noise(7,.030,3)
 		_strata = _noise(93,.055,3)
