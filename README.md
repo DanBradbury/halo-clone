@@ -403,7 +403,7 @@ The other reloads are also cut from CC0 Freesound recordings, by `tools/reload_a
 
 The footsteps and landings are cut by the same script from a CC0 Freesound recording, [Running_Boots_medium_speed](https://freesound.org/people/jcdecha/sounds/235470/) by jcdecha.
 
-The King of the Hill cues are synthesized by `tools/hill_audio.py`. Its opening call is spoken by the `am_onyx` voice of [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0) and processed by the same script to match the others.
+The King of the Hill cues are synthesized by `tools/hill_audio.py`. The same script makes the calls that open every mode: Slayer, Oddball, Death Match, Team Death Match, Capture the Flag and King of the Hill. They are spoken by the `am_onyx` voice of [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0) and processed to sit beside the multikill calls.
 
 ## Distribution
 

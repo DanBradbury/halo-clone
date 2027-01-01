@@ -479,7 +479,7 @@ func _sky() -> void:
 	# Late sun over the sea: long shadows, warm faces and cool shade.
 	var sun := Look.world(self,Vector3(-38,-52,0),{"key": Color("#ffd8a8"),"key_energy": 2.5,"shafts": 1.6,
 		"ambient": Color("#a9bcd0"),"ambient_energy": .98,"fog": Color("#a9bccb"),"fog_density": .0016,"air": .0035,
-		"sky": {"cover": .36,"ring_yaw": 1.05,"zenith": Color("#2c5f8f"),"horizon": Color("#f0cda4")}})
+		"sky": {"cover": .36,"zenith": Color("#2c5f8f"),"horizon": Color("#f0cda4")}})
 	sun.directional_shadow_max_distance = 105
 	sun.shadow_bias = .07
 	sun.shadow_normal_bias = 2.0

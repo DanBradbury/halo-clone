@@ -354,7 +354,7 @@ func _sky() -> void:
 	# A break in the storm: low sun under dark cloud, wet stone, and each shrine burning in its own colour.
 	var sun := Look.world(self,Vector3(-43,-34,0),{"key": Color("#ffe3bd"),"key_energy": 2.3,"shafts": 2.0,
 		"ambient": Color("#8fa0ad"),"ambient_energy": 1.08,"fog": Color("#77909f"),"fog_density": .0026,"fog_sun": .10,"air": .0055,
-		"sky": {"cover": .78,"ring": .45,"ring_yaw": 2.4,"brightness": .80,
+		"sky": {"cover": .78,"brightness": .80,
 			"zenith": Color("#2b4660"),"horizon": Color("#b9c2bd"),"cloud_dark": Color("#48545f"),"cloud_light": Color("#dcd8cc"),"sun_tint": Color("#ffe0b0")}})
 	sun.light_angular_distance = .15
 	sun.directional_shadow_max_distance = 115

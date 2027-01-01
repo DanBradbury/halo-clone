@@ -1,4 +1,4 @@
-// A layered sky: gradient, two cloud decks lit by the sun, stars, and a ringworld arching overhead.
+// A layered sky: gradient, two cloud decks lit by the sun, and haze toward the horizon.
 shader_type sky;
 
 uniform vec4 zenith : source_color = vec4(.10, .24, .46, 1.);
@@ -9,8 +9,6 @@ uniform vec4 cloud_light : source_color = vec4(1., .95, .87, 1.);
 uniform vec4 sun_tint : source_color = vec4(1., .86, .62, 1.);
 uniform float cover = .45;
 uniform float brightness = 1.;
-uniform float ring = 1.;
-uniform float ring_yaw = .5;
 uniform sampler2D detail : repeat_enable, filter_linear_mipmap;
 
 float fbm(vec2 p) {
@@ -25,26 +23,6 @@ void sky() {
 	vec3 col = mix(horizon.rgb, zenith.rgb, 1. - exp(-h * 3.6));
 	// Warm haze gathers around the sun near the horizon.
 	col = mix(col, sun_tint.rgb, pow(toward, 5.) * exp(-h * 2.2) * .55);
-
-	// The ring: a band around a tilted great circle, far brighter where the sun reaches it.
-	if (ring > 0. && d.y > -.05) {
-		vec3 axis = normalize(vec3(cos(ring_yaw), .42, sin(ring_yaw)));
-		float across = dot(d, axis) - .30;
-		vec3 along = normalize(cross(axis, vec3(0., 1., 0.)));
-		float turn = atan(d.y, dot(d, along));
-		float width = mix(.034, .010, smoothstep(0., 1.45, min(turn, PI - turn)));
-		float band = smoothstep(width, width * .90, abs(across));
-		if (band > 0.) {
-			vec2 q = vec2(turn * .55, across / width * .02);
-			float land = smoothstep(.49, .53, fbm(q));
-			vec3 surface = mix(vec3(.13, .30, .42), vec3(.34, .39, .27), land);
-			surface = mix(surface, vec3(.92), smoothstep(.55, .72, fbm(q * 2.1 + .4)) * .8);
-			float rimline = smoothstep(.80, .93, abs(across) / width);
-			surface = mix(surface, vec3(.80, .84, .88), rimline);
-			float lit = .35 + .65 * smoothstep(-.4, .7, dot(normalize(d * vec3(1., -1., 1.)), sun) + .5);
-			col = mix(col, mix(surface * lit * 1.1, col, .42), band * ring * smoothstep(-.02, .16, d.y));
-		}
-	}
 
 	if (d.y > -.01) {
 		vec2 uv = d.xz / (h + .16);

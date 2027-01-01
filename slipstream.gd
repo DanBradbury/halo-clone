@@ -497,7 +497,7 @@ func _weather() -> void:
 	Look.world(self,Vector3(-33,-38,0),{"key": Color("#ffe0b6"),"key_energy": 2.2,
 		"ambient": Color("#b7c9e5"),"ambient_energy": .82,"air": .001,
 		"fog": Color("#f5c9ae"),"fog_density": .0018,
-		"sky": {"ring": 0.0,"cover": .20,"zenith": Color("#205589"),
+		"sky": {"cover": .20,"zenith": Color("#205589"),
 			"horizon": Color("#f9ac84"),"ground": Color("#efd6bc")}})
 	var bank := MeshInstance3D.new()
 	var plane := PlaneMesh.new()

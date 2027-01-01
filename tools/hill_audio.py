@@ -1,11 +1,11 @@
-"""Makes the King of the Hill sounds in player/audio, and the announcer's call for the mode.
+"""Makes the King of the Hill sounds in player/audio, and the announcer's call for every mode.
 
 Run from the repository root with numpy and scipy installed, then let Godot re-import:
     python tools/hill_audio.py
-    python tools/hill_audio.py --call        also remakes player/audio/announcer/king_of_the_hill.wav
+    python tools/hill_audio.py --calls       remakes the mode calls in player/audio/announcer instead
 
 The cues are synthesized here: warm detuned tones with slow edges over filtered noise, with nothing that rings.
-The call is spoken by the am_onyx voice of Kokoro (Apache 2.0). It needs `pip install kokoro-onnx`, and
+The calls are spoken by the am_onyx voice of Kokoro (Apache 2.0). They need `pip install kokoro-onnx`, and
 kokoro-v1.0.onnx and voices-v1.0.bin from https://github.com/thewh1teagle/kokoro-onnx/releases in .godot/kokoro.
 """
 from pathlib import Path
@@ -16,6 +16,10 @@ from scipy.signal import butter, resample_poly, sosfilt
 
 RATE = 44100
 OUT = Path("player/audio")
+# The file each mode's call is saved to, and what the voice reads. Single words come out clearer without a shout.
+CALLS = {
+    "slayer": "Slayer.", "oddball": "Oddball.", "death_match": "Death Match!", "team_death_match": "Team Death Match!",
+    "capture_the_flag": "Capture the Flag!", "king_of_the_hill": "King of the Hill!"}
 rng = np.random.default_rng(31)
 
 
@@ -127,15 +131,19 @@ def cues():
     save("hill_tick", tone(t, 392, 370, .05, 1100) * shape(t, .006, .015, .035))
 
 
-def call():
+def calls():
     from kokoro_onnx import Kokoro
     source = Path(".godot/kokoro")
-    voice, rate = Kokoro(str(source / "kokoro-v1.0.onnx"), str(source / "voices-v1.0.bin")).create(
-        "King of the Hill!", voice="am_onyx", speed=.92, lang="en-us")
+    speaker = Kokoro(str(source / "kokoro-v1.0.onnx"), str(source / "voices-v1.0.bin"))
+    for name, words in CALLS.items():
+        call(name, *speaker.create(words, voice="am_onyx", speed=.92, lang="en-us"))
+
+
+def call(name, voice, rate):
     voice = np.asarray(voice, float)
     loud = np.flatnonzero(np.abs(voice) > .015)
     voice = np.pad(voice[max(loud[0] - 300, 0):loud[-1] + 1200], (240, int(rate * .5)))
-    # Deeper and larger, to sit beside the other calls.
+    # Deeper and larger, to sit beside the multikill calls.
     voice = resample_poly(voice, int(RATE * 1.12), rate)
     voice = sosfilt(butter(2, 70, "high", fs=RATE, output="sos"), voice)
     voice = voice + .55 * band(voice, 90, 240) + .35 * band(voice, 2200, 5200)
@@ -157,10 +165,11 @@ def call():
     body = np.abs(out).max(1) > .05 * np.abs(out).max()
     out *= .179 / np.sqrt((out[body] ** 2).mean())
     out = np.where(np.abs(out) > .6, np.sign(out) * (.6 + .2 * np.tanh((np.abs(out) - .6) / .2)), out)
-    wavfile.write(OUT / "announcer/king_of_the_hill.wav", RATE, (out * 32767).astype(np.int16))
-    print(f"king_of_the_hill: {len(out) / RATE:.2f} s")
+    wavfile.write(OUT / f"announcer/{name}.wav", RATE, (out * 32767).astype(np.int16))
+    print(f"{name}: {len(out) / RATE:.2f} s")
 
 
-cues()
-if "--call" in sys.argv:
-    call()
+if "--calls" in sys.argv:
+    calls()
+else:
+    cues()
