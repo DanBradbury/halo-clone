@@ -258,7 +258,10 @@ static func armory() -> Array:
 				["br",[-97,-6.0,DECK],25],["br",[-60,-13],25],["smg",[-97,-13.0,0],25],["repeater",[-97,1.0,0],35],
 				["crystal",[-66,17],40],["pistol",[-24,16],20],["stickies",[-91.0,-6.0,0],40],["stickies",[-16,-13],40],
 				["frags",[-88.0,-13.6,0],30],["frags",[-44,-9],30],["frags",[-14,Ground.bend(-14)+36],30]]:
-			items.append([item[0],turn(_spot(item[1]),half*2),item[2]])
+			var at := _spot(item[1])
+			# Off the whole metres, where a line straight down can slip between two triangles of the ground.
+			if item[1].size() == 2: at = Ground.on(at.x+.3,at.z+.2)
+			items.append([item[0],turn(at,half*2),item[2]])
 	return spots_of(items)
 
 func _wire_bots() -> void:
