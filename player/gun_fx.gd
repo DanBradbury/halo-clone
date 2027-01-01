@@ -25,6 +25,7 @@ const PLASMA := Color("#2f86ff")
 const ROUND := {
 	"br": {"speed": 260.0, "length": 7.0, "width": .030, "tint": Color("#ffc46a"), "hole": .055, "heat": .45, "sparks": 5, "dust": .30, "puffs": 1, "chips": 1},
 	"pistol": {"speed": 210.0, "length": 4.5, "width": .045, "tint": Color("#ffa24a"), "hole": .080, "heat": .6, "sparks": 8, "dust": .42, "puffs": 2, "chips": 2},
+	"turret": {"speed": 300.0, "length": 8.0, "width": .050, "tint": Color("#ffb04a"), "hole": .095, "heat": .8, "sparks": 8, "dust": .55, "puffs": 2, "chips": 2},
 	"smg": {"speed": 230.0, "length": 3.2, "width": .022, "tint": Color("#ffe09a"), "hole": .040, "heat": .3, "sparks": 3, "dust": .20, "puffs": 1, "chips": 0},
 	"shotgun": {"speed": 135.0, "length": 2.4, "width": .042, "tint": Color("#ff8430"), "hole": .075, "heat": 2.2, "sparks": 4, "dust": .30, "puffs": 1, "chips": 1},
 	"sniper": {"speed": 520.0, "length": 16.0, "width": .060, "tint": Color("#ffe6b8"), "hole": .150, "heat": 1.0, "sparks": 18, "dust": .80, "puffs": 4, "chips": 7, "trail": 1.1},

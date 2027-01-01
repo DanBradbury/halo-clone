@@ -14,7 +14,7 @@ var needle: MeshInstance3D
 const GunFx = preload("res://player/gun_fx.gd")
 
 func _ready() -> void:
-	ignored = [shooter.get_rid()]
+	ignored = shooter.own_bodies()
 	top_level = true
 	global_position = origin
 	if DisplayServer.get_name() != "headless":
@@ -40,7 +40,9 @@ func _physics_process(delta: float) -> void:
 			var body = impact.collider
 			var struck: bool = body.is_in_group("arena_players")
 			shooter.actor_event(shooter.crystal_hit,[impact.position,direction,impact.normal,body.peer_id if struck else 0,struck and body.shield > 0])
-			if shooter.enemy(body):
+			if body.is_in_group("vehicles"):
+				if body.hurt(body.fleet.DENT.crystal,shooter.peer_id,"crystal",origin): shooter.feedback()
+			elif shooter.enemy(body):
 				body.hurt(16,shooter.peer_id,"crystal",origin)
 				shooter.feedback(not body.alive)
 		queue_free()

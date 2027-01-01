@@ -19,6 +19,7 @@ const SteamLobby = preload("res://steam.gd")
 const BotBrain = preload("res://bots.gd")
 const UI = preload("res://look/ui.gd")
 const Backdrop = preload("res://look/backdrop.gd")
+const Fleet = preload("res://vehicles/fleet.gd")
 const Sound = preload("res://player/sound.gd")
 const GunFx = preload("res://player/gun_fx.gd")
 const PORT := 27660
@@ -35,6 +36,8 @@ var arena
 var backdrop: Node3D
 ## Flags and the skull, or the hill. Null in modes that only count kills.
 var objectives
+## The vehicles, on maps that have any.
+var fleet: Fleet
 var oddball_hud := OddballHUD.new()
 var markers := Markers.new()
 var announcer := AudioStreamPlayer.new()
@@ -166,6 +169,12 @@ func _world() -> void:
 	arena.name = "Arena"
 	arena.layout = setup.pads
 	add_child(arena)
+	fleet = null
+	if not arena.vehicle_spots.is_empty():
+		fleet = Fleet.new()
+		fleet.name = "Vehicles"
+		fleet.setup(arena.vehicle_spots,actors)
+		arena.add_child(fleet)
 	if mode in ["Capture the Flag","Oddball"]:
 		objectives = Objectives.new()
 		objectives.name = "Objectives"
@@ -354,7 +363,7 @@ func _remove_bot() -> void:
 		return
 	for id in teams.keys():
 		if id < 0:
-			_leave_guns(id)
+			_let_go(id)
 			_remove.rpc(id)
 			_roster_changed()
 			_score_update.rpc(scores,team_scores,round_end > 0,stats)
@@ -384,9 +393,15 @@ func _spawn(id: int, team: int, start: Transform3D, title := "") -> void:
 		p.respawn_at(start.origin,start.basis.get_euler().y)
 	print("Joined peer ",id)
 
+## Takes a player who is leaving out of whatever they had.
+func _let_go(id: int) -> void:
+	_leave_guns(id)
+	var p = actors.get_node_or_null(str(id))
+	if p and p.ride: fleet.leave(p)
+
 func _peer_left(id: int) -> void:
 	if connected and multiplayer.is_server() and teams.has(id):
-		_leave_guns(id)
+		_let_go(id)
 		_remove.rpc(id)
 		_roster_changed()
 		_score_update.rpc(scores,team_scores,round_end > 0,stats)
@@ -585,7 +600,10 @@ func _physics_process(_delta: float) -> void:
 			var verb := ""
 			var carrying: bool = objectives != null and objectives.carries_flag(local.peer_id)
 			var key := "" if carrying else _nearby_item(local)
-			if not carrying and objectives and objectives.flag_near(local) >= 0:
+			var board: Array = fleet.offer(local) if fleet and local.alive else []
+			if not board.is_empty(): verb = board[2]
+			elif local.ride: pass
+			elif not carrying and objectives and objectives.flag_near(local) >= 0:
 				verb = "TAKE FLAG"
 			elif not key.is_empty():
 				var kind: String = arena.pickup_nodes[key].get_meta("weapon")
@@ -594,7 +612,7 @@ func _physics_process(_delta: float) -> void:
 				elif local.inventory.has(kind): verb = "TAKE %s AMMO" % title
 				else: verb = "SWAP %s FOR %s" % [local.hud.NAMES[local.weapon],title]
 			var press := Gamepad.interact_hint()
-			local.hud.weapon_hint = "%s   THROW FLAG" % press if carrying and not press.is_empty() else ""
+			local.hud.weapon_hint = "%s   THROW FLAG" % press if carrying and verb.is_empty() and not local.ride and not press.is_empty() else ""
 			local.hud.interaction = ("%s   %s" % [press,verb]) if not verb.is_empty() and not press.is_empty() else ""
 	board.visible = active and (round_end > 0 or Input.is_action_pressed("scoreboard"))
 	oddball_hud.visible = active and objectives != null and not board.visible
@@ -630,6 +648,7 @@ func _physics_process(_delta: float) -> void:
 		cooldowns.clear()
 		for key in arena.random_spots(): _redraw(key)
 		for key in dropped.keys(): _forget_dropped(key)
+		if fleet: fleet.reset()
 		for id in teams:
 			scores[id] = 0
 			stats[id] = Vector2i.ZERO
@@ -660,6 +679,10 @@ func _take(id: int) -> void:
 		return
 	var p = actors.get_node(str(id))
 	if not p.alive: return
+	if p.ride:
+		if id > 0: fleet.leave(p)
+		return
+	if fleet and id > 0 and fleet.board(p): return
 	# With a flag in hand the key puts it down, and otherwise a flag comes before any gun.
 	if objectives:
 		if objectives.carries_flag(id):
@@ -694,7 +717,7 @@ func _use_pad(key: String) -> void:
 ## Running over supplies can refill either slot, but never changes the gun in hand.
 func _gather_supplies() -> void:
 	for p in actors.get_children():
-		if not p.is_in_group("arena_players") or not p.alive: continue
+		if not p.is_in_group("arena_players") or not p.alive or p.ride: continue
 		# Collecting the last round removes the drop from pickup_nodes.
 		for key: String in arena.pickup_nodes.keys():
 			var item: Node3D = arena.pickup_nodes[key]
@@ -814,6 +837,7 @@ func _leave() -> void:
 		remove_child(arena)
 		arena.queue_free()
 		arena = null
+	fleet = null
 	objectives = null
 	oddball_hud.clear_events()
 	oddball_hud.hide()

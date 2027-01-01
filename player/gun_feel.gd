@@ -142,7 +142,8 @@ func _process(delta: float) -> void:
 	var quake := trauma * trauma
 	var jolt := Vector3(sin(clock * 61.0) + sin(clock * 97.0 + 1.0), sin(clock * 53.0 + 2.0) + sin(clock * 83.0), sin(clock * 71.0 + 4.0) + sin(clock * 47.0)) * .5
 	jerk = Basis.from_euler(view_turn[0] + jolt * Vector3(.030, .026, .045) * quake + jolt * rumble * .0022)
-	lens.global_transform = actor.sight() * Transform3D(jerk, Vector3.ZERO)
+	var view: Transform3D = actor.sight() if actor.hands_free() else actor.ride.chase(actor, actor.camera.global_basis)
+	lens.global_transform = view * Transform3D(jerk, Vector3.ZERO)
 	lens.fov = clampf(lerpf(actor.last_fov, actor.camera.fov, Engine.get_physics_interpolation_fraction()) * (1.0 + widen[0] / 100.0), 1.0, 170.0)
 	var move: Vector3 = gun_move[0] + jolt * (rumble * .0035 + quake * .012)
 	var turn: Vector3 = gun_turn[0] + jolt * rumble * .010

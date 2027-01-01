@@ -45,7 +45,7 @@ const FEED_FADE_MS := 800
 const FEED_ICON_ATLAS := preload("res://player/kill_feed_icons.svg")
 const FEED_ICON_SIZE := Vector2(48,21)
 # Each cause indexes one cell of the horizontal silhouette strip.
-const FEED_ICON_CAUSES := ["br","pistol","shotgun","sniper","rocket","sword","frag_grenade","melee","fall","damage","smg","repeater","crystal","turret","gate","sticky_grenade"]
+const FEED_ICON_CAUSES := ["br","pistol","shotgun","sniper","rocket","sword","frag_grenade","melee","fall","damage","smg","repeater","crystal","turret","gate","sticky_grenade","splatter","wreck"]
 ## Line art of the real models, made by tools/hud_icons.py. Each entry is one cell, four to a row.
 const HUD_ICON_ATLAS := preload("res://player/hud_icons.png")
 const HUD_ICONS := ["br","pistol","shotgun","rocket","sniper","sword","smg","repeater","crystal","frag_grenade","sticky_grenade"]
@@ -62,7 +62,7 @@ const FEED_TOP := 92.0
 const MINT := UI.ICE
 const WHITE := Color("#effaff")
 const DIM := Color("#a9c8d4")
-const NAMES := {"br":"BATTLE RIFLE","pistol":"SIDEARM","shotgun":"SHOTGUN","sniper":"SNIPER RIFLE","rocket":"ROCKET LAUNCHER","sword":"SUPER SWORD","smg":"AUTO SIDEARM","repeater":"ENERGY REPEATER","crystal":"CRYSTAL SEEKER","gate":"PHASE GATE","camo":"CAMOUFLAGE","frags":"FRAG GRENADES","stickies":"STICKY GRENADES","flag":"ENEMY FLAG"}
+const NAMES := {"br":"BATTLE RIFLE","pistol":"SIDEARM","shotgun":"SHOTGUN","sniper":"SNIPER RIFLE","rocket":"ROCKET LAUNCHER","sword":"SUPER SWORD","smg":"AUTO SIDEARM","repeater":"ENERGY REPEATER","crystal":"CRYSTAL SEEKER","gate":"PHASE GATE","camo":"CAMOUFLAGE","frags":"FRAG GRENADES","stickies":"STICKY GRENADES","flag":"ENEMY FLAG","turret":"MASTIFF GUNS","splatter":"RUN OVER","wreck":"VEHICLE EXPLOSION"}
 
 func add_kill(killer: String, victim: String, cause: String, killer_team: int, victim_team: int) -> void:
 	kill_feed.push_front({
@@ -247,6 +247,10 @@ func draw_reticle(center: Vector2, bounds: Vector2) -> void:
 	var color := UI.ALERT if actor.targeted else UI.ICE
 	var halo := Color(color,.22)
 	var spread: float = actor.kick*42.0
+	if not actor.hands_free():
+		actor.ride.draw_reticle(self,actor.seat,center,color,halo)
+		draw_hit(center)
+		return
 	var weapon: String = actor.weapon
 	if actor.aiming and weapon in ["br","sniper"]:
 		draw_arc(bounds*.5,minf(bounds.x,bounds.y)*.35,0,TAU,128,Color(.03,.08,.1,.4),3,true)
@@ -276,6 +280,9 @@ func draw_reticle(center: Vector2, bounds: Vector2) -> void:
 			draw_arc(center,r,0,TAU,40,color,1.5,true)
 			for dir in [Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT]:
 				draw_line(center+dir*(r-4),center+dir*(r+6),color,1.7,true)
+	draw_hit(center)
+
+func draw_hit(center: Vector2) -> void:
 	if hit_time > 0:
 		# The marker snaps outward as it lands. Kills are larger, red and linger.
 		var left := hit_time/(.42 if hit_kill else .2)
@@ -323,6 +330,28 @@ func draw_vitals(center_x: float) -> void:
 		Style.lit(self,Style.keel(under,113*hp,7),Color(tone,.95 if down else .8),Color(tone.darkened(.35),.95 if down else .8))
 	draw_polyline(Style.closed(tray),Color(rim,.95 if down else .55),1.0,true)
 
+## The vehicle around you: what it is, which seat you are in, and how much it can still take.
+func draw_ride(bounds: Vector2) -> void:
+	if not actor.ride: return
+	var v = actor.ride
+	var mid := bounds.x*.5
+	var y := bounds.y-46.0
+	var share: float = clampf(v.hp/v.full_hp,0,1)
+	var tint: Color = Style.LINE if share > .5 else (UI.HEALTH if share > .25 else UI.ALERT)
+	Style.haze(self,Rect2(mid-210,y-44,420,84),Color(Style.SHADE,.52))
+	words(Vector2(mid-150,y-9),"%s  |  %s" % [v.title,v.seats[actor.seat].name],13,Style.GLOW,HORIZONTAL_ALIGNMENT_CENTER,300,true)
+	var at := Vector2(mid,y+5)
+	draw_colored_polygon(Style.spear(at,124,10),Color(.02,.10,.12,.6))
+	if share > .01: Style.lit(self,Style.spear(at,121*share,7),Color(tint,.95),Color(tint.darkened(.3),.95))
+	draw_polyline(Style.closed(Style.spear(at,124,10)),Color(tint,.7),1.0,true)
+	# One mark for each seat, filled where someone sits.
+	var count: int = v.riders.size()
+	if count < 2: return
+	for i in count:
+		var spot := Vector2(mid+(i-(count-1)*.5)*16,y+22)
+		if v.riders[i] != 0: draw_circle(spot,4.0 if i == actor.seat else 3.2,Style.GLOW if i == actor.seat else Color(Style.LINE,.8),true,-1,true)
+		else: draw_arc(spot,3.4,0,TAU,20,Color(Style.LINE,.6),1.2,true)
+
 func draw_camo(bottom: float) -> void:
 	if actor.cloak_left <= 0: return
 	var y := bottom-184.0
@@ -349,10 +378,11 @@ func _grenade(left: float, cause: String, count: int, next: bool, tint: Color) -
 func stuck() -> bool:
 	for other in actor.get_tree().get_nodes_in_group("arena_players"):
 		for grenade in other.active_grenades.values():
-			if is_instance_valid(grenade.host) and grenade.host == actor: return true
+			if is_instance_valid(grenade.host) and (grenade.host == actor or grenade.host == actor.ride): return true
 	return false
 
 func draw_weapon(bounds: Vector2) -> void:
+	if not actor.hands_free(): return
 	var weapon: String = actor.weapon
 	# Drawings end at one line and the rounds in reserve start right after it.
 	var edge := bounds.x-Style.MARGIN-46
@@ -575,8 +605,9 @@ func _draw() -> void:
 	var floor_line := bounds.y-32.0
 	tracker.draw(self,Vector2(Style.MARGIN+72,floor_line-86),72,actor)
 	draw_camo(floor_line)
-	draw_grenades()
+	if actor.hands_free(): draw_grenades()
 	draw_weapon(bounds)
+	draw_ride(bounds)
 	if stuck(): prompt(center,-70,"STUCK",Color(UI.ALERT,.6+.4*sin(Time.get_ticks_msec()*.03)))
 	if not interaction.is_empty():
 		prompt(center,78,interaction,MINT)

@@ -33,13 +33,15 @@ func _init(is_sticky := false) -> void:
 func _ready() -> void:
 	top_level = true
 	collision_layer = 0
-	collision_mask = 3
+	collision_mask = 11
 	var collider := CollisionShape3D.new()
 	var sphere := SphereShape3D.new()
 	sphere.radius = RADIUS
 	collider.shape = sphere
 	add_child(collider)
 	add_collision_exception_with(get_parent())
+	# A throw from a seat clears the vehicle it is made from.
+	if get_parent().ride: add_collision_exception_with(get_parent().ride)
 	if DisplayServer.get_name() != "headless":
 		shell = Models.sticky(self) if sticky else Models.frag(self)
 		if sticky:
@@ -54,7 +56,7 @@ func _process(_delta: float) -> void:
 	if not shell: return
 	if _worn(): _ride()
 	# Whoever is wearing it would only see the inside of it. Their HUD tells them instead.
-	shell.visible = not (_worn() and host.local_player())
+	shell.visible = not (_worn() and not _on_hull() and host.local_player())
 
 func advance(delta: float) -> void:
 	fuse -= delta
@@ -101,7 +103,13 @@ func ferry(from: Vector3, speed: Vector3, seconds: float) -> void:
 func _worn() -> bool:
 	return is_instance_valid(host) and host.alive
 
+func _on_hull() -> bool:
+	return host.is_in_group("vehicles")
+
 func _ride() -> void:
+	if _on_hull():
+		global_position = host.global_transform*grip
+		return
 	# Ducking brings it down along with the helmet.
 	var at := Vector3(grip.x,minf(grip.y,host.capsule.height-.08),grip.z)
 	global_position = host.global_position+Basis(Vector3.UP,host.global_rotation.y)*at
@@ -109,7 +117,12 @@ func _ride() -> void:
 func _stick(impact: KinematicCollision3D) -> void:
 	velocity = Vector3.ZERO
 	var body := impact.get_collider() as Node3D
-	if body and body.is_in_group("arena_players"):
+	if body and body.is_in_group("vehicles"):
+		if not multiplayer.is_server(): return
+		host = body
+		riding = true
+		grip = body.global_transform.affine_inverse()*global_position
+	elif body and body.is_in_group("arena_players"):
 		# Only the server decides who is stuck. Everyone else hears of it in the next snapshot.
 		if not multiplayer.is_server(): return
 		host = body

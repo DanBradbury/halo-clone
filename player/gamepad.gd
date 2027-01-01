@@ -274,7 +274,7 @@ func _assist(pilot) -> Dictionary:
 
 ## Chest or helmet: someone peeking over cover can still be tracked.
 func _in_sight(pilot, eye: Vector3, other) -> bool:
-	var ignored: Array[RID] = [pilot.get_rid()]
+	var ignored: Array[RID] = pilot.own_bodies()
 	for part in [.6,.9]:
 		var hit: Dictionary = pilot.ray(eye,other.global_position+Vector3.UP*other.capsule.height*part,ignored)
 		if hit.get("collider") == other: return true

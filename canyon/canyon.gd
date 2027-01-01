@@ -12,6 +12,8 @@ extends "res://temple_kit.gd"
 const Ground = preload("res://canyon/terrain.gd")
 const Jungle = preload("res://overgrowth/jungle.gd")
 const BASE := Ground.BASE
+## What is parked in front of a base: the kind, and where as [east, south].
+const PADS := [["mastiff",[-76.5,3.5]]]
 ## The roof deck of a base.
 const DECK := 5.0
 const RED := Color("#ff6a45")
@@ -53,6 +55,7 @@ func _build() -> void:
 		_quarter = half*2
 		_blockhouse("red" if half == 0 else "blue")
 		for start: Array in STARTS: _start(_spot(start[0]),_spot(start[1]))
+		for pad: Array in PADS: vehicle_spots.append([pad[0],turn(_spot(pad[1]),half*2),-PI*.5+half*PI])
 	_quarter = 0
 	_arch()
 	_rocks()

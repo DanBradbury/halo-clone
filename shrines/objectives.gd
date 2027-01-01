@@ -211,7 +211,7 @@ func carries_flag(id: int) -> bool:
 
 ## The enemy flag this player could pick up from where they stand, or -1.
 func flag_near(p) -> int:
-	if rules == "Oddball" or p.team < 0 or p.peer_id in holders: return -1
+	if rules == "Oddball" or p.team < 0 or p.ride or p.peer_id in holders: return -1
 	var i: int = 1-p.team
 	# Measured from the nearest part of the body, so a flag can be caught out of the air.
 	var reach: Vector3 = p.position
@@ -356,7 +356,7 @@ func tick(delta: float) -> void:
 				_announce.rpc("ball_returned" if rules == "Oddball" else "flag_returned",0,i)
 		for p in players.get_children():
 			if not p.is_in_group("arena_players"): continue
-			if not p.alive or not _can_reach(p,spots[i]): continue
+			if not p.alive or p.ride or not _can_reach(p,spots[i]): continue
 			if rules == "Capture the Flag" and p.team == i:
 				if spots[i] != homes[i]:
 					_home(i)

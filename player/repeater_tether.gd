@@ -32,6 +32,7 @@ func _ready() -> void:
 	set_process(false)
 
 func contact() -> Dictionary:
+	ignored = shooter.own_bodies()
 	var eye: Vector3 = shooter.eye()
 	var forward: Vector3 = -shooter.camera.global_basis.z
 	var far_point := eye+forward*REACH
