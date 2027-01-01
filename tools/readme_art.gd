@@ -8,19 +8,21 @@ const Models = preload("res://player/models.gd")
 const Pilot = preload("res://player.gd")
 const Hud = preload("res://player/hud.gd")
 const MAPS := {"the_arena": "res://the_arena.gd", "four_shrines": "res://four_shrines.gd",
-	"overgrowth": "res://overgrowth/overgrowth.gd", "slipstream": "res://slipstream.gd"}
+	"overgrowth": "res://overgrowth/overgrowth.gd", "slipstream": "res://slipstream.gd", "copperhead": "res://canyon/canyon.gd"}
 # Where the camera stands, what it looks at and its field of view. Slipstream already has menu/slipstream.jpg.
 # That one is taken from (-68,58,96) toward (-1,-6,6) at 43 degrees.
 const VIEWS := {
 	"the_arena": [Vector3(-26,66,52),Vector3(0,0,2.5),45.0],
 	"four_shrines": [Vector3(-66,64,66),Vector3(0,2,4),45.0],
-	"overgrowth": [Vector3(-22,78,80),Vector3(0,0,3),43.0]}
+	"overgrowth": [Vector3(-22,78,80),Vector3(0,0,3),43.0],
+	"copperhead": [Vector3(-74,96,74),Vector3(2,0,-3),52.0]}
 # Half the size of each plan in metres, and the height each floor is cut at. Everything above a cut is left out.
 const PLANS := {
 	"the_arena": [Vector2(41.4,31.4),[4.4,9.0]],
 	"four_shrines": [Vector2(49.4,49.4),[4.6,11.5]],
 	"overgrowth": [Vector2(43.4,38.4),[4.6,11.4,16.5]],
-	"slipstream": [Vector2(73,67.5),[4.3,10.4,16.0]]}
+	"slipstream": [Vector2(73,67.5),[4.3,10.4,16.0]],
+	"copperhead": [Vector2(125,70),[14.0]]}
 ## Heights sampled per metre.
 const DETAIL := 10
 const VOID := -100.0

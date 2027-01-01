@@ -7,14 +7,16 @@ const UI = preload("res://look/ui.gd")
 const Style = preload("res://look/hud_style.gd")
 const Plate = preload("res://look/plate.gd")
 const LEVELS := {Matches.ORIGINAL: preload("res://the_arena.gd"), Matches.TEMPLE: preload("res://four_shrines.gd"),
-	Matches.JUNGLE: preload("res://overgrowth/overgrowth.gd"), Matches.SLIPSTREAM: preload("res://slipstream.gd")}
+	Matches.JUNGLE: preload("res://overgrowth/overgrowth.gd"), Matches.SLIPSTREAM: preload("res://slipstream.gd"),
+	Matches.CANYON: preload("res://canyon/canyon.gd")}
 ## Half the size of each map's floor pictures in metres, then their files, the name of each floor and the height it ends at.
 ## tools/readme_art.py makes the pictures from the same numbers.
 const PLANS := {
 	Matches.ORIGINAL: [Vector2(41.4,31.4),"the_arena",[["Lower floors",4.4],["Upper floor",9.0]]],
 	Matches.TEMPLE: [Vector2(49.4,49.4),"four_shrines",[["Lower floor",4.6],["Upper floor",11.5]]],
 	Matches.JUNGLE: [Vector2(43.4,38.4),"overgrowth",[["Ground",4.6],["Middle floor",11.4],["Top floor",16.5]]],
-	Matches.SLIPSTREAM: [Vector2(73,67.5),"slipstream",[["Bottom deck",4.3],["Middle deck",10.4],["Tower roofs",16.0]]]}
+	Matches.SLIPSTREAM: [Vector2(73,67.5),"slipstream",[["Bottom deck",4.3],["Middle deck",10.4],["Tower roofs",16.0]]],
+	Matches.CANYON: [Vector2(125,70),"copperhead",[["Canyon",14.0]]]}
 const NAMES := {"br": "Battle rifle", "pistol": "Pistol", "smg": "SMG", "shotgun": "Shotgun", "sniper": "Sniper", "rocket": "Rocket launcher",
 	"sword": "Sword", "repeater": "Repeater", "crystal": "Crystal seeker", "frags": "Frags", "stickies": "Stickies", "camo": "Camouflage",
 	Matches.RANDOM: "Random gun", Matches.NONE: "Nothing"}

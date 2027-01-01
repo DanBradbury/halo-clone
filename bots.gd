@@ -71,6 +71,7 @@ func _bake_routes() -> void:
 	mesh.edge_max_error = .6
 	mesh.agent_radius = .375
 	mesh.filter_walkable_low_height_spans = true
+	arena.tune_bake(mesh)
 	var source := NavigationMeshSourceGeometryData3D.new()
 	NavigationServer3D.parse_source_geometry_data(mesh, source, arena)
 	NavigationServer3D.bake_from_source_geometry_data(mesh, source)
