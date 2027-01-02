@@ -3,6 +3,8 @@ extends Node
 # Runs only on the host. The parent Player handles collision, weapon timing, damage,
 # presentation and replication exactly as it does for a connected client.
 const Player = preload("res://player.gd")
+const Roads = preload("res://vehicles/roads.gd")
+const BotRider = preload("res://vehicles/bot_rider.gd")
 const DIFFICULTIES: Array = preload("res://match_options.gd").BOT_DIFFICULTIES
 # Insane is the original tuning. Lower levels react later, track a strafing target
 # with a lag (so movement beats their aim), wobble more, turn slower and pause between bursts.
@@ -49,6 +51,8 @@ var last_ammo := -1
 # Chosen anew each life: whether a bot with both draws its sword up close, or only when the shotgun is empty.
 var likes_sword := true
 var grenade_in := 0.0
+## On maps with vehicles: getting in, driving and manning the guns.
+var rider: BotRider
 
 func _ready() -> void:
 	actor = get_parent()
@@ -59,6 +63,8 @@ func _ready() -> void:
 	navigation_map = arena.get_world_3d().navigation_map
 	if not arena.has_node("BotNavigation"):
 		_bake_routes()
+	add_to_group("bot_brains")
+	if arena.has_node("Vehicles"): rider = BotRider.new(self)
 
 func _bake_routes() -> void:
 	var mesh := NavigationMesh.new()
@@ -79,12 +85,16 @@ func _bake_routes() -> void:
 	region.name = "BotNavigation"
 	region.navigation_mesh = mesh
 	arena.add_child(region)
+	if not arena.vehicle_spots.is_empty(): Roads.bake(arena,source)
 
 func _physics_process(delta: float) -> void:
 	actor.flags = 0
 	actor.wish = Vector2.ZERO
 	if not actor.alive or not actor.controls_enabled:
 		waiting_for_spawn = true
+		if rider:
+			rider.forget()
+			rider.rest = 0.0
 		return
 	if waiting_for_spawn:
 		waiting_for_spawn = false
@@ -117,21 +127,19 @@ func _physics_process(delta: float) -> void:
 	hold_fire = maxf(0, hold_fire - delta)
 	grenade_in = maxf(0, grenade_in - delta)
 	link_time = maxf(0,link_time-delta)
+	if actor.ride:
+		_ride(delta)
+		actor.input_age = 0.0
+		return
+	if rider: rider.walk(delta)
+	if actor.ride: return
 	if replan_in <= 0.0 and link_time <= 0 and NavigationServer3D.map_get_iteration_id(navigation_map) > 0:
 		_plan()
 	var move_direction := _follow_route()
 	var look_direction := move_direction
+	_track(delta)
 	if is_instance_valid(target):
-		var aim_position: Vector3 = target.chest()
-		var lag: float = profile.lag
-		if lag <= 0.0 or not aim_point.is_finite():
-			aim_point = aim_position
-		else:
-			# The aim trails a moving target, so strafing pulls the shots off.
-			aim_point = aim_point.lerp(aim_position, 1.0 - exp(-delta / lag))
 		look_direction = (aim_point - actor.eye()).normalized()
-	else:
-		aim_point = Vector3.INF
 	if look_direction.length_squared() > 0.001:
 		_look(look_direction, delta)
 	if is_instance_valid(target) and reaction <= 0:
@@ -148,19 +156,42 @@ func _physics_process(delta: float) -> void:
 		actor.wish = Vector2(relative.x, relative.z)
 	actor.input_age = 0.0
 
+func _track(delta: float) -> void:
+	if not is_instance_valid(target):
+		aim_point = Vector3.INF
+		return
+	var aim_position: Vector3 = target.chest()
+	var lag: float = profile.lag
+	if lag <= 0.0 or not aim_point.is_finite():
+		aim_point = aim_position
+	else:
+		# The aim trails a moving target, so strafing pulls the shots off.
+		aim_point = aim_point.lerp(aim_position, 1.0 - exp(-delta / lag))
+
+func _ride(delta: float) -> void:
+	route.clear()
+	replan_in = 0.0
+	_track(delta)
+	if rider: rider.ride(delta)
+
 func _scan() -> void:
 	var selected: Player
-	var best_distance := 64.0
+	# From behind mounted guns they look over the vehicle and a good way further.
+	var mounted: bool = actor.ride != null and not actor.hands_free()
+	var from: Vector3 = actor.ride.pivot(actor.seat,actor.ride.global_transform) if mounted else actor.eye()
+	var best_distance := BotRider.SIGHT if mounted else 64.0
 	for other in get_tree().get_nodes_in_group("arena_players"):
 		if not actor.enemy(other) or other.cloak_left > 0:
 			continue
 		var center: Vector3 = other.chest()
-		var distance: float = actor.eye().distance_to(center)
+		var distance: float = from.distance_to(center)
 		if other == target:
 			distance *= 0.80
 		if distance >= best_distance:
 			continue
-		if actor.ray(actor.eye(), center, actor.own_bodies()).get("collider") == other:
+		# Someone behind the plates of a vehicle is there to be shot at all the same.
+		var seen = actor.ray(from, center, actor.own_bodies()).get("collider")
+		if seen == other or (seen != null and seen == other.ride):
 			best_distance = distance
 			selected = other
 	if selected != target:
@@ -213,6 +244,10 @@ func _plan() -> void:
 			patrol_goal = patrol[rng.randi_range(0, patrol.size() - 1)]
 			patrol_left = rng.randf_range(15.0, 27.0)
 		goal = patrol_goal
+	if rider and not (is_instance_valid(target) and position.distance_to(target.position) < 26.0):
+		var seat: Vector3 = rider.hail(objective_goal if objective_goal.is_finite() else patrol_goal if goal == patrol_goal else goal)
+		if seat.is_finite(): goal = seat
+	elif rider: rider.forget()
 	route = NavigationServer3D.map_get_path(navigation_map, position, goal, true, 3)
 	waypoint = 1
 

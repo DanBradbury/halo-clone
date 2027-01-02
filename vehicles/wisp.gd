@@ -200,9 +200,9 @@ func show_shot(_id: String, which: int, ends: PackedVector3Array, normals: Packe
 		_bolt.radial_segments = 10
 		_bolt.rings = 3
 		_core = _shine(Color(1.3,2.0,2.4),false)
-		_haze = _shine(Color(.12,.55,1.0,.55),true)
+		_haze = _shine(Color(.10,.50,1.0,.8),true)
 	var node := Node3D.new()
-	for layer: Array in [[_core,Vector3(.085,.36,.085)],[_haze,Vector3(.24,.58,.24)]]:
+	for layer: Array in [[_core,Vector3(.12,.50,.12)],[_haze,Vector3(.36,.85,.36)]]:
 		var mesh := MeshInstance3D.new()
 		mesh.mesh = _bolt
 		mesh.material_override = layer[0]
