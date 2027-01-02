@@ -53,22 +53,24 @@ func forget() -> void:
 ## Where to walk to take a seat on the way to `destination`, or INF to go on foot.
 func hail(destination: Vector3) -> Vector3:
 	if not usable() or rest > 0 or fleet.burdened(actor): return Vector3.INF
-	if wanted and not _open(wanted,wanted_seat): forget()
-	if not wanted:
-		var here: Vector3 = actor.global_position
-		if not destination.is_finite(): return Vector3.INF
-		var far := here.distance_to(destination) > JOURNEY
-		var best := WALK
-		for v: Vehicle in fleet.list:
-			var away := v.global_position.distance_to(here)
-			if away >= best or v.fate != 0 or v.overturned() or v.linear_velocity.length() > 4.0 or v.hostile(actor): continue
-			if v.hp < v.full_hp*.35: continue
-			var seat := _pick(v,far)
-			if seat < 0: continue
-			best = away
-			wanted = v
-			wanted_seat = seat
-			patience = 14.0
+	var here: Vector3 = actor.global_position
+	var far := destination.is_finite() and here.distance_to(destination) > JOURNEY
+	var before := wanted
+	var best := WALK
+	forget()
+	for v: Vehicle in fleet.list:
+		var away := v.global_position.distance_to(here)
+		if away >= WALK or v.fate != 0 or v.overturned() or v.linear_velocity.length() > 4.0 or v.hostile(actor) or v.hp < v.full_hp*.35: continue
+		var seat := _pick(v,far or v == before)
+		if seat < 0: continue
+		# It sticks to what it set out for, unless a person is waiting at a wheel.
+		if v == before: away *= .6
+		if v.riders[0] > 0: away *= .3
+		if away >= best: continue
+		best = away
+		wanted = v
+		wanted_seat = seat
+	if wanted != before: patience = 14.0
 	return beside(wanted,wanted_seat) if wanted else Vector3.INF
 
 ## The wheel if nobody has it, then the guns, then the seat beside the driver.

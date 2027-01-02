@@ -407,6 +407,8 @@ func check_bots() -> void:
 	brain.set_physics_process(false)
 	await fresh()
 	place(hand,truck.global_transform*Vector3(2.5,0,5.5)+Vector3.UP*.3)
+	place(foe,away)
+	brain.rider.rest = 0.0
 	# The wheel of an empty one is left to a person who is standing there.
 	place(me,truck.global_transform*Vector3(-2.2,0,0)+Vector3.UP*.3)
 	brain.waiting_for_spawn = true

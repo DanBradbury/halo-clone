@@ -92,7 +92,9 @@ func _physics_process(delta: float) -> void:
 	actor.wish = Vector2.ZERO
 	if not actor.alive or not actor.controls_enabled:
 		waiting_for_spawn = true
-		if rider: rider.forget()
+		if rider:
+			rider.forget()
+			rider.rest = 0.0
 		return
 	if waiting_for_spawn:
 		waiting_for_spawn = false

@@ -128,7 +128,8 @@ func drive(delta: float, manned: bool, throttle: float, _slide: float, yaw: floa
 		elif absf(throttle) > .05:
 			if along*throttle < -.5: push = signf(throttle)*BRAKES*share
 			else: push = throttle*PULL*share*(1.0-smoothstep(.72,1.0,absf(along)/(TOP if throttle > 0 else REVERSE)))*1.35
-		else: push = -clampf(along*1.2,-3.0,3.0)*share
+		# Rolls out, but does not creep down a slope.
+		else: push = -clampf(along*(7.0 if absf(along) < .7 else 1.2),-3.0,3.0)*share
 		# The back lets go first, which is how to throw it round a corner.
 		if brake and i >= 2: grip *= .55
 		var hold := -slip*share*.34/delta
